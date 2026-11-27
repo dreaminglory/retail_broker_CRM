@@ -16,13 +16,13 @@ in assignment entries, `security_invoker` views) and AD-068 (open work, `deactiv
 one closed deal and one completed task.
 
 **Acceptance criteria:**
-- [ ] AD-067 and AD-068 are in the log, citing the spec and the plan's four answers
-- [ ] `broker2@alpha.bg` / `password123` signs in and sees their seeded work
-- [ ] Existing pgTAP and E2E still pass on the new seed
+- [x] AD-067 and AD-068 are in the log, citing the spec and the plan's four answers
+- [x] `broker2@alpha.bg` / `password123` signs in and sees their seeded work
+- [x] Existing pgTAP and E2E still pass on the new seed
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db`, `npm run test:e2e`
-- [ ] `AGENTS.md` seeded logins line mentions `broker2`
+- [x] `npx supabase db reset`, `npm run test:db`, `npm run test:e2e`
+- [x] `AGENTS.md` seeded logins line mentions `broker2`
 
 **Dependencies:** None
 **Files likely touched:** `docs/decisions-log.md`, `supabase/seed.sql`, `AGENTS.md`

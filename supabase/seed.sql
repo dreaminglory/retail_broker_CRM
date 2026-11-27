@@ -2,7 +2,7 @@
 -- Seed Data for Development
 -- Creates two Agencies (Alpha Imoti, Beta Estates), 3 Users each (Owner, Manager, Broker),
 -- Contacts, Opportunities, Inquiries, Tasks and Notes.
--- Logins (password123): owner|manager|broker@alpha.bg and owner|manager|broker@beta.bg.
+-- Logins (password123): owner|manager|broker|broker2@alpha.bg and owner|manager|broker|broker2@beta.bg.
 -- Task due dates are relative to now(), so Today always has overdue, due-today and
 -- upcoming work after a `db reset` (Sprint 6, slice 6.1).
 -- ==============================================================================
@@ -647,5 +647,79 @@ BEGIN
     INSERT INTO public.smart_lists (agency_id, created_by, name, entity, filter, shared) VALUES
       (v_a.agency_id, v_a.broker_id,  'SL My hot deals',  'opportunity', '{"temperature":["hot"],"assigned_to":"me"}'::jsonb, false),
       (v_a.agency_id, v_a.manager_id, 'SL Team overdue',  'opportunity', '{"next_action":"overdue"}'::jsonb, true);
+  END LOOP;
+END $$;
+
+-- ==============================================================================
+-- data-history (Task 1, AD-068). Per agency, a second broker (broker2@alpha.bg,
+-- broker2@beta.bg) whose work a handover moves: open deals with pending tasks, a `new`
+-- inquiry and an active property. Their closed deal and completed task are history and must
+-- stay put. Titles and caller names start with "DH " so other suites can tell them apart.
+-- ==============================================================================
+DO $$
+DECLARE
+  v_a RECORD;
+  v_stage UUID;
+  v_won UUID;
+  v_source UUID;
+  v_open_1 UUID;
+  v_open_2 UUID;
+  v_closed UUID;
+BEGIN
+  FOR v_a IN
+    SELECT * FROM (VALUES
+      ('11111111-1111-1111-1111-111111111111'::uuid, '11111111-4444-4444-4444-444444444445'::uuid, 'broker2@alpha.bg', 'Gergana', 'AlphaBroker2'),
+      ('22222222-1111-1111-1111-111111111111'::uuid, '22222222-4444-4444-4444-444444444445'::uuid, 'broker2@beta.bg',  'Hristo',  'BetaBroker2')
+    ) AS t(agency_id, user_id, email, first_name, last_name)
+  LOOP
+    INSERT INTO auth.users (
+      id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+      confirmation_token, recovery_token, email_change_token_new, email_change_token_current,
+      email_change, phone_change
+    ) VALUES (
+      v_a.user_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', v_a.email,
+      crypt('password123', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}',
+      jsonb_build_object('first_name', v_a.first_name, 'last_name', v_a.last_name), now(), now(),
+      '', '', '', '', '', ''
+    );
+    INSERT INTO auth.identities (id, user_id, provider_id, identity_data, provider, created_at, updated_at) VALUES
+      (gen_random_uuid(), v_a.user_id, v_a.user_id::text,
+       jsonb_build_object('sub', v_a.user_id::text, 'email', v_a.email), 'email', now(), now());
+    INSERT INTO public.agency_memberships (user_id, agency_id, role, status) VALUES
+      (v_a.user_id, v_a.agency_id, 'broker', 'active');
+
+    SELECT id INTO v_stage FROM public.stages WHERE agency_id = v_a.agency_id AND name = 'Active' LIMIT 1;
+    SELECT id INTO v_won FROM public.stages WHERE agency_id = v_a.agency_id AND name = 'Won' LIMIT 1;
+    SELECT id INTO v_source FROM public.lead_sources WHERE agency_id = v_a.agency_id AND name = 'Imot.bg' LIMIT 1;
+
+    -- Open work.
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, temperature)
+    VALUES (v_a.agency_id, 'DH Open buyer', 'buyer', v_stage, v_source, v_a.user_id, 'active', 'warm')
+    RETURNING id INTO v_open_1;
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, temperature)
+    VALUES (v_a.agency_id, 'DH Open seller', 'seller', v_stage, v_source, v_a.user_id, 'active', 'hot')
+    RETURNING id INTO v_open_2;
+
+    INSERT INTO public.tasks (agency_id, opportunity_id, assigned_to, created_by, title, task_type, due_at, status) VALUES
+      (v_a.agency_id, v_open_1, v_a.user_id, v_a.user_id, 'DH Call the buyer',   'call',    now() + interval '1 day',  'pending'),
+      (v_a.agency_id, v_open_2, v_a.user_id, v_a.user_id, 'DH Send the pricing', 'email',   now() + interval '3 days', 'pending');
+
+    INSERT INTO public.inquiries (agency_id, source_id, assigned_to, status, caller_name, caller_phone, subject, received_at, raw_payload) VALUES
+      (v_a.agency_id, v_source, v_a.user_id, 'new', 'DH New inquiry', '+359888910001', 'DH flat in Lozenets', now() - interval '3 hours', '{"message": "DH"}'::jsonb);
+
+    INSERT INTO public.properties (agency_id, code, type, rooms, area_m2, floor, floors_total, construction, year_built, settlement_id, area_id, address, assigned_to)
+    SELECT v_a.agency_id, 0, 'apartment', 2, 64, 3, 6, 'brick', 2010, p.settlement_id, p.area_id, 'DH ул. Тестова 1', v_a.user_id
+    FROM public.properties p
+    WHERE p.agency_id = v_a.agency_id AND p.settlement_id IS NOT NULL
+    ORDER BY p.created_at
+    LIMIT 1;
+
+    -- History that a handover must leave alone.
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, closed_at)
+    VALUES (v_a.agency_id, 'DH Closed won', 'buyer', v_won, v_source, v_a.user_id, 'won', now() - interval '40 days')
+    RETURNING id INTO v_closed;
+    INSERT INTO public.tasks (agency_id, opportunity_id, assigned_to, created_by, title, task_type, due_at, status, outcome, completed_at) VALUES
+      (v_a.agency_id, v_closed, v_a.user_id, v_a.user_id, 'DH Signed the deed', 'meeting', now() - interval '41 days', 'completed', 'Signed', now() - interval '40 days');
   END LOOP;
 END $$;

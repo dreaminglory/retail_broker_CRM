@@ -33,7 +33,8 @@ npm run test:e2e       # Playwright core loop, bg + en, 1280 and 390 px (needs t
                        # first time: npx playwright install chromium)
 ```
 
-Seeded logins, password `password123`: `owner|manager|broker@alpha.bg` (or `@beta.bg`).
+Seeded logins, password `password123`: `owner|manager|broker|broker2@alpha.bg` (or `@beta.bg`).
+`broker2` holds the work the `data-history` handover tests move.
 Switch language with the `NEXT_LOCALE` cookie (`bg`/`en`). `SUPABASE_SERVICE_ROLE_KEY` is server-only.
 
 ## Architecture

@@ -596,6 +596,65 @@ that can be checked by name.
 **Revisit if:** dark mode is switched on (the `.dark` values are untested), or the design system
 renames a token (refresh `tokens.json` and this block together).
 
+### AD-067: Contact and inquiry history are audit triggers; readable views are `security_invoker`
+**Accepted** (data-history plan, 2026-11-28; `spec/data-history.md`).
+- **No new table.** Contact details, contact methods and inquiries get AFTER triggers that write
+  `audit_log` rows (SECURITY DEFINER, `search_path` pinned, like the existing audit triggers), so
+  AD-020 and invariant A1 hold. `entity_type` and `action` `CHECK`s don't change.
+- **Row shapes.** Contact and inquiry detail edits are one `field_change` / `details` row per save
+  with `metadata.changes = [{ field, from, to }]`, as requirements (AD-059). Contact notes and
+  inquiry descriptions are `{ field, changed: true }` without text (founder, 2026-11-27). A method
+  is `field_change` / `contact_method` with `{ event: added | removed | primary, type, value,
+  label }`; only the method that *becomes* primary writes. An inquiry source is stored by name, so
+  a renamed source keeps the old one.
+- **Noise rules.** A save that changes nothing tracked writes nothing (`display_name` is derived
+  and not tracked). `merge_contacts` sets `set_config('app.audit_skip', 'merge', true)` and the
+  contact and method triggers skip on it (the one edit to an existing RPC). A method `DELETE`
+  whose contact is gone (cascade, import revert) writes nothing. A method inserted within
+  **60 seconds** of its contact's `created_at` belongs to the creation and writes nothing: the
+  create path inserts the contact then its methods in two requests, and the import inserts both in
+  one transaction (`now()` equals `created_at`). A `create_contact` RPC would change both paths for
+  no visible gain (plan answer 1).
+- **Assignment entries carry names.** Deal, property and inquiry assignment rows store
+  `old_name`/`new_name` (profile display name) next to `old_email`/`new_email`; `describeAudit`
+  prefers the name and falls back to the email for old rows (plan answer 2). A transaction-local
+  `app.audit_reason` lands in `metadata.reason`.
+- **Readable views** (`deals_readable`, `tasks_readable`, `contacts_readable`,
+  `inquiries_readable`, `properties_readable`, `audit_readable`) are `WITH (security_invoker =
+  true)` and granted `SELECT` to `authenticated` only, so the tables' RLS decides what a reader
+  sees. They store nothing and add no rule; no screen reads them yet.
+**Why:** the history closest to the client was being overwritten; triggers catch every write
+path (UI, import, RPC) without trusting app code, and views give names without a second copy.
+**Revisit if:** a hand-added method goes missing from history (A2: replace the window with a
+`create_contact` RPC), someone needs old note text (A3), or `manager-insight` needs the views
+materialized.
+
+### AD-068: Deactivating hands over open work in one RPC; bulk deal changes are one RPC
+**Accepted** (data-history plan, 2026-11-28; `spec/data-history.md`).
+- **Open work** of a member is their `active` deals, `new`/`contacted` inquiries, `active`
+  properties and `pending` tasks. Everything else is history and never moves.
+- **`deactivate_member(p_membership_id, p_hand_to_user_id)`**, SECURITY DEFINER, one
+  transaction: caller is the agency's owner (as RLS `owners_can_update_memberships` and
+  FR-TEM-03; plan answer 4), not self, not the last owner; the hand-to user is an `active` member
+  of the same agency or NULL (keep the work). It moves the open work, sets the membership
+  `deactivated`, sets `app.audit_reason = 'member_deactivated'` so each assignment row says why,
+  and returns the counts per kind. The team Server Action gains `requireRole(ctx, ['owner'])`.
+- **`bulk_update_opportunities(p_ids, p_change)`**, owner/manager only, one change at a time
+  (`assigned_to`, `stage_id` or a task), at most 200 ids, all agency deals or nothing changes;
+  closed deals are skipped and counted. A bulk task is assigned to each deal's owner, so the tasks
+  trigger sets `next_action_at` (O3).
+- **Tasks follow a reassigned deal only when the old owner is deactivated**, done in
+  `OpportunityService` on reassign (spec rule 12, A4). Otherwise tasks keep their assignee.
+- **"Owner deactivated" on Exceptions** is built like the other sections: direct queries in
+  `ExceptionsRepository`, skipped when the agency has no deactivated member (plan answer 3).
+- **No per-item emails.** Assignment emails are sent by Server Actions via `notify-after.ts`,
+  never by triggers; the handover and bulk actions don't call it. The daily digest is the notice
+  (A5).
+**Why:** a leaver's work otherwise stays with someone who can't sign in, and rebalancing after an
+import meant one edit per deal; one transaction keeps the move all or nothing.
+**Revisit if:** owners need to split a leaver's work between members (A4), managers need to
+deactivate members, or receivers ask for a handover email (A5).
+
 ---
 
 ## Retired
