@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizePhone } from './phone';
+import { formatPhoneForDisplay, normalizePhone } from './phone';
 
 describe('normalizePhone', () => {
   it.each([
@@ -52,5 +52,19 @@ describe('normalizePhone', () => {
   it('maps every accepted format of the same number to one value', () => {
     const variants = ['0888123456', '+359 888 123 456', '359-888-123-456'];
     expect(new Set(variants.map(normalizePhone))).toEqual(new Set(['+359888123456']));
+  });
+});
+
+describe('formatPhoneForDisplay', () => {
+  it('groups a BG mobile in international form', () => {
+    expect(formatPhoneForDisplay('+359888123456')).toBe('+359 88 812 3456');
+  });
+
+  it('groups a foreign number', () => {
+    expect(formatPhoneForDisplay('+447700900123')).toBe('+44 7700 900123');
+  });
+
+  it('returns what it cannot parse unchanged', () => {
+    expect(formatPhoneForDisplay('not a phone')).toBe('not a phone');
   });
 });

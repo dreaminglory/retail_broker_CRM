@@ -26,7 +26,13 @@ export type AuditEvent =
     }
   | { kind: 'requirement'; event: RequirementAuditEvent; changes: RequirementChange[] }
   | { kind: 'contactDetails'; changes: ContactDetailChange[] }
+  | { kind: 'contactMethod'; event: ContactMethodAuditEvent; type: string; value: string; label: string | null }
   | { kind: 'other' };
+
+/** What `audit_contact_methods` records for a phone, email or messenger (FR-AUD-06). */
+export type ContactMethodAuditEvent = 'added' | 'removed' | 'primary';
+
+const CONTACT_METHOD_EVENTS: readonly string[] = ['added', 'removed', 'primary'];
 
 export type RequirementAuditEvent = 'created' | 'changed' | 'removed';
 
@@ -114,6 +120,13 @@ export function describeAudit(row: AuditLogEntry): AuditEvent {
   const meta = row.metadata ?? {};
 
   if (row.entity_type === 'contact' && row.field_name === 'details') return describeContactDetails(meta);
+
+  if (row.entity_type === 'contact' && row.field_name === 'contact_method') {
+    const event = meta.event;
+    const value = text(meta.value);
+    if (typeof event !== 'string' || !CONTACT_METHOD_EVENTS.includes(event) || value === null) return { kind: 'other' };
+    return { kind: 'contactMethod', event: event as ContactMethodAuditEvent, type: text(meta.type) ?? 'phone', value, label: text(meta.label) };
+  }
 
   if (row.field_name === 'requirement') return describeRequirement(meta);
 

@@ -169,5 +169,8 @@ BEGIN
 
   INSERT INTO merge_history (agency_id, winner_contact_id, loser_contact_id, merged_by, loser_snapshot)
   VALUES (p_agency_id, p_winner_id, p_loser_id, auth.uid(), v_snapshot);
+
+  -- Off again, so later writes in the same transaction are history as usual.
+  PERFORM set_config('app.audit_skip', '', true);
 END;
 $$;

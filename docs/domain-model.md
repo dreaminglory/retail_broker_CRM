@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 76th migration
-(`20261128000001_contact_history.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 77th migration
+(`20261128000002_contact_method_history.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -293,7 +293,15 @@ A contact details save is one `contact` row with `action = 'field_change'` and
 with notes as `{ field: 'notes', changed: true }` and never their text. `display_name` is derived
 and not tracked; a save that changes none of the five writes nothing. `describeAudit` reads it as
 the `contactDetails` kind. `merge_contacts` sets `app.audit_skip = 'merge'` (transaction-local)
-and the contact history triggers write nothing while it is set. An audit row with no
+and the contact history triggers write nothing while it is set; it clears the flag before it
+returns. A contact method added, removed or made primary is one `contact` row (on the method's
+contact) with `field_name = 'contact_method'`, written by `trg_audit_contact_methods` (AFTER
+INSERT OR DELETE OR UPDATE OF `is_primary`): `metadata = { event: added | removed | primary, type,
+value, label }`, so a removed number stays readable. Silent: during a merge; a `DELETE` whose
+contact is gone (cascade, import revert); an `INSERT` within 60 seconds of the contact's
+`created_at` (methods saved with a new contact, or by an import in the same transaction, A2); a
+method losing primary (only the one that becomes primary writes). `describeAudit` reads it as the
+`contactMethod` kind; phones are shown grouped (`formatPhoneForDisplay`). An audit row with no
 `performed_by` (an import job, a cron) is shown as "System".
 
 ### 2.5 Data import
@@ -918,7 +926,7 @@ The "Enforced by" column tells you which layer to change and test.
 | P1 | Participant has a contact or a user, each at most once per opportunity | `CHECK` + unique constraints |
 | N1 | A note has a contact, opportunity or property parent in its own agency, and non-blank content | `CHECK` on `notes`, composite FK; `createNoteSchema` (trimmed) and `NotesService.createNote` (property in the agency) give the friendly errors |
 | R1 | A new profile's name falls back from `display_name` to `full_name`, first + last name, then the email prefix | trigger `handle_new_user` |
-| A1 | `audit_log` is append-only, written by triggers | no insert/update/delete policy for members; SECURITY DEFINER triggers on opportunities, contacts (imported contacts via `audit_imported_contact_created`, detail edits via `audit_contact_details`), properties, listings, opportunity–property links and requirements |
+| A1 | `audit_log` is append-only, written by triggers | no insert/update/delete policy for members; SECURITY DEFINER triggers on opportunities, contacts (imported contacts via `audit_imported_contact_created`, detail edits via `audit_contact_details`), contact methods (`audit_contact_methods`), properties, listings, opportunity–property links and requirements |
 | E1 | One delivery per `(user_id, kind, period_key)`: a send is claimed by inserting a `pending` row first (AD-051) | unique constraint `uq_notification_deliveries_key` + `071-notification-deliveries.sql` |
 | E2 | Clients never write `notification_deliveries`; members read their own rows, owners and managers the agency's | RLS (no write policy, writes revoked) + `071-notification-deliveries.sql` |
 | L1 | Settlements are read by every signed-in user and written only by migrations | RLS `FORCE` with a `SELECT` policy only, writes revoked from `authenticated`, all access from `anon` + `072-properties.sql` |

@@ -290,3 +290,63 @@ describe('TimelineEntryItem contact history (data-history)', () => {
     expect(show(locale, details(null, nameAndCompany))).toContain(`>${label}<`);
   });
 });
+
+describe('TimelineEntryItem contact method history (data-history)', () => {
+  const method = (metadata: Record<string, unknown>): TimelineEntry => ({
+    type: 'audit',
+    timestamp: '2026-11-04T09:00:00Z',
+    data: {
+      id: 'a3',
+      agency_id: 'agency-1',
+      entity_type: 'contact',
+      entity_id: 'c-1',
+      action: 'field_change',
+      field_name: 'contact_method',
+      old_value: null,
+      new_value: null,
+      metadata,
+      performed_by: 'u-1',
+      performed_at: '2026-11-04T09:00:00Z',
+      author: { display_name: 'Bob Manager', email: 'bob@alpha.bg' },
+    } as never,
+  });
+
+  const show = (locale: 'bg' | 'en', item: TimelineEntry) =>
+    renderToString(
+      <NextIntlClientProvider locale={locale} messages={locale === 'bg' ? bg : en} timeZone="Europe/Sofia" now={SERVER_NOW}>
+        <TimelineEntryItem entry={item} />
+      </NextIntlClientProvider>
+    );
+
+  it.each([
+    ['en', 'Contact method added', 'Phone'],
+    ['bg', 'Добавен метод за връзка', 'Телефон'],
+  ] as const)('shows an added phone grouped, with its label, in %s (AC-2)', (locale, title, type) => {
+    const html = show(locale, method({ event: 'added', type: 'phone', value: '+359888123456', label: 'Work' }));
+
+    expect(html).toContain(title);
+    expect(html).toContain(type);
+    expect(html).toContain('+359 88 812 3456');
+    expect(html).toContain('Work');
+  });
+
+  it.each([
+    ['en', 'Contact method removed'],
+    ['bg', 'Премахнат метод за връзка'],
+  ] as const)('keeps a removed email readable in %s', (locale, title) => {
+    const html = show(locale, method({ event: 'removed', type: 'email', value: 'ivan@abv.bg', label: null }));
+
+    expect(html).toContain(title);
+    expect(html).toContain('ivan@abv.bg');
+  });
+
+  it.each([
+    ['en', 'Primary contact method set'],
+    ['bg', 'Зададен основен метод за връзка'],
+  ] as const)('names the new primary in %s', (locale, title) => {
+    const html = show(locale, method({ event: 'primary', type: 'viber', value: '+359888123456', label: null }));
+
+    expect(html).toContain(title);
+    expect(html).toContain('Viber');
+  });
+});

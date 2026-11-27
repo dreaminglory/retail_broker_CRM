@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
+import { adminClient, createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
 import { ContactService } from './service';
 
 describeServices('ContactService lists against the local stack', () => {
@@ -63,5 +63,86 @@ describeServices('ContactService lists against the local stack', () => {
     expect(await outsiderContacts.getByIds([contact.id], outsider.agencyId)).toEqual([]);
     expect(await contacts.getByIds([contact.id], outsider.agencyId)).toEqual([]);
     expect((await contacts.getByIds([contact.id], broker.agencyId)).map((row) => row.id)).toEqual([contact.id]);
+  });
+});
+
+describeServices('ContactService history against the local stack (data-history)', () => {
+  const cleanup = createRowCleanup();
+  let broker: TestSession;
+  let contacts: ContactService;
+
+  beforeAll(async () => {
+    broker = await signInAs('broker@alpha.bg');
+    contacts = new ContactService(broker.db);
+  });
+
+  afterAll(() => cleanup.run());
+
+  /** A contact created a day ago, so methods added now are past the creation window (A2). */
+  async function olderContact(firstName: string, phone: string) {
+    const contact = await contacts.create(broker.agencyId, broker.userId, {
+      type: 'person',
+      first_name: firstName,
+      contact_methods: [{ type: 'phone', value: phone, label: null, is_primary: true }],
+    });
+    cleanup.track('contacts', contact.id);
+    const { error } = await adminClient()
+      .from('contacts')
+      .update({ created_at: new Date(Date.now() - 86_400_000).toISOString() })
+      .eq('id', contact.id);
+    if (error) throw new Error(error.message);
+    return contact;
+  }
+
+  async function history(contactId: string) {
+    const { data, error } = await broker.db
+      .from('audit_log')
+      .select('field_name, metadata, performed_by')
+      .eq('agency_id', broker.agencyId)
+      .eq('entity_type', 'contact')
+      .eq('entity_id', contactId)
+      .in('field_name', ['details', 'contact_method']);
+    if (error) throw new Error(error.message);
+    return data;
+  }
+
+  it('creating a contact with a method leaves no history entry (AC-2)', async () => {
+    const contact = await contacts.create(broker.agencyId, broker.userId, {
+      type: 'person',
+      first_name: `Fresh${crypto.randomUUID().slice(0, 8)}`,
+      contact_methods: [
+        { type: 'phone', value: '0888 107 201', label: null, is_primary: true },
+        { type: 'email', value: 'fresh@dh.example', label: null, is_primary: false },
+      ],
+    });
+    cleanup.track('contacts', contact.id);
+
+    expect(await history(contact.id)).toEqual([]);
+  });
+
+  it('an edit, a new phone made primary and the old phone removed are each on the history (AC-1, AC-2)', async () => {
+    const contact = await olderContact(`Hist${crypto.randomUUID().slice(0, 8)}`, '0888 107 202');
+    const oldPhone = contact.contact_methods[0];
+
+    await contacts.update(contact.id, broker.agencyId, { last_name: 'Petrov' });
+    const added = await contacts.addContactMethod(contact.id, broker.agencyId, { type: 'phone', value: '0888 107 203' });
+    await contacts.setPrimaryContactMethod(added.id, contact.id, broker.agencyId);
+    await contacts.removeContactMethod(oldPhone.id, broker.agencyId);
+
+    const rows = await history(contact.id);
+    expect(rows.every((row) => row.performed_by === broker.userId)).toBe(true);
+    expect(rows.filter((row) => row.field_name === 'details').map((row) => row.metadata)).toEqual([
+      { changes: [{ field: 'last_name', from: null, to: 'Petrov' }] },
+    ]);
+    expect(
+      rows
+        .filter((row) => row.field_name === 'contact_method')
+        .map((row) => [row.metadata.event, row.metadata.value])
+        .sort()
+    ).toEqual([
+      ['added', '+359888107203'],
+      ['primary', '+359888107203'],
+      ['removed', '+359888107202'],
+    ]);
   });
 });

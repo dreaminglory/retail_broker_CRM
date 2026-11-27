@@ -85,7 +85,7 @@ Tasks 2–15 ── Task 16 E2E + Mailpit ── Task 17 docs close-out + final 
 ### Phase 1: Contact history
 - [x] Task 1: Decisions AD-067, AD-068 and the seed additions
 - [x] Task 2: Contact detail changes on the timeline (FR-AUD-05)
-- [ ] Task 3: Contact method changes on the timeline (FR-AUD-06)
+- [x] Task 3: Contact method changes on the timeline (FR-AUD-06)
 
 ### Checkpoint: contact history
 - [ ] AC-1…AC-4, AC-8; DoD 1–4; `/review`

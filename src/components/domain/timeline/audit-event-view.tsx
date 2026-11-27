@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { RequirementChanges } from "@/components/domain/requirements/requirement-changes";
 import { ContactDetailChanges } from "@/components/domain/contacts/contact-detail-changes";
+import { ContactMethodChange } from "@/components/domain/contacts/contact-method-change";
 import type { AuditEvent } from "@/domain/timeline/audit-event";
 import type { TimelineAudit } from "@/domain/timeline/types";
 
@@ -59,6 +60,10 @@ export function auditEventTitle(t: Translator, event: AuditEvent): string {
       return t("events.requirementChanged");
     case "contactDetails":
       return t("events.contactDetailsChanged");
+    case "contactMethod":
+      if (event.event === "added") return t("events.contactMethodAdded");
+      if (event.event === "removed") return t("events.contactMethodRemoved");
+      return t("events.contactMethodPrimary");
     default:
       return t("events.systemUpdate");
   }
@@ -169,6 +174,8 @@ export function AuditEventBody({ event, data, showDeal }: { event: AuditEvent; d
       return <RequirementChanges event={event} />;
     case "contactDetails":
       return <ContactDetailChanges event={event} />;
+    case "contactMethod":
+      return <ContactMethodChange event={event} />;
     default:
       return null;
   }

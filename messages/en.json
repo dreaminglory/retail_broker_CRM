@@ -1351,7 +1351,10 @@
       "requirementChanged": "Requirements changed",
       "requirementRemoved": "Requirements removed",
       "propertyImported": "Property imported",
-      "contactDetailsChanged": "Contact details changed"
+      "contactDetailsChanged": "Contact details changed",
+      "contactMethodAdded": "Contact method added",
+      "contactMethodRemoved": "Contact method removed",
+      "contactMethodPrimary": "Primary contact method set"
     },
     "outcomeLabel": "Outcome",
     "unassigned": "Unassigned",

@@ -1351,7 +1351,10 @@
       "requirementChanged": "Изискванията са променени",
       "requirementRemoved": "Изискванията са премахнати",
       "propertyImported": "Имотът е импортиран",
-      "contactDetailsChanged": "Данните на контакта са променени"
+      "contactDetailsChanged": "Данните на контакта са променени",
+      "contactMethodAdded": "Добавен метод за връзка",
+      "contactMethodRemoved": "Премахнат метод за връзка",
+      "contactMethodPrimary": "Зададен основен метод за връзка"
     },
     "outcomeLabel": "Резултат",
     "unassigned": "Невъзложен(а)",

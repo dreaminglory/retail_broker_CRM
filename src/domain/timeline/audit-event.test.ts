@@ -263,3 +263,30 @@ describe('describeAudit: contact details (FR-AUD-05)', () => {
     expect(event.kind).not.toBe('contactDetails');
   });
 });
+
+describe('describeAudit: contact methods (FR-AUD-06)', () => {
+  const method = (metadata: Record<string, unknown>) =>
+    describeAudit(row({ entity_type: 'contact', action: 'field_change', field_name: 'contact_method', metadata }));
+
+  it('reads an added phone with its value and label', () => {
+    expect(method({ event: 'added', type: 'phone', value: '+359888123456', label: 'Work' })).toEqual({
+      kind: 'contactMethod', event: 'added', type: 'phone', value: '+359888123456', label: 'Work',
+    });
+  });
+
+  it('keeps a removed number readable', () => {
+    expect(method({ event: 'removed', type: 'email', value: 'ivan@abv.bg', label: null })).toEqual({
+      kind: 'contactMethod', event: 'removed', type: 'email', value: 'ivan@abv.bg', label: null,
+    });
+  });
+
+  it('reads the primary event', () => {
+    expect(method({ event: 'primary', type: 'viber', value: '+359888123456', label: null })).toMatchObject({
+      kind: 'contactMethod', event: 'primary', type: 'viber',
+    });
+  });
+
+  it('falls back to other for an event it does not know', () => {
+    expect(method({ event: 'renamed', type: 'phone', value: '+359888123456' }).kind).toBe('other');
+  });
+});

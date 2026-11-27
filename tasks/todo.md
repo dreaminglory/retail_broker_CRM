@@ -57,14 +57,14 @@ INSERT within 60 s of the contact's `created_at`, the method losing primary. `de
 `contact_method`; phones shown formatted.
 
 **Acceptance criteria:**
-- [ ] Add a phone, make it primary, remove the old one → three entries; the removed number stays readable (AC-2)
-- [ ] A new contact with two methods, an import, an import revert and a merge write no method entries (AC-2, AC-3, AC-4)
-- [ ] Window pinned: insert at +59 s silent, at +61 s written
+- [x] Add a phone, make it primary, remove the old one → three entries; the removed number stays readable (AC-2)
+- [x] A new contact with two methods, an import, an import revert and a merge write no method entries (AC-2, AC-3, AC-4)
+- [x] Window pinned: insert at +59 s silent, at +61 s written
 
 **Verification:**
-- [ ] `npm run test:db` (107 section 2; import and revert suites green)
-- [ ] `npx vitest run src/domain/timeline` and the contact service suite (`npm run test:services`)
-- [ ] Browser: add/remove/primary a phone in `bg` and `en`
+- [x] `npm run test:db` (107 section 2; import and revert suites green)
+- [x] `npx vitest run src/domain/timeline` and the contact service suite (`npm run test:services`)
+- [x] Browser: add/remove/primary a phone in `bg` and `en`
 
 **Dependencies:** Task 2
 **Files likely touched:** new migration, `107-data-history.sql`, `audit-event.ts` (+ test), timeline components, `messages/*.json`, `docs/domain-model.md`
