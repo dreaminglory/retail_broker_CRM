@@ -25,9 +25,18 @@ export type AuditEvent =
       reason: string | null;
     }
   | { kind: 'requirement'; event: RequirementAuditEvent; changes: RequirementChange[] }
+  | { kind: 'contactDetails'; changes: ContactDetailChange[] }
   | { kind: 'other' };
 
 export type RequirementAuditEvent = 'created' | 'changed' | 'removed';
+
+/** The fields `audit_contact_details` diffs, in its order (AD-067). */
+export const CONTACT_DETAIL_FIELDS = ['type', 'first_name', 'last_name', 'company_name', 'notes'] as const;
+
+export type ContactDetailField = (typeof CONTACT_DETAIL_FIELDS)[number];
+
+/** One changed contact field. Notes carry no text: `changed` is set and from/to stay null. */
+export type ContactDetailChange = { field: ContactDetailField; from: string | null; to: string | null; changed: boolean };
 
 /** A location as the audit trigger saved it: names in both languages at the time (AD-059). */
 export type RequirementAuditLocation = { settlementBg: string; settlementEn: string; area: string | null };
@@ -86,8 +95,25 @@ function describeRequirement(meta: Record<string, unknown>): AuditEvent {
   return { kind: 'requirement', event, changes };
 }
 
+const isContactDetailField = (value: unknown): value is ContactDetailField =>
+  typeof value === 'string' && (CONTACT_DETAIL_FIELDS as readonly string[]).includes(value);
+
+/** One save of a contact's details: each changed field as old → new (FR-AUD-05). */
+function describeContactDetails(meta: Record<string, unknown>): AuditEvent {
+  const changes = (Array.isArray(meta.changes) ? meta.changes : []).flatMap((change): ContactDetailChange[] => {
+    if (!change || typeof change !== 'object') return [];
+    const { field, from, to, changed } = change as Record<string, unknown>;
+    if (!isContactDetailField(field)) return [];
+    if (changed === true) return [{ field, from: null, to: null, changed: true }];
+    return [{ field, from: text(from), to: text(to), changed: false }];
+  });
+  return { kind: 'contactDetails', changes };
+}
+
 export function describeAudit(row: AuditLogEntry): AuditEvent {
   const meta = row.metadata ?? {};
+
+  if (row.entity_type === 'contact' && row.field_name === 'details') return describeContactDetails(meta);
 
   if (row.field_name === 'requirement') return describeRequirement(meta);
 

@@ -1350,7 +1350,8 @@
       "requirementCreated": "Изискванията са добавени",
       "requirementChanged": "Изискванията са променени",
       "requirementRemoved": "Изискванията са премахнати",
-      "propertyImported": "Имотът е импортиран"
+      "propertyImported": "Имотът е импортиран",
+      "contactDetailsChanged": "Данните на контакта са променени"
     },
     "outcomeLabel": "Резултат",
     "unassigned": "Невъзложен(а)",
@@ -1401,6 +1402,22 @@
       "mustList": "Задължителни",
       "yes": "Да",
       "no": "Не",
+      "none": "—"
+    },
+    "system": "Система",
+    "contactDetails": {
+      "fields": {
+        "type": "Вид",
+        "first_name": "Име",
+        "last_name": "Фамилия",
+        "company_name": "Фирма",
+        "notes": "Бележки"
+      },
+      "types": {
+        "person": "Лице",
+        "organization": "Фирма"
+      },
+      "notesEdited": "Бележките са редактирани",
       "none": "—"
     }
   },

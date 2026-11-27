@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 75th migration
-(`20261119000002_phone_loop_follow.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 76th migration
+(`20261128000001_contact_history.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -287,6 +287,14 @@ The opportunity and contact timelines read these rows with the other opportunity
 `describeAudit` (`audit-event.ts`) turns a row into the event both timelines render; a
 requirement row becomes the `requirement` kind, its changes shown old → new with the location
 names it was saved with, in the reader's language.
+A contact details save is one `contact` row with `action = 'field_change'` and
+`field_name = 'details'` (AD-067), written by `trg_audit_contact_details` (AFTER UPDATE OF `type`,
+`first_name`, `last_name`, `company_name`, `notes`): `metadata = { changes: [{ field, from, to }] }`,
+with notes as `{ field: 'notes', changed: true }` and never their text. `display_name` is derived
+and not tracked; a save that changes none of the five writes nothing. `describeAudit` reads it as
+the `contactDetails` kind. `merge_contacts` sets `app.audit_skip = 'merge'` (transaction-local)
+and the contact history triggers write nothing while it is set. An audit row with no
+`performed_by` (an import job, a cron) is shown as "System".
 
 ### 2.5 Data import
 
@@ -910,7 +918,7 @@ The "Enforced by" column tells you which layer to change and test.
 | P1 | Participant has a contact or a user, each at most once per opportunity | `CHECK` + unique constraints |
 | N1 | A note has a contact, opportunity or property parent in its own agency, and non-blank content | `CHECK` on `notes`, composite FK; `createNoteSchema` (trimmed) and `NotesService.createNote` (property in the agency) give the friendly errors |
 | R1 | A new profile's name falls back from `display_name` to `full_name`, first + last name, then the email prefix | trigger `handle_new_user` |
-| A1 | `audit_log` is append-only, written by triggers | no insert/update/delete policy for members; SECURITY DEFINER triggers on opportunities, contacts (imported contacts via `audit_imported_contact_created`), properties, listings, opportunity–property links and requirements |
+| A1 | `audit_log` is append-only, written by triggers | no insert/update/delete policy for members; SECURITY DEFINER triggers on opportunities, contacts (imported contacts via `audit_imported_contact_created`, detail edits via `audit_contact_details`), properties, listings, opportunity–property links and requirements |
 | E1 | One delivery per `(user_id, kind, period_key)`: a send is claimed by inserting a `pending` row first (AD-051) | unique constraint `uq_notification_deliveries_key` + `071-notification-deliveries.sql` |
 | E2 | Clients never write `notification_deliveries`; members read their own rows, owners and managers the agency's | RLS (no write policy, writes revoked) + `071-notification-deliveries.sql` |
 | L1 | Settlements are read by every signed-in user and written only by migrations | RLS `FORCE` with a `SELECT` policy only, writes revoked from `authenticated`, all access from `anon` + `072-properties.sql` |

@@ -36,14 +36,14 @@ writes one `field_change` / `details` row per save that changes `type`, `first_n
 `describeAudit` gets `contact_details`; the contact timeline renders it like requirement entries.
 
 **Acceptance criteria:**
-- [ ] Editing last name and company in one save gives one entry with both old → new values, my name, the time; saving unchanged adds nothing (AC-1)
-- [ ] Merging two seeded duplicates writes only the existing `merged` entry (AC-3, details part)
-- [ ] `display_name` alone writes nothing; notes show "Notes edited" without text
+- [x] Editing last name and company in one save gives one entry with both old → new values, my name, the time; saving unchanged adds nothing (AC-1)
+- [x] Merging two seeded duplicates writes only the existing `merged` entry (AC-3, details part)
+- [x] `display_name` alone writes nothing; notes show "Notes edited" without text
 
 **Verification:**
-- [ ] `npm run test:db` (`107-data-history.sql` section 1; merge suite still green)
-- [ ] `npx vitest run src/domain/timeline/audit-event.test.ts` (BG and EN, "System" performer)
-- [ ] Browser: edit a seeded contact in `bg` and `en`, see the entry at 1280 and 390 px
+- [x] `npm run test:db` (`107-data-history.sql` section 1; merge suite still green)
+- [x] `npx vitest run src/domain/timeline/audit-event.test.ts` (BG and EN, "System" performer)
+- [x] Browser: edit a seeded contact in `bg` and `en`, see the entry at 1280 and 390 px
 
 **Dependencies:** Task 1
 **Files likely touched:** new migration, `supabase/tests/database/107-data-history.sql`, `src/domain/timeline/audit-event.ts` (+ test), `src/components/domain/timeline/*`, `messages/*.json`, `docs/domain-model.md`

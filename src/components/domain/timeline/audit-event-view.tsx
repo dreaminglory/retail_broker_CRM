@@ -5,6 +5,7 @@ import { ArrowRightLeft } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { RequirementChanges } from "@/components/domain/requirements/requirement-changes";
+import { ContactDetailChanges } from "@/components/domain/contacts/contact-detail-changes";
 import type { AuditEvent } from "@/domain/timeline/audit-event";
 import type { TimelineAudit } from "@/domain/timeline/types";
 
@@ -56,6 +57,8 @@ export function auditEventTitle(t: Translator, event: AuditEvent): string {
       if (event.event === "created") return t("events.requirementCreated");
       if (event.event === "removed") return t("events.requirementRemoved");
       return t("events.requirementChanged");
+    case "contactDetails":
+      return t("events.contactDetailsChanged");
     default:
       return t("events.systemUpdate");
   }
@@ -164,6 +167,8 @@ export function AuditEventBody({ event, data, showDeal }: { event: AuditEvent; d
       );
     case "requirement":
       return <RequirementChanges event={event} />;
+    case "contactDetails":
+      return <ContactDetailChanges event={event} />;
     default:
       return null;
   }

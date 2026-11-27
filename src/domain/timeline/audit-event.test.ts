@@ -209,3 +209,57 @@ describe('describeAudit: requirement saves (AD-059)', () => {
     });
   });
 });
+
+describe('describeAudit: contact details (FR-AUD-05)', () => {
+  it('reads each changed field with its old and new value', () => {
+    const event = describeAudit(
+      row({
+        entity_type: 'contact',
+        action: 'field_change',
+        field_name: 'details',
+        metadata: {
+          changes: [
+            { field: 'last_name', from: 'Ivanov', to: 'Petrov' },
+            { field: 'company_name', from: null, to: 'Petrov OOD' },
+          ],
+        },
+      })
+    );
+
+    expect(event).toEqual({
+      kind: 'contactDetails',
+      changes: [
+        { field: 'last_name', from: 'Ivanov', to: 'Petrov', changed: false },
+        { field: 'company_name', from: null, to: 'Petrov OOD', changed: false },
+      ],
+    });
+  });
+
+  it('reads a notes edit as changed, with no text', () => {
+    const event = describeAudit(
+      row({ entity_type: 'contact', field_name: 'details', metadata: { changes: [{ field: 'notes', changed: true }] } })
+    );
+
+    expect(event).toEqual({ kind: 'contactDetails', changes: [{ field: 'notes', from: null, to: null, changed: true }] });
+  });
+
+  it('drops fields it does not know and keeps the rest', () => {
+    const event = describeAudit(
+      row({
+        entity_type: 'contact',
+        field_name: 'details',
+        metadata: { changes: [{ field: 'search_vector', from: 'a', to: 'b' }, { field: 'type', from: 'person', to: 'organization' }] },
+      })
+    );
+
+    expect(event).toEqual({
+      kind: 'contactDetails',
+      changes: [{ field: 'type', from: 'person', to: 'organization', changed: false }],
+    });
+  });
+
+  it('leaves a contact archive row as it was', () => {
+    const event = describeAudit(row({ entity_type: 'contact', action: 'archived', field_name: 'status', old_value: 'active', new_value: 'archived' }));
+    expect(event.kind).not.toBe('contactDetails');
+  });
+});
