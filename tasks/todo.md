@@ -71,8 +71,8 @@ INSERT within 60 s of the contact's `created_at`, the method losing primary. `de
 **Estimated scope:** M
 
 ## Checkpoint: contact history
-- [ ] AC-1…AC-4, AC-8 pass; `audit_log` write-protection pgTAP still green
-- [ ] typecheck, lint, test, test:db, test:services green
+- [x] AC-1…AC-4, AC-8 pass; `audit_log` write-protection pgTAP still green
+- [x] typecheck, lint, test, test:db, test:services green
 - [ ] `/review`; founder look before Phase 2
 
 ## Phase 2: Inquiry history
