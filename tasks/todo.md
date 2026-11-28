@@ -339,15 +339,15 @@ received no assignment email during the handover and the bulk change.
 screen in `bg` and `en` at 1280 and 390 px against `docs/design/`.
 
 **Acceptance criteria:**
-- [ ] Every spec AC ticked with evidence; no hardcoded strings (`npm run lint`)
-- [ ] Docs match what was built
+- [x] Every spec AC ticked with evidence; no hardcoded strings (`npm run lint`)
+- [x] Docs match what was built
 
 **Verification:**
-- [ ] Full DoD: typecheck, lint, test, test:db, test:services, test:e2e
+- [x] Full DoD: typecheck, lint, test, test:db, test:services, test:e2e
 
 **Dependencies:** Tasks 1–16
 **Files likely touched:** `docs/BRD.md`, `docs/domain-model.md`, `SPEC.md`
 **Estimated scope:** S
 
 ## Checkpoint: complete
-- [ ] AC-1…AC-13 met; `/review`; then Close (mark Done in `SPEC.md`, archive `tasks/*`)
+- [x] AC-1…AC-13 met; `/review`; then Close (mark Done in `SPEC.md`, archive `tasks/*`)

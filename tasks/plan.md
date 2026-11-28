@@ -112,7 +112,7 @@ Tasks 2–15 ── Task 16 E2E + Mailpit ── Task 17 docs close-out + final 
 - [x] Task 12: Pickers skip deactivated members, owners labelled
 
 ### Checkpoint: handover
-- [ ] AC-9…AC-11; DoD; `/review`
+- [x] AC-9…AC-11; DoD; `/review`
 
 ### Phase 5: Bulk actions on deals
 - [x] Task 13: `bulk_update_opportunities` RPC, schema, service and action (FR-OPP-17)
@@ -124,10 +124,10 @@ Tasks 2–15 ── Task 16 E2E + Mailpit ── Task 17 docs close-out + final 
 
 ### Phase 6: Close
 - [x] Task 16: E2E for the module and the no-email check
-- [ ] Task 17: Docs close-out and the final BG/EN sweep
+- [x] Task 17: Docs close-out and the final BG/EN sweep
 
 ### Checkpoint: complete
-- [ ] AC-1…AC-13; full DoD; `/review`, then Close per `AGENTS.md` workflow step 6
+- [x] AC-1…AC-13; full DoD; `/review`, then Close per `AGENTS.md` workflow step 6
 
 ## Risks and mitigations
 
