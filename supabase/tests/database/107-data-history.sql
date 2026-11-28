@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(34);
+SELECT plan(46);
 
 -- data-history (AD-067): contact, contact method and inquiry history triggers, the readable
 -- views. Setup as the superuser. Ids: 107 + kind + n.
@@ -66,6 +66,12 @@ INSERT INTO properties (id, agency_id, code, type, settlement_id, assigned_to) V
   ('00000000-0000-0000-0000-107800000001', '00000000-0000-0000-0000-10710000000a', 9107, 'garage',
    (SELECT id FROM settlements ORDER BY id LIMIT 1), '00000000-0000-0000-0000-107000000003');
 
+-- Readable views (section 5): a deal of Ivan's from DH Website, Boris's. Its tasks go in at the
+-- start of section 5, after section 3 has closed the inquiries (a dismissal cancels their calls).
+INSERT INTO opportunities (id, agency_id, title, type, stage_id, assigned_to, primary_contact_id, source_id, created_by) VALUES
+  ('00000000-0000-0000-0000-107700000002', '00000000-0000-0000-0000-10710000000a', 'DH deal 2', 'buyer',
+   '00000000-0000-0000-0000-107600000001', '00000000-0000-0000-0000-107000000004',
+   '00000000-0000-0000-0000-107200000001', '00000000-0000-0000-0000-107500000002', '00000000-0000-0000-0000-107000000001');
 SELECT set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-107000000001", "role": "authenticated"}', true);
 SET ROLE authenticated;
 
@@ -339,6 +345,64 @@ SELECT is(
   '{"old_email": "boris@dh1.example", "new_email": null, "old_name": "Boris Broker", "new_name": null, "reason": "member_deactivated"}'::jsonb,
   'unassigning keeps the old name and empty new ones'
 );
+
+-- ── Section 5: readable views (FR-AUD-08, AC-7) ─────────────────────────────
+
+RESET ROLE;
+INSERT INTO tasks (id, agency_id, opportunity_id, contact_id, property_id, inquiry_id, title, due_at, task_type, assigned_to, created_by) VALUES
+  ('00000000-0000-0000-0000-107900000001', '00000000-0000-0000-0000-10710000000a', '00000000-0000-0000-0000-107700000002',
+   '00000000-0000-0000-0000-107200000001', '00000000-0000-0000-0000-107800000001', '00000000-0000-0000-0000-107400000001',
+   'Call back', now() + interval '1 day', 'call', '00000000-0000-0000-0000-107000000004', '00000000-0000-0000-0000-107000000001'),
+  ('00000000-0000-0000-0000-107900000002', '00000000-0000-0000-0000-10710000000a', '00000000-0000-0000-0000-107700000002',
+   NULL, NULL, NULL, 'Later', now() + interval '3 days', 'other', '00000000-0000-0000-0000-107000000004', NULL);
+SET ROLE authenticated;
+
+SELECT results_eq(
+  $$ SELECT title, stage_name, owner_name, contact_name, source_name, next_action_title, next_action_at IS NOT NULL, creator_name
+     FROM deals_readable WHERE id = '00000000-0000-0000-0000-107700000002' $$,
+  $$ VALUES ('DH deal 2'::text, 'New'::text, 'Boris Broker'::text, (SELECT display_name FROM contacts WHERE id = '00000000-0000-0000-0000-107200000001'), 'DH Website'::text, 'Call back'::text, true, 'manager'::text) $$,
+  'deals_readable names the stage, owner, contact, source, next action and creator'
+);
+SELECT results_eq(
+  $$ SELECT title, assignee_name, creator_name, deal_title, contact_name, property_code, inquiry_caller
+     FROM tasks_readable WHERE id = '00000000-0000-0000-0000-107900000001' $$,
+  $$ VALUES ('Call back'::text, 'Boris Broker'::text, 'manager'::text, 'DH deal 2'::text, (SELECT display_name FROM contacts WHERE id = '00000000-0000-0000-0000-107200000001'), (SELECT code FROM properties WHERE id = '00000000-0000-0000-0000-107800000001'), 'Caller One'::text) $$,
+  'tasks_readable names the assignee, creator, deal, contact, property and inquiry'
+);
+SELECT results_eq(
+  $$ SELECT display_name, primary_phone, primary_email, open_deal_count
+     FROM contacts_readable
+     WHERE id IN ('00000000-0000-0000-0000-107200000001', '00000000-0000-0000-0000-107200000002')
+     ORDER BY id $$,
+  $$ VALUES ((SELECT display_name FROM contacts WHERE id = '00000000-0000-0000-0000-107200000001'), NULL::text, NULL::text, 1),
+            ('Winner', '+359888107001', 'loser@dh.example', 0) $$,
+  'contacts_readable shows the primary phone and email and the open deal count'
+);
+SELECT results_eq(
+  $$ SELECT caller_name, source_name, broker_name, contact_name, deal_title
+     FROM inquiries_readable
+     WHERE id IN ('00000000-0000-0000-0000-107400000002', '00000000-0000-0000-0000-107400000003')
+     ORDER BY id $$,
+  $$ VALUES ('Caller Two'::text, 'DH Website'::text, 'Boris Broker'::text, NULL::text, NULL::text),
+            ('Caller Three', NULL, 'Ana Broker', (SELECT display_name FROM contacts WHERE id = '00000000-0000-0000-0000-107200000001'), NULL) $$,
+  'inquiries_readable names the source, broker, contact and deal'
+);
+
+-- Another agency reads no Alpha row through any view.
+SELECT set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-107000000002", "role": "authenticated"}', true);
+SELECT is((SELECT count(*)::int FROM deals_readable WHERE agency_id = '00000000-0000-0000-0000-10710000000a'), 0, 'deals_readable: no row of another agency');
+SELECT is((SELECT count(*)::int FROM tasks_readable WHERE agency_id = '00000000-0000-0000-0000-10710000000a'), 0, 'tasks_readable: no row of another agency');
+SELECT is((SELECT count(*)::int FROM contacts_readable WHERE agency_id = '00000000-0000-0000-0000-10710000000a'), 0, 'contacts_readable: no row of another agency');
+SELECT is((SELECT count(*)::int FROM inquiries_readable WHERE agency_id = '00000000-0000-0000-0000-10710000000a'), 0, 'inquiries_readable: no row of another agency');
+SELECT set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-107000000001", "role": "authenticated"}', true);
+
+-- anon can't select any view.
+SET ROLE anon;
+SELECT throws_ok($$ SELECT count(*) FROM deals_readable $$, '42501', NULL, 'anon cannot read deals_readable');
+SELECT throws_ok($$ SELECT count(*) FROM tasks_readable $$, '42501', NULL, 'anon cannot read tasks_readable');
+SELECT throws_ok($$ SELECT count(*) FROM contacts_readable $$, '42501', NULL, 'anon cannot read contacts_readable');
+SELECT throws_ok($$ SELECT count(*) FROM inquiries_readable $$, '42501', NULL, 'anon cannot read inquiries_readable');
+SET ROLE authenticated;
 
 -- Tenancy: the other agency reads none of these rows; a member can't rewrite them (AC-8).
 SELECT set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-107000000002", "role": "authenticated"}', true);

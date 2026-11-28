@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 80th migration
-(`20261128000005_assignment_names.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 81st migration
+(`20261128000006_readable_views.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -322,6 +322,19 @@ Every `assignment_change` row (deal, property, inquiry) gets its `metadata` from
 transaction set `app.audit_reason` (`member_deactivated` for a handover). `describeAudit` shows the
 names, falls back to the emails on rows written before, and the timeline adds "· broker
 deactivated" for that reason.
+
+**Readable views** (AD-067, FR-AUD-08), for Studio, SQL and exports; no screen reads them yet.
+Each is `WITH (security_invoker = true)`, `SELECT` granted to `authenticated` only, so the reader's
+RLS decides the rows (another agency sees none, `anon` is refused). Each shows its table's columns
+(without `search_vector`) and a name next to every id; member names are `profiles.display_name`,
+else the email; joins also match `agency_id`.
+
+| View | Adds |
+|---|---|
+| `deals_readable` | `stage_name`, `owner_name`, `contact_name`, `source_name`, `next_action_title` (the pending task with the earliest due, as `next_action_at`), `creator_name` |
+| `tasks_readable` | `assignee_name`, `creator_name`, `deal_title`, `contact_name`, `property_code`, `inquiry_caller` |
+| `contacts_readable` | `primary_phone`, `primary_email` (primary, else oldest of the type), `open_deal_count` (active or nurture, as primary contact or participant), `creator_name` |
+| `inquiries_readable` | `source_name`, `broker_name`, `contact_name`, `deal_title`, `creator_name` |
 
 ### 2.5 Data import
 

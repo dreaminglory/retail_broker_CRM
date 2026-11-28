@@ -147,12 +147,12 @@ when `reason = 'member_deactivated'`. Applied to deal, property and inquiry kind
 to `authenticated` only, with the names the spec lists.
 
 **Acceptance criteria:**
-- [ ] As an Alpha broker, `deals_readable` returns Alpha deals with stage, owner, contact, source names; as Beta, no Alpha row; `anon` refused (AC-7)
-- [ ] Same three checks for the other three views
+- [x] As an Alpha broker, `deals_readable` returns Alpha deals with stage, owner, contact, source names; as Beta, no Alpha row; `anon` refused (AC-7)
+- [x] Same three checks for the other three views
 
 **Verification:**
-- [ ] `npm run test:db` (107 section 5)
-- [ ] Supabase Studio: open each view on the seed and read the names
+- [x] `npm run test:db` (107 section 5)
+- [x] Supabase Studio: open each view on the seed and read the names
 
 **Dependencies:** Task 1
 **Files likely touched:** new migration, `107-data-history.sql`, `docs/domain-model.md` §2.4

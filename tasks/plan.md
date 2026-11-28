@@ -99,7 +99,7 @@ Tasks 2–15 ── Task 16 E2E + Mailpit ── Task 17 docs close-out + final 
 - [ ] AC-5, AC-6; old deal assignment entries still read; DoD; `/review`
 
 ### Phase 3: Readable views (independent; may run alongside phases 2, 4, 5)
-- [ ] Task 7: Four readable views (FR-AUD-08)
+- [x] Task 7: Four readable views (FR-AUD-08)
 - [ ] Task 8: `properties_readable` and `audit_readable`
 
 ### Checkpoint: views
