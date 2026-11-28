@@ -533,6 +533,26 @@
       "invitationCancelled": "Invitation cancelled",
       "unknownError": "Unknown error"
     },
+    "deactivate": {
+      "title": "Deactivate {name}",
+      "description": "They won't be able to sign in. Their history stays as it is.",
+      "loading": "Checking their open work…",
+      "stillOwns": "Still assigned to them: {list}",
+      "noWork": "They have no open deals, inquiries, properties or tasks.",
+      "deals": "{count, plural, one {# deal} other {# deals}}",
+      "inquiries": "{count, plural, one {# inquiry} other {# inquiries}}",
+      "properties": "{count, plural, one {# property} other {# properties}}",
+      "tasks": "{count, plural, one {# task} other {# tasks}}",
+      "giveTo": "Give their work to",
+      "giveToLabel": "Member who takes over",
+      "keep": "Keep it with them for now",
+      "keepHint": "It will show on Exceptions under “Owner deactivated”.",
+      "cancel": "Cancel",
+      "confirm": "Deactivate",
+      "saving": "Deactivating…",
+      "done": "{name} deactivated",
+      "doneMoved": "{name} deactivated. Moved: {list}"
+    },
     "invite": {
       "button": "Invite Member",
       "title": "Invite Team Member",

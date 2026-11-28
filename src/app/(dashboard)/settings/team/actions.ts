@@ -33,6 +33,19 @@ export async function updateMemberRole(formData: FormData): Promise<ActionResult
   } catch (error) { return toActionError(error); }
 }
 
+/** The member's open work, shown in the deactivate dialog (spec data-history rule 9). Owner only. */
+export async function getMemberOpenWork(membershipId: string): Promise<ActionResult<OpenWork>> {
+  try {
+    const ctx = await getAuthContext();
+    requireRole(ctx, ["owner"]);
+    const parsed = reactivateMemberSchema.safeParse({ membershipId });
+    if (!parsed.success) return toActionError(parsed.error);
+
+    const work = await new MemberService(ctx.supabase).getOpenWorkForMembership(ctx.agencyId, parsed.data.membershipId);
+    return { success: true, data: work };
+  } catch (error) { return toActionError(error); }
+}
+
 /**
  * Deactivates a member and hands their open work to `handToUserId` (empty: keep it with them),
  * in one transaction (AD-068). Owner only (FR-TEM-03). No assignment emails: the receiver's

@@ -36,6 +36,13 @@ export class MemberService {
     return this.repo.countOpenWork(agencyId, userId);
   }
 
+  /** As getOpenWork, from the membership the dialog was opened on; only within the agency. */
+  async getOpenWorkForMembership(agencyId: string, membershipId: string): Promise<OpenWork> {
+    const membership = await this.repo.getMembership(membershipId);
+    if (!membership || membership.agency_id !== agencyId) throw new DomainError('errors.not_found');
+    return this.repo.countOpenWork(agencyId, membership.user_id);
+  }
+
   /**
    * Deactivates a member and, unless `handToUserId` is null, gives their open work to that
    * member in the same transaction (AD-068). The RPC holds every rule: owner only, not

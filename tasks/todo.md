@@ -206,12 +206,12 @@ work to" (active members, default the current user) or "Keep it with them for no
 and toasts what moved. No open work → the existing confirmation.
 
 **Acceptance criteria:**
-- [ ] Rules 9–10: counts shown, one save, error shown in the dialog on failure
-- [ ] Toast lists the moved counts; the deal timeline shows "Reassigned from … to … · broker deactivated"
+- [x] Rules 9–10: counts shown, one save, error shown in the dialog on failure
+- [x] Toast lists the moved counts; the deal timeline shows "Reassigned from … to … · broker deactivated"
 
 **Verification:**
-- [ ] Browser as `owner@alpha.bg`: `bg` and `en`, 1280 and 390 px, matches `docs/design/` settings screens
-- [ ] `npm run lint` (no literal strings)
+- [x] Browser as `owner@alpha.bg`: `bg` and `en`, 1280 and 390 px, matches `docs/design/` settings screens
+- [x] `npm run lint` (no literal strings)
 
 **Dependencies:** Task 9
 **Files likely touched:** `src/components/domain/members/member-actions.tsx` (or a new `deactivate-member-dialog.tsx`), `broker-select.tsx`, `messages/*.json`
