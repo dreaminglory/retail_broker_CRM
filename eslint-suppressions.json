@@ -9,14 +9,9 @@
       "count": 1
     }
   },
-  "src/app/(dashboard)/contacts/contacts-page-client.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/app/(dashboard)/inquiries/inquiries-page-client.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 3
+      "count": 1
     }
   },
   "src/app/(dashboard)/opportunities/opportunities-page-client.tsx": {
@@ -35,11 +30,6 @@
     }
   },
   "src/app/(dashboard)/settings/lead-sources/lead-source-list-client.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/app/(dashboard)/settings/settings-sidebar.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     }
@@ -77,11 +67,6 @@
   "src/components/domain/tasks/task-complete-dialog.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    }
-  },
-  "src/components/layout/sidebar.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 6
     }
   },
   "src/components/ui/select.tsx": {
