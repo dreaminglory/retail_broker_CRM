@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(46);
+SELECT plan(52);
 
 -- data-history (AD-067): contact, contact method and inquiry history triggers, the readable
 -- views. Setup as the superuser. Ids: 107 + kind + n.
@@ -402,6 +402,46 @@ SELECT throws_ok($$ SELECT count(*) FROM deals_readable $$, '42501', NULL, 'anon
 SELECT throws_ok($$ SELECT count(*) FROM tasks_readable $$, '42501', NULL, 'anon cannot read tasks_readable');
 SELECT throws_ok($$ SELECT count(*) FROM contacts_readable $$, '42501', NULL, 'anon cannot read contacts_readable');
 SELECT throws_ok($$ SELECT count(*) FROM inquiries_readable $$, '42501', NULL, 'anon cannot read inquiries_readable');
+SET ROLE authenticated;
+
+-- ── Section 6: properties_readable and audit_readable ───────────────────────
+
+RESET ROLE;
+INSERT INTO listings (agency_id, property_id, offer_type, price, status) VALUES
+  ('00000000-0000-0000-0000-10710000000a', '00000000-0000-0000-0000-107800000001', 'sale', 50000, 'active');
+INSERT INTO property_parties (agency_id, property_id, contact_id, role) VALUES
+  ('00000000-0000-0000-0000-10710000000a', '00000000-0000-0000-0000-107800000001', '00000000-0000-0000-0000-107200000001', 'owner');
+SET ROLE authenticated;
+
+SELECT results_eq(
+  $$ SELECT settlement_name, area_name, owner_name, open_listing_type, open_listing_price, open_listing_status, party_names
+     FROM properties_readable WHERE id = '00000000-0000-0000-0000-107800000001' $$,
+  $$ VALUES ((SELECT name_bg FROM settlements ORDER BY id LIMIT 1), NULL::text, 'Boris Broker'::text, 'sale'::text, 50000::numeric, 'active'::text,
+             (SELECT display_name FROM contacts WHERE id = '00000000-0000-0000-0000-107200000001')) $$,
+  'properties_readable names the settlement, owner broker, open listing and current parties'
+);
+SELECT results_eq(
+  $$ SELECT DISTINCT entity_type, entity_label, performer_name FROM audit_readable
+     WHERE (entity_id = '00000000-0000-0000-0000-107700000001' AND new_value = '00000000-0000-0000-0000-107000000004')
+        OR (entity_id = '00000000-0000-0000-0000-107800000001' AND action = 'assignment_change')
+        OR (entity_id = '00000000-0000-0000-0000-107400000001' AND field_name = 'details')
+        OR (entity_id = '00000000-0000-0000-0000-107200000001' AND field_name = 'details')
+     ORDER BY entity_type $$,
+  $$ VALUES ('contact'::text, (SELECT display_name FROM contacts WHERE id = '00000000-0000-0000-0000-107200000001'), 'manager'::text),
+            ('inquiry', 'Caller One', 'manager'),
+            ('opportunity', 'DH deal', 'manager'),
+            ('property', '#' || (SELECT code FROM properties WHERE id = '00000000-0000-0000-0000-107800000001'), 'manager') $$,
+  'audit_readable labels deal, contact, property and inquiry rows and names the performer'
+);
+
+SELECT set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-107000000002", "role": "authenticated"}', true);
+SELECT is((SELECT count(*)::int FROM properties_readable WHERE agency_id = '00000000-0000-0000-0000-10710000000a'), 0, 'properties_readable: no row of another agency');
+SELECT is((SELECT count(*)::int FROM audit_readable WHERE agency_id = '00000000-0000-0000-0000-10710000000a'), 0, 'audit_readable: no row of another agency');
+SELECT set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-107000000001", "role": "authenticated"}', true);
+
+SET ROLE anon;
+SELECT throws_ok($$ SELECT count(*) FROM properties_readable $$, '42501', NULL, 'anon cannot read properties_readable');
+SELECT throws_ok($$ SELECT count(*) FROM audit_readable $$, '42501', NULL, 'anon cannot read audit_readable');
 SET ROLE authenticated;
 
 -- Tenancy: the other agency reads none of these rows; a member can't rewrite them (AC-8).

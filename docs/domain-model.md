@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 81st migration
-(`20261128000006_readable_views.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 82nd migration
+(`20261128000007_readable_views_more.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -335,6 +335,8 @@ else the email; joins also match `agency_id`.
 | `tasks_readable` | `assignee_name`, `creator_name`, `deal_title`, `contact_name`, `property_code`, `inquiry_caller` |
 | `contacts_readable` | `primary_phone`, `primary_email` (primary, else oldest of the type), `open_deal_count` (active or nurture, as primary contact or participant), `creator_name` |
 | `inquiries_readable` | `source_name`, `broker_name`, `contact_name`, `deal_title`, `creator_name` |
+| `properties_readable` | `settlement_name` (BG), `area_name`, `owner_name`, `open_listing_type` / `_price` / `_status` (the newest active or reserved listing) and `open_listing_count` (2 when a sale and a rent are open), `party_names` (current parties, owners first), `creator_name` |
+| `audit_readable` | `performer_name` (NULL = System), `entity_label`: deal title, contact name, `#code` for a property or a listing's property, inquiry caller; NULL when the record is gone |
 
 ### 2.5 Data import
 

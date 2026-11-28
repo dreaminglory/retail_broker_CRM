@@ -100,10 +100,10 @@ Tasks 2–15 ── Task 16 E2E + Mailpit ── Task 17 docs close-out + final 
 
 ### Phase 3: Readable views (independent; may run alongside phases 2, 4, 5)
 - [x] Task 7: Four readable views (FR-AUD-08)
-- [ ] Task 8: `properties_readable` and `audit_readable`
+- [x] Task 8: `properties_readable` and `audit_readable`
 
 ### Checkpoint: views
-- [ ] AC-7 for all six views; DoD 1–2, 4
+- [x] AC-7 for all six views; DoD 1–2, 4
 
 ### Phase 4: Member handover
 - [ ] Task 9: `deactivate_member` RPC, open work counts and the action (FR-TEM-09)

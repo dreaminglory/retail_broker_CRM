@@ -164,18 +164,18 @@ name, area, owner, open listing, parties; audit performer and entity label). Fir
 order.
 
 **Acceptance criteria:**
-- [ ] AC-7's three checks for both views
-- [ ] `audit_readable` labels deal, contact, property and inquiry rows
+- [x] AC-7's three checks for both views
+- [x] `audit_readable` labels deal, contact, property and inquiry rows
 
 **Verification:**
-- [ ] `npm run test:db` (107 section 6)
+- [x] `npm run test:db` (107 section 6)
 
 **Dependencies:** Task 7 (Task 6 for name keys in `audit_readable`)
 **Files likely touched:** new migration, `107-data-history.sql`, `docs/domain-model.md`
 **Estimated scope:** S
 
 ## Checkpoint: views
-- [ ] AC-7 for six views; test:db green; domain-model lists the views
+- [x] AC-7 for six views; test:db green; domain-model lists the views
 
 ## Phase 4: Member handover
 
