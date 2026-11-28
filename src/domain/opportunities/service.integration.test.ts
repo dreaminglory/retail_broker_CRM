@@ -298,4 +298,58 @@ describeServices('OpportunityService against the local stack', () => {
     ).rejects.toMatchObject({ code: 'errors.saveFailed' });
     expect((await opportunities.getById(id, broker.agencyId))!.status).toBe('active');
   });
+  describe('bulkUpdate (FR-OPP-17, AC-12)', () => {
+    it('as a manager changes the owner of the active deals and skips the closed one', async () => {
+      const manager = await signInAs('manager@alpha.bg');
+      const service = new OpportunityService(manager.db);
+      const [a, b, c] = [await createOpportunity('Bulk A'), await createOpportunity('Bulk B'), await createOpportunity('Bulk C')];
+      await opportunities.close(c.id, broker.agencyId, { outcome: 'won' });
+
+      const result = await service.bulkUpdate(manager.agencyId, [a.id, b.id, c.id], { assigned_to: manager.userId });
+
+      expect(result).toEqual({ updated: 2, skipped: 1 });
+      const { data } = await manager.db.from('opportunities').select('id, assigned_to').in('id', [a.id, b.id, c.id]);
+      const owners = Object.fromEntries((data ?? []).map((row) => [row.id, row.assigned_to]));
+      expect(owners).toEqual({ [a.id]: manager.userId, [b.id]: manager.userId, [c.id]: broker.userId });
+    });
+
+    it('adds one pending task per deal, assigned to each owner', async () => {
+      const manager = await signInAs('manager@alpha.bg');
+      const [a, b] = [await createOpportunity('Bulk task A'), await createOpportunity('Bulk task B')];
+      const dueAt = new Date(Date.now() + 86_400_000).toISOString();
+
+      const result = await new OpportunityService(manager.db).bulkUpdate(manager.agencyId, [a.id, b.id], {
+        task: { title: 'Bulk call', task_type: 'call', due_at: dueAt },
+      });
+
+      expect(result).toEqual({ updated: 2, skipped: 0 });
+      const { data: tasks } = await manager.db
+        .from('tasks')
+        .select('opportunity_id, assigned_to, status')
+        .in('opportunity_id', [a.id, b.id])
+        .eq('title', 'Bulk call');
+      expect(tasks).toHaveLength(2);
+      expect(tasks!.every((t) => t.assigned_to === broker.userId && t.status === 'pending')).toBe(true);
+    });
+
+    it('refuses a broker (the RPC checks the role too)', async () => {
+      const deal = await createOpportunity('Bulk broker');
+
+      await expect(
+        opportunities.bulkUpdate(broker.agencyId, [deal.id], { stage_id: stageId })
+      ).rejects.toMatchObject({ code: 'errors.forbidden' });
+    });
+
+    it('refuses a selection with a deal the agency does not have, and changes nothing', async () => {
+      const manager = await signInAs('manager@alpha.bg');
+      const outsider = await signInAs('manager@beta.bg');
+      const deal = await createOpportunity('Bulk mixed');
+      const { data: betaDeal } = await outsider.db.from('opportunities').select('id').eq('agency_id', outsider.agencyId).limit(1).single();
+
+      await expect(
+        new OpportunityService(manager.db).bulkUpdate(manager.agencyId, [deal.id, betaDeal!.id], { assigned_to: manager.userId })
+      ).rejects.toMatchObject({ code: 'errors.not_found' });
+      expect((await opportunities.getById(deal.id, broker.agencyId))!.assigned_to).toBe(broker.userId);
+    });
+  });
 });

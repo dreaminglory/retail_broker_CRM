@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { nullableUuid } from '@/lib/validation';
+import { agencyDateTimeSchema, TASK_TYPES } from '@/domain/tasks/validation';
 
 // ── Sub-schemas ────────────────────────────────────────────────────────────
 
@@ -110,6 +111,44 @@ export type CreateOpportunitySchema = z.infer<typeof createOpportunitySchema>;
 export type UpdateOpportunitySchema = z.infer<typeof updateOpportunitySchema>;
 export type CloseOpportunitySchema = z.infer<typeof closeOpportunitySchema>;
 export type AddParticipantSchema = z.infer<typeof addParticipantSchema>;
+
+// ── Bulk actions on the deal list (FR-OPP-17, AD-068) ─────────────────────
+
+/** The most deals one bulk change takes; bulk_update_opportunities enforces it too. */
+export const BULK_MAX_IDS = 200;
+
+/**
+ * One bulk change: exactly one of a new owner, a new stage or a task per deal. The task's due
+ * date is a `datetime-local` value read in agency time. bulk_update_opportunities re-checks all
+ * of it (role, agency, active owner, agency stage).
+ */
+export function bulkUpdateSchema(timezone: string) {
+  const task = z
+    .object({
+      title: z.string().trim().min(1, 'validation.title_required').max(300, 'validation.title_too_long'),
+      task_type: z.enum(TASK_TYPES),
+      due_at: agencyDateTimeSchema(timezone),
+    })
+    .strict();
+
+  return z.object({
+    ids: z
+      .array(z.string().uuid())
+      .min(1, 'errors.bulk.empty')
+      .max(BULK_MAX_IDS, 'errors.bulk.too_many'),
+    change: z.union(
+      [
+        z.object({ assigned_to: z.string().uuid() }).strict(),
+        z.object({ stage_id: z.string().uuid() }).strict(),
+        z.object({ task }).strict(),
+      ],
+      { errorMap: () => ({ message: 'errors.bulk.invalid_change' }) }
+    ),
+  });
+}
+
+export type BulkUpdateInput = z.infer<ReturnType<typeof bulkUpdateSchema>>;
+export type BulkChange = BulkUpdateInput['change'];
 
 // ── List filters ───────────────────────────────────────────────────────────
 

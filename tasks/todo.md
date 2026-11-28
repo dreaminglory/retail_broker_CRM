@@ -268,16 +268,16 @@ counted, one task per deal to its owner). Zod schema (exactly one change), `Oppo
 action `bulkUpdateOpportunities` with `requireRole(ctx, CONFIG_ROLES)`.
 
 **Acceptance criteria:**
-- [ ] 3 deals (one closed), change owner → `{ updated: 2, skipped: 1 }` (AC-12)
-- [ ] Add task on 2 deals → one pending task each, assigned to each owner, `next_action_at` moves
-- [ ] A broker, a Beta id, 201 ids, an inactive owner, a foreign stage: refused, nothing changed
+- [x] 3 deals (one closed), change owner → `{ updated: 2, skipped: 1 }` (AC-12)
+- [x] Add task on 2 deals → one pending task each, assigned to each owner, `next_action_at` moves
+- [x] A broker, a Beta id, 201 ids, an inactive owner, a foreign stage: refused, nothing changed
 
 **Verification:**
-- [ ] `npm run test:db` (108 section 2)
-- [ ] `npx vitest run src/domain/opportunities/validation.test.ts`; `npm run test:services`
+- [x] `npm run test:db` (`109-bulk-update-opportunities.sql`, its own file so the handover fixtures stay apart)
+- [x] `npx vitest run src/domain/opportunities/validation.test.ts`; `npm run test:services`
 
 **Dependencies:** Task 1
-**Files likely touched:** new migration, `108-member-handover.sql`, `src/domain/opportunities/validation.ts`, `service.ts`, `repository.ts`, tests, `opportunities/actions.ts`, `docs/domain-model.md` §5
+**Files likely touched:** new migration `…11_bulk_update_opportunities.sql`, `109-bulk-update-opportunities.sql`, `src/domain/opportunities/validation.ts`, `service.ts`, `repository.ts`, tests, `opportunities/actions.ts`, `docs/domain-model.md` §5
 **Estimated scope:** M
 
 ## Task 14: Row selection, the bulk bar and Change owner

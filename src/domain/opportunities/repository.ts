@@ -20,6 +20,17 @@ export class OpportunityRepository {
 
   // ── Opportunities ─────────────────────────────────────────────────────────
 
+  /** The ids among these that are deals of the agency (a bulk change's agency check in code). */
+  async findIdsInAgency(ids: string[], agencyId: string): Promise<string[]> {
+    const { data, error } = await this.db
+      .from('opportunities')
+      .select('id')
+      .eq('agency_id', agencyId)
+      .in('id', ids);
+    if (error) throw new DomainError('errors.loadFailed', error.message);
+    return (data ?? []).map((row: { id: string }) => row.id);
+  }
+
   async findById(id: string, agencyId: string): Promise<OpportunityWithDetails | null> {
     const { data, error } = await this.db
       .from('opportunities')

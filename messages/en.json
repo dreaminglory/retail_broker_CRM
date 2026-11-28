@@ -22,6 +22,12 @@
     "deleteFailed": "This couldn't be deleted. Please try again.",
     "noMembership": "No active agency membership found.",
     "merge_self": "A contact can't be merged with itself.",
+    "bulk": {
+      "empty": "Select at least one deal.",
+      "too_many": "You can change at most 200 deals at once.",
+      "invalid_change": "Choose one change: owner, stage or task.",
+      "stage_invalid": "This stage is not in your agency's pipeline."
+    },
     "members": {
       "already_member": "This person is already a member of your agency.",
       "deactivate_self": "You can't deactivate your own account.",
