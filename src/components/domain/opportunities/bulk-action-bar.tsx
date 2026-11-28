@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { UserRound, X } from "lucide-react";
+import { CalendarPlus, Columns3, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,12 +14,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BrokerSelect } from "@/components/domain/members/broker-select";
 import { bulkUpdateOpportunitiesAction } from "@/app/(dashboard)/opportunities/actions";
 import type { ActiveBroker } from "@/domain/members/types";
+import type { Stage } from "@/domain/stages/types";
+import { TASK_TYPES } from "@/domain/tasks/validation";
+import { useStageTranslation } from "@/lib/i18n/use-stage-translation";
 
-type BulkAction = "owner";
+type BulkAction = "owner" | "stage" | "task";
+
+const ACTION_BUTTON = "h-auto min-h-8 flex-col gap-1 whitespace-normal py-1.5 text-center leading-tight sm:flex-row sm:whitespace-nowrap";
 
 /**
  * Bulk actions on the selected deals (spec data-history rules 15–17, FR-OPP-17): a bar that
@@ -30,17 +37,30 @@ type BulkAction = "owner";
 export function BulkActionBar({
   selectedIds,
   brokers,
+  stages,
   onClear,
 }: {
   selectedIds: string[];
   /** Active members: the only owners a deal can get (rule 13). */
   brokers: ActiveBroker[];
+  /**
+   * The agency's open stages: closing stays the close dialog's job. The RPC would take a terminal
+   * stage and leave the deal active (rule 18).
+   */
+  stages: Stage[];
   onClear: () => void;
 }) {
   const t = useTranslations("OpportunitiesPage.bulk");
+  const tTypes = useTranslations("TaskCompleteDialog");
+  const getStageName = useStageTranslation();
   const router = useRouter();
   const [action, setAction] = useState<BulkAction | null>(null);
   const [owner, setOwner] = useState("");
+  const [stageId, setStageId] = useState("");
+  const [title, setTitle] = useState("");
+  const [taskType, setTaskType] = useState("");
+  // A `datetime-local` value: the server reads it in agency time (agency-day.ts).
+  const [dueAt, setDueAt] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const count = selectedIds.length;
@@ -84,10 +104,19 @@ export function BulkActionBar({
           <X className="size-4" aria-hidden />
           {t("clear")}
         </Button>
-        <div className="flex flex-1 flex-wrap justify-end gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => open("owner")}>
+        {/* A phone gets three equal buttons under the count; a wide screen one row on the right. */}
+        <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-1 sm:justify-end">
+          <Button type="button" variant="outline" size="sm" className={ACTION_BUTTON} onClick={() => open("owner")}>
             <UserRound className="size-4" aria-hidden />
             {t("changeOwner")}
+          </Button>
+          <Button type="button" variant="outline" size="sm" className={ACTION_BUTTON} onClick={() => open("stage")}>
+            <Columns3 className="size-4" aria-hidden />
+            {t("moveStage")}
+          </Button>
+          <Button type="button" variant="outline" size="sm" className={ACTION_BUTTON} onClick={() => open("task")}>
+            <CalendarPlus className="size-4" aria-hidden />
+            {t("addTask")}
           </Button>
         </div>
       </div>
@@ -113,6 +142,86 @@ export function BulkActionBar({
             ariaLabel={t("ownerLabel")}
             placeholder={t("ownerLabel")}
           />
+        </div>
+      </BulkDialog>
+
+      <BulkDialog
+        open={action === "stage"}
+        onOpenChange={(next) => !pending && setAction(next ? "stage" : null)}
+        title={t("moveStage")}
+        question={t("confirmStage", { count })}
+        error={error}
+        pending={pending}
+        canApply={stageId !== ""}
+        onApply={() => apply({ stage_id: stageId })}
+      >
+        <div className="space-y-2">
+          <Label>{t("stageLabel")}</Label>
+          <Select value={stageId} onValueChange={(v) => setStageId((v as string) ?? "")} disabled={pending}>
+            <SelectTrigger className="w-full" aria-label={t("stageLabel")}>
+              <SelectValue placeholder={t("stageLabel")}>
+                {(val: string) => (val ? getStageName(stages.find((s) => s.id === val)?.name) : t("stageLabel"))}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {stages.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {getStageName(s.name)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{t("stageHint")}</p>
+        </div>
+      </BulkDialog>
+
+      <BulkDialog
+        open={action === "task"}
+        onOpenChange={(next) => !pending && setAction(next ? "task" : null)}
+        title={t("addTask")}
+        question={t("confirmTask", { count })}
+        error={error}
+        pending={pending}
+        canApply={title.trim() !== "" && taskType !== "" && dueAt !== ""}
+        onApply={() => apply({ task: { title, task_type: taskType, due_at: dueAt } })}
+      >
+        <div className="space-y-2">
+          <Label htmlFor="bulk-task-title">{t("taskTitle")}</Label>
+          <Input
+            id="bulk-task-title"
+            value={title}
+            maxLength={300}
+            onChange={(e) => setTitle(e.target.value)}
+            disabled={pending}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label>{t("taskType")}</Label>
+          <Select value={taskType} onValueChange={(v) => setTaskType((v as string) ?? "")} disabled={pending}>
+            <SelectTrigger className="w-full" aria-label={t("taskType")}>
+              <SelectValue placeholder={t("taskType")}>
+                {(val: string) => (val ? tTypes(`types.${val}` as never) : t("taskType"))}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {TASK_TYPES.map((type) => (
+                <SelectItem key={type} value={type}>
+                  {tTypes(`types.${type}` as never)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="bulk-task-due">{t("taskDue")}</Label>
+          <Input
+            id="bulk-task-due"
+            type="datetime-local"
+            value={dueAt}
+            onChange={(e) => setDueAt(e.target.value)}
+            disabled={pending}
+          />
+          <p className="text-xs text-muted-foreground">{t("taskHint")}</p>
         </div>
       </BulkDialog>
     </>

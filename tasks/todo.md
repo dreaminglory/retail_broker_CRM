@@ -302,11 +302,11 @@ reload.
 (title, type, due date and time in agency time via `agency-day.ts`).
 
 **Acceptance criteria:**
-- [ ] Moving 3 deals (one closed) updates 2 and reports 1 skipped; an active deal moved to a terminal stage stays active (rule 18)
-- [ ] Add task due tomorrow 10:00 agency time shows on each deal and on the owners' Today
+- [x] Moving 3 deals (one closed) updates 2 and reports 1 skipped; an active deal moved to a terminal stage stays active (rule 18: pgTAP; the picker offers open stages only, closing stays the close dialog's job)
+- [x] Add task due tomorrow 10:00 agency time shows on each deal and on the owners' Today
 
 **Verification:**
-- [ ] Browser `bg` and `en`, 1280 and 390 px
+- [x] Browser `bg` and `en`, 1280 and 390 px
 
 **Dependencies:** Task 14
 **Files likely touched:** `bulk-action-bar.tsx`, new dialog component(s), `messages/*.json`

@@ -415,7 +415,7 @@ export function OpportunitiesPageClient({
       {/* ── List ────────────────────────────────────────────────────────────── */}
       <div className={cn(isPending && "opacity-60 pointer-events-none", selectedIds.length > 0 && "pb-20 sm:pb-0")}>
         {canBulkEdit && (
-          <BulkActionBar selectedIds={selectedIds} brokers={brokers} onClear={() => setChecked(new Set())} />
+          <BulkActionBar selectedIds={selectedIds} brokers={brokers} stages={stages} onClear={() => setChecked(new Set())} />
         )}
         <OpportunityListTable embedded opportunities={opportunities} requirementSummaries={requirementSummaries} stages={stages} brokerNames={brokerNames} deactivatedOwners={deactivatedOwners} selection={selection} />
         <div className="border-t border-border px-4 sm:px-5">
