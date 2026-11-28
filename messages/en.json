@@ -4,6 +4,7 @@
     "forbidden": "Only owners and managers can do this.",
     "unexpected": "Something went wrong. Please try again.",
     "not_found": "This record no longer exists.",
+    "assignee_not_member": "This person is not an active member of your agency.",
     "task_not_found": "This task no longer exists.",
     "task_not_pending": "This task is already completed or cancelled.",
     "inquiries": {
@@ -1506,6 +1507,16 @@
   "ExceptionsPage": {
     "title": "Exceptions Dashboard",
     "description": "Identify operational bottlenecks and actionable items across the agency.",
+    "ownerDeactivated": {
+      "title": "Owner deactivated",
+      "description": "Open work still assigned to someone who can no longer sign in",
+      "tasks": "{count, plural, =0 {no pending tasks} one {# pending task} other {# pending tasks}}",
+      "empty": "Nothing is left with deactivated members.",
+      "kinds": { "deal": "Deal", "inquiry": "Inquiry", "property": "Property" },
+      "owner": "{name} · deactivated",
+      "unknownCaller": "Unknown caller",
+      "reassignPlaceholder": "Reassign to…"
+    },
     "unassigned": {
       "title": "Unassigned Inquiries",
       "description": "New inquiries without a broker assigned",

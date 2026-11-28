@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(24);
+SELECT plan(28);
 
 -- data-history (AD-068): deactivate_member hands a leaver's open work to another member in one
 -- transaction. Setup as the superuser. Ids: 108 + kind + n.
@@ -50,7 +50,11 @@ INSERT INTO properties (id, agency_id, code, type, settlement_id, assigned_to, s
 INSERT INTO tasks (id, agency_id, opportunity_id, title, due_at, task_type, assigned_to, status) VALUES
   ('00000000-0000-0000-0000-108700000001', '00000000-0000-0000-0000-10810000000a', '00000000-0000-0000-0000-108400000001', 'Pending on deal', now() + interval '1 day', 'call', '00000000-0000-0000-0000-108000000003', 'pending'),
   ('00000000-0000-0000-0000-108700000002', '00000000-0000-0000-0000-10810000000a', NULL, 'Pending alone', now() + interval '2 days', 'other', '00000000-0000-0000-0000-108000000003', 'pending'),
-  ('00000000-0000-0000-0000-108700000003', '00000000-0000-0000-0000-10810000000a', '00000000-0000-0000-0000-108400000001', 'Done', now() - interval '1 day', 'call', '00000000-0000-0000-0000-108000000003', 'completed');
+  ('00000000-0000-0000-0000-108700000003', '00000000-0000-0000-0000-10810000000a', '00000000-0000-0000-0000-108400000001', 'Done', now() - interval '1 day', 'call', '00000000-0000-0000-0000-108000000003', 'completed'),
+  -- Section 4: the keeper's deal has her pending task, a colleague's pending task and her done task.
+  ('00000000-0000-0000-0000-108700000004', '00000000-0000-0000-0000-10810000000a', '00000000-0000-0000-0000-108400000005', 'Keeper call', now() + interval '1 day', 'call', '00000000-0000-0000-0000-108000000004', 'pending'),
+  ('00000000-0000-0000-0000-108700000005', '00000000-0000-0000-0000-10810000000a', '00000000-0000-0000-0000-108400000005', 'Colleague visit', now() + interval '2 days', 'viewing', '00000000-0000-0000-0000-108000000001', 'pending'),
+  ('00000000-0000-0000-0000-108700000006', '00000000-0000-0000-0000-10810000000a', '00000000-0000-0000-0000-108400000005', 'Keeper done', now() - interval '1 day', 'call', '00000000-0000-0000-0000-108000000004', 'completed');
 
 -- Leaver's work as one fingerprint, to check "nothing changed" after a refused call.
 CREATE TEMP VIEW leaver_work AS
@@ -185,6 +189,48 @@ SELECT pg_temp.as_user('00000000-0000-0000-0000-108000000009');
 SELECT throws_ok(
   $$ SELECT deactivate_member('00000000-0000-0000-0000-108200000002', NULL) $$,
   'P0001', 'errors.not_found', 'another agency''s owner cannot deactivate our member'
+);
+
+-- ── Section 4: tasks follow a deal reassigned from a deactivated owner (AD-068, A4) ──
+
+SELECT pg_temp.as_user('00000000-0000-0000-0000-108000000001');
+-- The keeper was deactivated in section 3 and kept her deal; reassigning it moves her pending task.
+UPDATE opportunities SET assigned_to = '00000000-0000-0000-0000-108000000002'
+WHERE id = '00000000-0000-0000-0000-108400000005';
+SELECT results_eq(
+  $$ SELECT title, assigned_to FROM tasks WHERE opportunity_id = '00000000-0000-0000-0000-108400000005' ORDER BY title $$,
+  $$ VALUES ('Colleague visit'::text, '00000000-0000-0000-0000-108000000001'::uuid),
+            ('Keeper call', '00000000-0000-0000-0000-108000000002'::uuid),
+            ('Keeper done', '00000000-0000-0000-0000-108000000004'::uuid) $$,
+  'her pending task moves to the new owner; a colleague''s task and her completed task stay'
+);
+SELECT is(
+  (SELECT next_action_at FROM opportunities WHERE id = '00000000-0000-0000-0000-108400000005'),
+  (SELECT min(due_at) FROM tasks WHERE opportunity_id = '00000000-0000-0000-0000-108400000005' AND status = 'pending'),
+  'next_action_at still follows the pending tasks'
+);
+
+-- An active owner's deal reassigned: their tasks stay theirs (the existing behaviour).
+UPDATE opportunities SET assigned_to = '00000000-0000-0000-0000-108000000001'
+WHERE id = '00000000-0000-0000-0000-108400000001';
+SELECT is(
+  (SELECT assigned_to FROM tasks WHERE id = '00000000-0000-0000-0000-108700000001'),
+  '00000000-0000-0000-0000-108000000002'::uuid,
+  'tasks stay with an active previous owner'
+);
+
+-- Unassigning a deactivated owner's deal leaves their tasks where they are.
+RESET ROLE;
+UPDATE opportunities SET assigned_to = '00000000-0000-0000-0000-108000000003'
+WHERE id = '00000000-0000-0000-0000-108400000003';
+INSERT INTO tasks (id, agency_id, opportunity_id, title, due_at, task_type, assigned_to, status) VALUES
+  ('00000000-0000-0000-0000-108700000007', '00000000-0000-0000-0000-10810000000a', '00000000-0000-0000-0000-108400000003', 'Leaver follow-up', now() + interval '1 day', 'other', '00000000-0000-0000-0000-108000000003', 'pending');
+SET ROLE authenticated;
+UPDATE opportunities SET assigned_to = NULL WHERE id = '00000000-0000-0000-0000-108400000003';
+SELECT is(
+  (SELECT assigned_to FROM tasks WHERE id = '00000000-0000-0000-0000-108700000007'),
+  '00000000-0000-0000-0000-108000000003'::uuid,
+  'unassigning moves no task'
 );
 
 RESET ROLE;

@@ -224,14 +224,14 @@ page shows it with a per-row Reassign. `OpportunityService` reassign moves the d
 tasks too when the old owner is deactivated.
 
 **Acceptance criteria:**
-- [ ] After "Keep it with them", the work shows in the section with the task count in the header (AC-10)
-- [ ] Reassigning a deal from the section moves its pending tasks; `next_action_at` follows via trigger
-- [ ] Overview stays under the FR-LST-08 budget on the volume seed
+- [x] After "Keep it with them", the work shows in the section with the task count in the header (AC-10)
+- [x] Reassigning a deal from the section moves its pending tasks; `next_action_at` follows via trigger
+- [x] Overview stays under the FR-LST-08 budget on the volume seed
 
 **Verification:**
-- [ ] `npm run test:services` (section query agency-filtered; task move on reassign)
-- [ ] Browser: `bg` and `en`, 1280 and 390 px, matches `exceptions.png`
-- [ ] Timing with the volume seed loaded
+- [x] `npm run test:services` (section query agency-filtered; task move on reassign)
+- [x] Browser: `bg` and `en`, 1280 and 390 px, matches `exceptions.png`
+- [x] Timing with the volume seed loaded
 
 **Dependencies:** Task 9
 **Files likely touched:** `src/domain/exceptions/repository.ts`, `src/domain/opportunities/service.ts`, `exceptions/page.tsx`, `exceptions-page-client.tsx`, `messages/*.json`, `docs/domain-model.md` §4

@@ -650,8 +650,12 @@ materialized.
   (`assigned_to`, `stage_id` or a task), at most 200 ids, all agency deals or nothing changes;
   closed deals are skipped and counted. A bulk task is assigned to each deal's owner, so the tasks
   trigger sets `next_action_at` (O3).
-- **Tasks follow a reassigned deal only when the old owner is deactivated**, done in
-  `OpportunityService` on reassign (spec rule 12, A4). Otherwise tasks keep their assignee.
+- **Tasks follow a reassigned deal only when the old owner is deactivated** (spec rule 12, A4).
+  Otherwise tasks keep their assignee. *Amended in build (Task 11):* a trigger,
+  `trg_tasks_follow_deactivated_owner` on `opportunities.assigned_to`, not `OpportunityService`,
+  so every path (deal page, Exceptions, bulk change) moves the tasks in the same transaction.
+  Unassigning moves nothing; during `deactivate_member` the leaver is still active while deals
+  move, so nothing moves twice.
 - **"Owner deactivated" on Exceptions** is built like the other sections: direct queries in
   `ExceptionsRepository`, skipped when the agency has no deactivated member (plan answer 3).
 - **No per-item emails.** Assignment emails are sent by Server Actions via `notify-after.ts`,

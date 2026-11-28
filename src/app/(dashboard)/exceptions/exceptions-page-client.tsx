@@ -12,6 +12,7 @@ import {
   BarChart, 
   UserPlus,
   ChevronDown,
+  UserX,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -24,9 +25,52 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { BrokerSelect } from "@/components/domain/members/broker-select";
-import type { ExceptionData } from "@/domain/exceptions/repository";
+import type { ExceptionData, OwnerDeactivatedItem } from "@/domain/exceptions/repository";
 import type { ActiveBroker } from "@/domain/members/types";
 import { reassignInquiryAction } from "../inquiries/actions";
+import { reassignDealAction, reassignPropertyAction } from "./actions";
+
+const ITEM_HREF: Record<OwnerDeactivatedItem["kind"], (id: string) => string> = {
+  deal: (id) => `/opportunities/${id}`,
+  inquiry: (id) => `/inquiries?id=${id}`,
+  property: (id) => `/properties/${id}`,
+};
+
+const REASSIGN: Record<OwnerDeactivatedItem["kind"], (id: string, to: string) => ReturnType<typeof reassignDealAction>> = {
+  deal: reassignDealAction,
+  inquiry: reassignInquiryAction,
+  property: reassignPropertyAction,
+};
+
+/** "Owner deactivated" row: the existing owner picker, active members only (rule 12). */
+function ReassignOwnerSelect({ item, brokers }: { item: OwnerDeactivatedItem; brokers: ActiveBroker[] }) {
+  const t = useTranslations("ExceptionsPage.ownerDeactivated");
+  const [isPending, startTransition] = useTransition();
+  const [selectedId, setSelectedId] = useState("");
+
+  function handleAssign(brokerId: string) {
+    setSelectedId(brokerId);
+    startTransition(async () => {
+      const result = await REASSIGN[item.kind](item.id, brokerId);
+      if (!result.success) {
+        toast.error(result.error);
+        setSelectedId("");
+      }
+    });
+  }
+
+  return (
+    <BrokerSelect
+      brokers={brokers}
+      value={selectedId}
+      allowUnassigned={false}
+      placeholder={t("reassignPlaceholder")}
+      ariaLabel={t("reassignPlaceholder")}
+      onValueChange={handleAssign}
+      disabled={isPending}
+    />
+  );
+}
 
 interface ExceptionsPageClientProps {
   data: ExceptionData;
@@ -106,6 +150,38 @@ export function ExceptionsPageClient({ data, brokers }: ExceptionsPageClientProp
               </div>
             )}
           </ExceptionSection>
+
+        {/* Owner deactivated (FR-TEM-10): only when the agency has a deactivated member. */}
+        {data.ownerDeactivated && (
+          <ExceptionSection
+            icon={<UserX className="size-5" />}
+            title={t('ownerDeactivated.title')}
+            description={`${t('ownerDeactivated.description')} · ${t('ownerDeactivated.tasks', { count: data.ownerDeactivated.pendingTasks })}`}
+            severity="critical"
+            count={data.ownerDeactivated.items.length}
+          >
+            {data.ownerDeactivated.items.length === 0 ? (
+              <p className="py-4 text-center text-body text-muted-foreground">{t('ownerDeactivated.empty')}</p>
+            ) : (
+              <div className="space-y-3" data-testid="owner-deactivated">
+                {data.ownerDeactivated.items.map((item) => (
+                  <div key={`${item.kind}-${item.id}`} className="flex flex-col gap-1 border-b border-border pb-3 text-body last:border-0 last:pb-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Badge variant="outline" className="shrink-0 font-normal">{t(`ownerDeactivated.kinds.${item.kind}`)}</Badge>
+                        <Link href={ITEM_HREF[item.kind](item.id)} className="truncate font-semibold text-ink hover:text-primary hover:underline">
+                          {item.label ?? t('ownerDeactivated.unknownCaller')}
+                        </Link>
+                      </div>
+                      <span className="shrink-0 text-xs text-muted-foreground">{t('ownerDeactivated.owner', { name: item.owner_name })}</span>
+                    </div>
+                    <ReassignOwnerSelect item={item} brokers={brokers} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </ExceptionSection>
+        )}
 
         {/* 2. Overdue Tasks */}
         <ExceptionSection

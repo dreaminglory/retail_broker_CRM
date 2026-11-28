@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 83rd migration
-(`20261128000008_member_handover.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 84th migration
+(`20261128000009_tasks_follow_deactivated_owner.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -899,6 +899,7 @@ The ranges are half-open and contiguous (`getTodayWindows`), so a task is in one
 | Section | Definition |
 |---|---|
 | Unassigned inquiries | `status = 'new'` and `assigned_to` null |
+| Owner deactivated | `active` deals, `new`/`contacted` inquiries and `active` properties whose `assigned_to` has a `deactivated` membership in the agency, each with a Reassign (active members only); the header counts their `pending` tasks. Skipped (one query) when nobody is deactivated (AD-068, FR-TEM-10) |
 | Overdue tasks by broker | count of `pending` tasks with `due_at < now`, most overdue first |
 | At risk | `active` opportunities with `next_action_at` null, updated within 7 days |
 | Stale | same, but not updated for 7+ days |
@@ -953,6 +954,7 @@ The "Enforced by" column tells you which layer to change and test.
 | O2 | Lost requires `lost_reason` | Zod `closeOpportunitySchema` |
 | O3 | `next_action_at` = earliest pending task due date, recomputed when a task is added, deleted, or changes status, due date or deal (both deals) | trigger `sync_opportunity_next_action` + `106-phone-loop.sql` |
 | O4 | `active` with no `next_action_at` ⇒ at risk | derived view (section 4) |
+| O5 | A deal reassigned from an owner deactivated in its agency takes that owner's pending tasks on it to the new owner; an active owner's tasks stay; unassigning moves nothing (AD-068) | trigger `trg_tasks_follow_deactivated_owner` + `108-member-handover.sql` section 4 |
 | S1 | `terminal_type` set iff `is_terminal` | `CHECK terminal_type_consistency` |
 | S2 | At least one won and one lost stage per agency | `StageService` |
 | K1 | Completing a task requires an outcome | Zod `completeWithNext` in `taskSchemas()` |

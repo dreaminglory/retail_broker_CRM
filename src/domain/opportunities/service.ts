@@ -6,6 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/errors';
 import { OpportunityRepository } from './repository';
+import { MemberRepository } from '@/domain/members/repository';
 import type {
   Opportunity,
   OpportunityParticipant,
@@ -29,10 +30,12 @@ import { toListFilter } from './list-filter';
 export class OpportunityService {
   private readonly repo: OpportunityRepository;
   private readonly lists: SmartListRepository;
+  private readonly members: MemberRepository;
 
   constructor(db: SupabaseClient) {
     this.repo = new OpportunityRepository(db);
     this.lists = new SmartListRepository(db);
+    this.members = new MemberRepository(db);
   }
 
   // ── Queries ───────────────────────────────────────────────────────────────
@@ -89,6 +92,17 @@ export class OpportunityService {
   ): Promise<Opportunity> {
     const parsed = updateOpportunitySchema.parse(input);
     return this.repo.update(id, agencyId, parsed as UpdateOpportunityInput);
+  }
+
+  /**
+   * Gives the deal to another active member (Exceptions "Owner deactivated", rule 12). When the
+   * previous owner is deactivated, the trigger moves their pending tasks on it too (AD-068).
+   */
+  async reassign(id: string, agencyId: string, assignedTo: string): Promise<Opportunity> {
+    if (!(await this.members.isActiveMember(agencyId, assignedTo))) {
+      throw new DomainError('errors.assignee_not_member');
+    }
+    return this.repo.update(id, agencyId, { assigned_to: assignedTo });
   }
 
   /**

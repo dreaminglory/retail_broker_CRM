@@ -5,6 +5,11 @@ import { ExceptionsRepository } from "@/domain/exceptions/repository";
 import type { ExceptionData } from "@/domain/exceptions/repository";
 
 import { getAgencySettings } from "@/domain/agencies/settings";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { CONFIG_ROLES, getAuthContext, requireRole, toActionError, type ActionResult } from "@/lib/actions";
+import { OpportunityService } from "@/domain/opportunities/service";
+import { PropertyService } from "@/domain/properties/service";
 
 /** Gets all exception data for the dashboard. Requires manager/owner role. */
 export async function getExceptionDataAction(): Promise<ExceptionData | null> {
@@ -26,4 +31,39 @@ export async function getExceptionDataAction(): Promise<ExceptionData | null> {
   const settings = await getAgencySettings(membership.agency_id);
   const repo = new ExceptionsRepository(supabase);
   return repo.getDashboardData(membership.agency_id, settings.timezone);
+}
+
+const reassignSchema = z.object({ id: z.string().uuid(), assignedTo: z.string().uuid() });
+
+/**
+ * "Owner deactivated" (spec data-history rule 12): give a deal to an active member. Its pending
+ * tasks of the deactivated owner follow (trigger, AD-068). Owners and managers, as the page.
+ */
+export async function reassignDealAction(id: string, assignedTo: string): Promise<ActionResult> {
+  try {
+    const ctx = await getAuthContext();
+    requireRole(ctx, CONFIG_ROLES);
+    const parsed = reassignSchema.safeParse({ id, assignedTo });
+    if (!parsed.success) return toActionError(parsed.error);
+
+    await new OpportunityService(ctx.supabase).reassign(parsed.data.id, ctx.agencyId, parsed.data.assignedTo);
+    revalidatePath('/exceptions');
+    revalidatePath(`/opportunities/${parsed.data.id}`);
+    return { success: true, data: undefined };
+  } catch (error) { return toActionError(error); }
+}
+
+/** As reassignDealAction, for a property. */
+export async function reassignPropertyAction(id: string, assignedTo: string): Promise<ActionResult> {
+  try {
+    const ctx = await getAuthContext();
+    requireRole(ctx, CONFIG_ROLES);
+    const parsed = reassignSchema.safeParse({ id, assignedTo });
+    if (!parsed.success) return toActionError(parsed.error);
+
+    await new PropertyService(ctx.supabase).reassign(parsed.data.id, ctx.agencyId, parsed.data.assignedTo);
+    revalidatePath('/exceptions');
+    revalidatePath(`/properties/${parsed.data.id}`);
+    return { success: true, data: undefined };
+  } catch (error) { return toActionError(error); }
 }

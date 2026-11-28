@@ -48,12 +48,30 @@ export interface WorkloadDistribution {
   pending_tasks: number;
 }
 
+/** Open work still assigned to a deactivated member (spec data-history rule 12). */
+export interface OwnerDeactivatedItem {
+  kind: 'deal' | 'inquiry' | 'property';
+  id: string;
+  /** Deal title, inquiry caller (name, else phone) or property code; null for a nameless caller. */
+  label: string | null;
+  owner_id: string;
+  owner_name: string;
+}
+
+export interface OwnerDeactivated {
+  items: OwnerDeactivatedItem[];
+  /** Their pending tasks, in the header; they move with a deal when it is reassigned (A4). */
+  pendingTasks: number;
+}
+
 export interface ExceptionData {
   unassignedInquiries: UnassignedInquiry[];
   overdueTasksByBroker: OverdueTasksByBroker[];
   atRiskOpportunities: AtRiskOpportunity[];
   staleOpportunities: StaleOpportunity[];
   workloadDistribution: WorkloadDistribution[];
+  /** Null when the agency has no deactivated member: the section and its queries are skipped. */
+  ownerDeactivated: OwnerDeactivated | null;
 }
 
 export class ExceptionsRepository {
@@ -226,6 +244,54 @@ export class ExceptionsRepository {
         ...w,
         broker_name: resolveName(w.broker_id, profilesMap) ?? w.broker_id,
       })),
+      ownerDeactivated: await this.getOwnerDeactivated(agencyId),
+    };
+  }
+
+  /**
+   * Open deals, new/contacted inquiries and active properties still assigned to a deactivated
+   * member, plus their pending tasks (FR-TEM-10). Also catches members deactivated before the
+   * handover existed. One membership query when nobody is deactivated (plan answer 3).
+   */
+  private async getOwnerDeactivated(agencyId: string): Promise<OwnerDeactivated | null> {
+    const { data: memberships, error } = await this.db
+      .from('agency_memberships')
+      .select('user_id')
+      .eq('agency_id', agencyId)
+      .eq('status', 'deactivated');
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch deactivated members: ${error.message}`);
+
+    const ids = (memberships ?? []).map((m) => m.user_id as string);
+    if (ids.length === 0) return null;
+
+    const [deals, inquiries, properties, tasks] = await Promise.all([
+      this.db.from('opportunities').select('id, title, assigned_to')
+        .eq('agency_id', agencyId).eq('status', 'active').in('assigned_to', ids).order('created_at'),
+      this.db.from('inquiries').select('id, caller_name, caller_phone, assigned_to')
+        .eq('agency_id', agencyId).in('status', ['new', 'contacted']).in('assigned_to', ids).order('received_at'),
+      this.db.from('properties').select('id, code, assigned_to')
+        .eq('agency_id', agencyId).eq('status', 'active').in('assigned_to', ids).order('code'),
+      this.db.from('tasks').select('id', { count: 'exact', head: true })
+        .eq('agency_id', agencyId).eq('status', 'pending').in('assigned_to', ids),
+    ]);
+    const failed = deals.error ?? inquiries.error ?? properties.error ?? tasks.error;
+    if (failed) throw new DomainError('errors.loadFailed', `Failed to fetch deactivated owners' work: ${failed.message}`);
+
+    const profiles = await this.profileRepo.getProfilesByIds(ids);
+    const name = (id: string) => {
+      const p = profiles.get(id);
+      return p ? (p.display_name || p.email.split('@')[0]) : id.substring(0, 8);
+    };
+    const item = (kind: OwnerDeactivatedItem['kind'], id: string, label: string | null, owner: string): OwnerDeactivatedItem =>
+      ({ kind, id, label, owner_id: owner, owner_name: name(owner) });
+
+    return {
+      items: [
+        ...(deals.data ?? []).map((d) => item('deal', d.id, d.title, d.assigned_to)),
+        ...(inquiries.data ?? []).map((i) => item('inquiry', i.id, i.caller_name || i.caller_phone || null, i.assigned_to)),
+        ...(properties.data ?? []).map((p) => item('property', p.id, `#${p.code}`, p.assigned_to)),
+      ],
+      pendingTasks: tasks.count ?? 0,
     };
   }
 }
