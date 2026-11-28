@@ -1248,7 +1248,9 @@
   "OpportunityListTable": {
     "noOpportunities": "Няма намерени сделки",
     "noOpportunitiesDesc": "Променете филтрите или създайте нова сделка.",
-    "newMatches": "{count, plural, one {# нов подходящ имот} other {# нови подходящи имота}}"
+    "newMatches": "{count, plural, one {# нов подходящ имот} other {# нови подходящи имота}}",
+    "selectAllOnPage": "Избери всички на тази страница",
+    "selectDeal": "Избери {title}"
   },
   "ParticipantList": {
     "title": "Участници",
@@ -1292,6 +1294,18 @@
     "propertyLabel": "Имот"
   },
   "OpportunitiesPage": {
+    "bulk": {
+      "selected": "{count, plural, one {# избрана} other {# избрани}}",
+      "clear": "Изчисти",
+      "changeOwner": "Смени отговорника",
+      "ownerLabel": "Нов отговорник",
+      "confirmOwner": "Да се смени ли отговорникът на {count, plural, one {# сделка} other {# сделки}}?",
+      "apply": "Приложи",
+      "saving": "Запазване…",
+      "cancel": "Отказ",
+      "result": "{updated, plural, one {# сделка е обновена} other {# сделки са обновени}}",
+      "resultSkipped": "{updated, plural, one {# сделка е обновена} other {# сделки са обновени}}, {skipped, plural, one {# приключена сделка е пропусната} other {# приключени сделки са пропуснати}}"
+    },
     "title": "Сделки",
     "count": "{count, plural, one {Намерена # сделка} other {Намерени # сделки}}",
     "newBtn": "Нова сделка",

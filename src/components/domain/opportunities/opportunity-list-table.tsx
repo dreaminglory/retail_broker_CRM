@@ -24,7 +24,15 @@ interface OpportunityListTableProps {
   deactivatedOwners?: Record<string, string>;
   /** Inside a card that already has the border (the deals page): no border of its own. */
   embedded?: boolean;
+  /** Row checkboxes for bulk actions (owners and managers on the deals page, FR-OPP-17). */
+  selection?: RowSelection;
 }
+
+export type RowSelection = {
+  selected: ReadonlySet<string>;
+  onToggle: (id: string, checked: boolean) => void;
+  onToggleAll: (checked: boolean) => void;
+};
 
 export function OpportunityListTable({
   opportunities,
@@ -34,6 +42,7 @@ export function OpportunityListTable({
   brokerNames,
   deactivatedOwners = {},
   embedded = false,
+  selection,
 }: OpportunityListTableProps) {
   const t = useTranslations("OpportunityListTable");
 
@@ -51,12 +60,26 @@ export function OpportunityListTable({
     );
   }
 
+  const allSelected = selection !== undefined && opportunities.every((opp) => selection.selected.has(opp.id));
+
   return (
     <div className={cn("divide-y divide-border", !embedded && "rounded-lg border border-border bg-card")}>
+      {selection && (
+        <label className="flex cursor-pointer items-center gap-3 px-4 py-2 text-small text-muted-foreground sm:px-5">
+          <input
+            type="checkbox"
+            className="size-4 rounded border-border-strong accent-primary"
+            checked={allSelected}
+            onChange={(e) => selection.onToggleAll(e.target.checked)}
+            data-testid="select-all-deals"
+          />
+          {t("selectAllOnPage")}
+        </label>
+      )}
       {opportunities.map((opp) => {
         const stage = stages.find((s) => s.id === opp.stage_id);
         const owner = opp.assigned_to ? brokerNames?.get(opp.assigned_to) : undefined;
-        return (
+        const row = (
           <OpportunityRow
             key={opp.id}
             opportunity={opp}
@@ -66,6 +89,21 @@ export function OpportunityListTable({
             owner={owner}
             deactivatedOwner={opp.assigned_to && !owner ? deactivatedOwners[opp.assigned_to] : undefined}
           />
+        );
+        if (!selection) return row;
+        const checked = selection.selected.has(opp.id);
+        return (
+          <div key={opp.id} className={cn("flex items-center pl-4 sm:pl-5", checked && "bg-accent/40")}>
+            <input
+              type="checkbox"
+              className="size-4 shrink-0 rounded border-border-strong accent-primary"
+              checked={checked}
+              onChange={(e) => selection.onToggle(opp.id, e.target.checked)}
+              aria-label={t("selectDeal", { title: opp.title })}
+              data-testid="select-deal"
+            />
+            <div className="min-w-0 flex-1">{row}</div>
+          </div>
         );
       })}
     </div>

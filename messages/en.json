@@ -1248,7 +1248,9 @@
   "OpportunityListTable": {
     "noOpportunities": "No opportunities found",
     "noOpportunitiesDesc": "Adjust your filters or create a new opportunity.",
-    "newMatches": "{count, plural, one {# new match} other {# new matches}}"
+    "newMatches": "{count, plural, one {# new match} other {# new matches}}",
+    "selectAllOnPage": "Select all on this page",
+    "selectDeal": "Select {title}"
   },
   "ParticipantList": {
     "title": "Participants",
@@ -1292,6 +1294,18 @@
     "propertyLabel": "Property"
   },
   "OpportunitiesPage": {
+    "bulk": {
+      "selected": "{count, plural, one {# selected} other {# selected}}",
+      "clear": "Clear",
+      "changeOwner": "Change owner",
+      "ownerLabel": "New owner",
+      "confirmOwner": "Change the owner of {count, plural, one {# deal} other {# deals}}?",
+      "apply": "Apply",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "result": "{updated, plural, one {# deal updated} other {# deals updated}}",
+      "resultSkipped": "{updated, plural, one {# deal updated} other {# deals updated}}, {skipped, plural, one {# closed deal skipped} other {# closed deals skipped}}"
+    },
     "title": "Opportunities",
     "count": "{count, plural, one {# opportunity found} other {# opportunities found}}",
     "newBtn": "New opportunity",

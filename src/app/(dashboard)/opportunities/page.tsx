@@ -11,6 +11,7 @@ import type { OpportunityType } from "@/domain/opportunities/types";
 import { PAGE_SIZE, loadPage, parsePage } from "@/lib/pagination";
 import { parseOpportunityListFilters } from "@/domain/opportunities/validation";
 import { SmartListService } from "@/domain/smart-lists/service";
+import { CONFIG_ROLES, hasRole } from "@/lib/roles";
 
 export async function generateMetadata() {
   const t = await getTranslations("Metadata");
@@ -128,6 +129,7 @@ export default async function OpportunitiesPage({
         initialUntouched={noTouchDays ? String(noTouchDays) : "all"}
         initialMatches={hasNewMatches ? "new" : "all"}
         editingList={editingList}
+        canBulkEdit={hasRole(membership?.role, CONFIG_ROLES)}
       />
     </div>
   );

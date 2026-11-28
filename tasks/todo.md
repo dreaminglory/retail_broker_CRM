@@ -287,11 +287,11 @@ at 1280 px) with Change owner: picker, confirm with count, toast with updated/sk
 reload.
 
 **Acceptance criteria:**
-- [ ] Manager changes the owner of 2 deals; toast says so; each timeline has its own entry (rule 17)
-- [ ] A broker sees no checkboxes
+- [x] Manager changes the owner of 2 deals; toast says so; each timeline has its own entry (rule 17)
+- [x] A broker sees no checkboxes
 
 **Verification:**
-- [ ] Browser as `manager@alpha.bg` and `broker@alpha.bg`, `bg` and `en`, 1280 and 390 px
+- [x] Browser as `manager@alpha.bg` and `broker@alpha.bg`, `bg` and `en`, 1280 and 390 px
 
 **Dependencies:** Task 13
 **Files likely touched:** `opportunity-list-table.tsx`, new `bulk-action-bar.tsx`, `opportunities-page-client.tsx`, `messages/*.json`

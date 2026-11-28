@@ -19,6 +19,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { OpportunityListTable } from "@/components/domain/opportunities/opportunity-list-table";
+import { BulkActionBar } from "@/components/domain/opportunities/bulk-action-bar";
 import { ListPager } from "@/components/ui/list-pager";
 import type { PageInfo } from "@/lib/pagination";
 import { OpportunityForm } from "@/components/domain/opportunities/opportunity-form";
@@ -73,6 +74,8 @@ interface OpportunitiesPageClientProps {
   editingList: { id: string; name: string; shownExactly: boolean } | null;
   /** Names of deactivated owners of the rows, by user id (rule 13). */
   deactivatedOwners: Record<string, string>;
+  /** Owners and managers get row checkboxes and the bulk bar (FR-OPP-17, rule 15). */
+  canBulkEdit: boolean;
 }
 
 export function OpportunitiesPageClient({
@@ -94,6 +97,7 @@ export function OpportunitiesPageClient({
   initialMatches,
   editingList,
   deactivatedOwners,
+  canBulkEdit,
 }: OpportunitiesPageClientProps) {
   // A day count from a link that isn't a preset still shows as selected.
   const untouchedOptions =
@@ -142,6 +146,23 @@ export function OpportunitiesPageClient({
   }
 
   const brokerNames = new Map(brokers.map((b) => [b.id, b.display_name]));
+
+  // Only rows on this page can stay selected: a new page, filter or reload drops the rest.
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  const selectedIds = opportunities.map((o) => o.id).filter((id) => checked.has(id));
+  const selection = canBulkEdit
+    ? {
+        selected: new Set(selectedIds),
+        onToggle: (id: string, on: boolean) =>
+          setChecked((prev) => {
+            const next = new Set(prev);
+            if (on) next.add(id);
+            else next.delete(id);
+            return next;
+          }),
+        onToggleAll: (on: boolean) => setChecked(on ? new Set(opportunities.map((o) => o.id)) : new Set()),
+      }
+    : undefined;
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -392,8 +413,11 @@ export function OpportunitiesPageClient({
       </div>
 
       {/* ── List ────────────────────────────────────────────────────────────── */}
-      <div className={`${isPending ? "opacity-60 pointer-events-none" : ""}`}>
-        <OpportunityListTable embedded opportunities={opportunities} requirementSummaries={requirementSummaries} stages={stages} brokerNames={brokerNames} deactivatedOwners={deactivatedOwners} />
+      <div className={cn(isPending && "opacity-60 pointer-events-none", selectedIds.length > 0 && "pb-20 sm:pb-0")}>
+        {canBulkEdit && (
+          <BulkActionBar selectedIds={selectedIds} brokers={brokers} onClear={() => setChecked(new Set())} />
+        )}
+        <OpportunityListTable embedded opportunities={opportunities} requirementSummaries={requirementSummaries} stages={stages} brokerNames={brokerNames} deactivatedOwners={deactivatedOwners} selection={selection} />
         <div className="border-t border-border px-4 sm:px-5">
           <ListPager page={pageInfo.page} pageSize={pageInfo.pageSize} total={pageInfo.total} />
         </div>

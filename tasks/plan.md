@@ -116,7 +116,7 @@ Tasks 2–15 ── Task 16 E2E + Mailpit ── Task 17 docs close-out + final 
 
 ### Phase 5: Bulk actions on deals
 - [x] Task 13: `bulk_update_opportunities` RPC, schema, service and action (FR-OPP-17)
-- [ ] Task 14: Row selection, the bulk bar and Change owner
+- [x] Task 14: Row selection, the bulk bar and Change owner
 - [ ] Task 15: Move to stage and Add task
 
 ### Checkpoint: bulk
