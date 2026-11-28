@@ -313,7 +313,7 @@ reload.
 **Estimated scope:** S
 
 ## Checkpoint: bulk
-- [ ] AC-12 passes; typecheck, lint, test, test:db, test:services green; `/review`
+- [x] AC-12 passes; typecheck, lint, test, test:db, test:services green; `/review` (inline: no blocking findings)
 
 ## Phase 6: Close
 

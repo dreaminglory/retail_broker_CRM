@@ -120,7 +120,7 @@ Tasks 2–15 ── Task 16 E2E + Mailpit ── Task 17 docs close-out + final 
 - [x] Task 15: Move to stage and Add task
 
 ### Checkpoint: bulk
-- [ ] AC-12; DoD; `/review`
+- [x] AC-12; DoD; `/review`
 
 ### Phase 6: Close
 - [ ] Task 16: E2E for the module and the no-email check

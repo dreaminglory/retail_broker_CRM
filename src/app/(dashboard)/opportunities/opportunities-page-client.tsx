@@ -147,7 +147,7 @@ export function OpportunitiesPageClient({
 
   const brokerNames = new Map(brokers.map((b) => [b.id, b.display_name]));
 
-  // Only rows on this page can stay selected: a new page, filter or reload drops the rest.
+  // Only rows shown on this page count as selected, so a bulk change never touches a deal off-screen.
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const selectedIds = opportunities.map((o) => o.id).filter((id) => checked.has(id));
   const selection = canBulkEdit
