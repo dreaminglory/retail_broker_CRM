@@ -21,7 +21,7 @@ const DEAL_INQUIRY_CAP = 100;
  * Builds a fallback AuthorInfo when a user UUID is present but the
  * profile row cannot be found (e.g., deleted user).
  */
-function fallbackAuthor(userId: string): AuthorInfo {
+export function fallbackAuthor(userId: string): AuthorInfo {
   return { id: userId, email: '', display_name: userId.substring(0, 8) };
 }
 
@@ -29,7 +29,7 @@ function fallbackAuthor(userId: string): AuthorInfo {
  * Resolves a profile to an AuthorInfo object.
  * Falls back to email prefix if display_name is empty.
  */
-function profileToAuthor(profile: Profile): AuthorInfo {
+export function profileToAuthor(profile: Profile): AuthorInfo {
   return {
     id: profile.id,
     email: profile.email,

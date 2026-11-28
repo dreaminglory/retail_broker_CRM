@@ -105,12 +105,12 @@ INSERT within 60 s of the contact's `created_at`, the method losing primary. `de
 details, hidden when empty, rendering entries through `describeAudit`.
 
 **Acceptance criteria:**
-- [ ] AC-5 reproduced on the panel: three entries, newest first, member names or "System"
-- [ ] No section when the inquiry has no history; a converted inquiry keeps its history
+- [x] AC-5 reproduced on the panel: three entries, newest first, member names or "System"
+- [x] No section when the inquiry has no history; a converted inquiry keeps its history
 
 **Verification:**
-- [ ] `npm run test:services` (`getHistory` filters by agency)
-- [ ] Browser: `bg` and `en`, 1280 and 390 px, matches `docs/design/` inquiry screen
+- [x] `npm run test:services` (`getHistory` filters by agency)
+- [x] Browser: `bg` and `en`, 1280 and 390 px, matches `docs/design/` inquiry screen
 
 **Dependencies:** Task 4
 **Files likely touched:** `src/domain/inquiries/service.ts`, `repository.ts`, `inquiry-panel.tsx`, `messages/*.json`

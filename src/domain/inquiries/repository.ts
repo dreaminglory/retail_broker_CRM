@@ -7,6 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Inquiry, CreateInquiryInput, UpdateInquiryInput, JoinableOpportunity } from './types';
 import { ProfileRepository } from '../profiles/repository';
 import { DomainError } from '@/lib/errors';
+import type { AuditLogEntry } from '@/domain/audit/types';
 import { inquiryCallSummary, type InquiryCallRow } from './call-summary';
 
 /** The inquiry's call tasks, for the card's last call and retry (spec phone-loop rule 9). */
@@ -14,6 +15,9 @@ const CALLS_EMBED = 'call_rows:tasks!fk_tasks_inquiry(status, task_type, outcome
 
 /** Most deals the join step lists; a contact with more open deals is beyond a normal book. */
 const JOINABLE_LIMIT = 50;
+
+/** Most history rows the panel reads for one inquiry. */
+const HISTORY_LIMIT = 100;
 
 type JoinableRow = Omit<JoinableOpportunity, 'stage_name' | 'owner_name'> & {
   updated_at: string;
@@ -151,6 +155,21 @@ export class InquiryRepository {
       throw new DomainError('errors.loadFailed', `Failed to fetch inquiry: ${error.message}`);
     }
     return data as Inquiry;
+  }
+
+  /** The inquiry's audit rows, newest first (FR-AUD-07). A handful per inquiry; the cap is a safety net. */
+  async findHistory(id: string, agencyId: string): Promise<AuditLogEntry[]> {
+    const { data, error } = await this.db
+      .from('audit_log')
+      .select('*')
+      .eq('agency_id', agencyId)
+      .eq('entity_type', 'inquiry')
+      .eq('entity_id', id)
+      .order('performed_at', { ascending: false })
+      .limit(HISTORY_LIMIT);
+
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch inquiry history: ${error.message}`);
+    return (data ?? []) as AuditLogEntry[];
   }
 
   async create(agencyId: string, userId: string, input: CreateInquiryInput): Promise<Inquiry> {

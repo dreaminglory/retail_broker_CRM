@@ -133,6 +133,25 @@ describeServices('InquiryService against the local stack', () => {
     });
   });
 
+  it('reads the history newest first with who did it, and only within the agency (AC-5)', async () => {
+    const { id } = await createInquiry({ caller_name: 'Panel Caller' });
+    const manager = await signInAs('manager@alpha.bg');
+
+    expect(await inquiries.getHistory(id, broker.agencyId)).toEqual([]);
+
+    await inquiries.edit(id, broker.agencyId, { caller_name: 'Panel Caller Two' });
+    await inquiries.update(id, broker.agencyId, { assigned_to: manager.userId });
+    await inquiries.dismiss(id, broker.agencyId, { dismissed_reason: 'Spam' });
+
+    const history = await inquiries.getHistory(id, broker.agencyId);
+    expect(history.map((row) => row.action)).toEqual(['status_change', 'assignment_change', 'field_change']);
+    expect(history[0].author).toMatchObject({ id: broker.userId, email: 'broker@alpha.bg' });
+
+    const outsider = await signInAs('broker@beta.bg');
+    expect(await new InquiryService(outsider.db).getHistory(id, outsider.agencyId)).toEqual([]);
+    expect(await inquiries.getHistory(id, outsider.agencyId)).toEqual([]);
+  });
+
   it('warns about a contact stored in E.164 when the caller left a local number (AC-2)', async () => {
     const phone = uniqueMobile();
     const existing = await new ContactService(broker.db).create(broker.agencyId, broker.userId, {

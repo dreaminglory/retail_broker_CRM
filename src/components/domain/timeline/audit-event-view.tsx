@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { RequirementChanges } from "@/components/domain/requirements/requirement-changes";
 import { ContactDetailChanges } from "@/components/domain/contacts/contact-detail-changes";
 import { ContactMethodChange } from "@/components/domain/contacts/contact-method-change";
+import { InquiryDetailChanges } from "@/components/domain/inquiries/inquiry-detail-changes";
 import type { AuditEvent } from "@/domain/timeline/audit-event";
 import type { TimelineAudit } from "@/domain/timeline/types";
 
@@ -64,6 +65,10 @@ export function auditEventTitle(t: Translator, event: AuditEvent): string {
       if (event.event === "added") return t("events.contactMethodAdded");
       if (event.event === "removed") return t("events.contactMethodRemoved");
       return t("events.contactMethodPrimary");
+    case "inquiryDetails":
+      return t("events.inquiryDetailsChanged");
+    case "inquiryStatus":
+      return t("events.inquiryStatusChanged");
     default:
       return t("events.systemUpdate");
   }
@@ -76,6 +81,7 @@ export function auditEventTitle(t: Translator, event: AuditEvent): string {
 export function AuditEventBody({ event, data, showDeal }: { event: AuditEvent; data: TimelineAudit; showDeal?: boolean }) {
   const t = useTranslations("Timeline");
   const tEnum = useTranslations("Enums");
+  const tInquiry = useTranslations("InquiryCard");
   const format = useFormatter();
 
   // As on the listing card: whole euros for a sale, cents for a monthly rent.
@@ -176,6 +182,20 @@ export function AuditEventBody({ event, data, showDeal }: { event: AuditEvent; d
       return <ContactDetailChanges event={event} />;
     case "contactMethod":
       return <ContactMethodChange event={event} />;
+    case "inquiryDetails":
+      return <InquiryDetailChanges event={event} />;
+    case "inquiryStatus":
+      return (
+        <div className="space-y-1">
+          <Change
+            from={label(tInquiry, `status.${event.from}`, event.from ?? "")}
+            to={label(tInquiry, `status.${event.to}`, event.to ?? "")}
+          />
+          {event.dismissedReason && (
+            <p className="text-sm italic [overflow-wrap:anywhere]">{t("dismissedReason", { reason: event.dismissedReason })}</p>
+          )}
+        </div>
+      );
     default:
       return null;
   }

@@ -1150,7 +1150,8 @@
       "contacted": "Contacted",
       "converted": "Converted",
       "dismissed": "Dismissed"
-    }
+    },
+    "history": "History ({count})"
   },
   "InquiryForm": {
     "source": "Lead source",
@@ -1354,7 +1355,9 @@
       "contactDetailsChanged": "Contact details changed",
       "contactMethodAdded": "Contact method added",
       "contactMethodRemoved": "Contact method removed",
-      "contactMethodPrimary": "Primary contact method set"
+      "contactMethodPrimary": "Primary contact method set",
+      "inquiryDetailsChanged": "Inquiry details changed",
+      "inquiryStatusChanged": "Status changed"
     },
     "outcomeLabel": "Outcome",
     "unassigned": "Unassigned",
@@ -1422,7 +1425,20 @@
       },
       "notesEdited": "Notes edited",
       "none": "—"
-    }
+    },
+    "inquiryDetails": {
+      "fields": {
+        "caller_name": "Caller",
+        "caller_phone": "Phone",
+        "caller_email": "Email",
+        "source": "Source",
+        "subject": "Subject",
+        "description": "Message"
+      },
+      "descriptionEdited": "Message edited",
+      "none": "—"
+    },
+    "dismissedReason": "Reason: {reason}"
   },
   "NoteCard": {
     "teamMember": "Team Member",
