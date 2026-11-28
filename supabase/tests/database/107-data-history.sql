@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(31);
+SELECT plan(34);
 
 -- data-history (AD-067): contact, contact method and inquiry history triggers, the readable
 -- views. Setup as the superuser. Ids: 107 + kind + n.
@@ -55,6 +55,16 @@ INSERT INTO inquiries (id, agency_id, source_id, assigned_to, status, caller_nam
    '00000000-0000-0000-0000-107000000003', 'new', 'Caller Three', '+359888107103', NULL, NULL),
   ('00000000-0000-0000-0000-107400000004', '00000000-0000-0000-0000-10710000000a', NULL,
    '00000000-0000-0000-0000-107000000003', 'contacted', 'Caller Four', '+359888107104', NULL, NULL);
+
+-- Assignment names (section 4): a deal and a property owned by Ana.
+INSERT INTO stages (id, agency_id, name, sort_order) VALUES
+  ('00000000-0000-0000-0000-107600000001', '00000000-0000-0000-0000-10710000000a', 'New', 1);
+INSERT INTO opportunities (id, agency_id, title, type, stage_id, assigned_to) VALUES
+  ('00000000-0000-0000-0000-107700000001', '00000000-0000-0000-0000-10710000000a', 'DH deal', 'buyer',
+   '00000000-0000-0000-0000-107600000001', '00000000-0000-0000-0000-107000000003');
+INSERT INTO properties (id, agency_id, code, type, settlement_id, assigned_to) VALUES
+  ('00000000-0000-0000-0000-107800000001', '00000000-0000-0000-0000-10710000000a', 9107, 'garage',
+   (SELECT id FROM settlements ORDER BY id LIMIT 1), '00000000-0000-0000-0000-107000000003');
 
 SELECT set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-107000000001", "role": "authenticated"}', true);
 SET ROLE authenticated;
@@ -299,6 +309,35 @@ SELECT is(
   (SELECT metadata->>'reason' FROM audit_log WHERE entity_id = '00000000-0000-0000-0000-107400000002' AND action = 'assignment_change'),
   'member_deactivated',
   'the assignment row carries app.audit_reason when set'
+);
+
+-- ── Section 4: names and a reason on deal and property assignments ─────────
+
+UPDATE opportunities SET assigned_to = '00000000-0000-0000-0000-107000000004'
+WHERE id = '00000000-0000-0000-0000-107700000001';
+SELECT is(
+  (SELECT metadata FROM audit_log WHERE entity_id = '00000000-0000-0000-0000-107700000001' AND action = 'assignment_change'),
+  '{"old_email": "ana@dh1.example", "new_email": "boris@dh1.example", "old_name": "Ana Broker", "new_name": "Boris Broker"}'::jsonb,
+  'a deal reassignment keeps both names next to the emails, and no reason by hand'
+);
+
+SELECT set_config('app.audit_reason', 'member_deactivated', true);
+UPDATE properties SET assigned_to = '00000000-0000-0000-0000-107000000004'
+WHERE id = '00000000-0000-0000-0000-107800000001';
+UPDATE opportunities SET assigned_to = NULL
+WHERE id = '00000000-0000-0000-0000-107700000001';
+SELECT set_config('app.audit_reason', '', true);
+
+SELECT is(
+  (SELECT metadata FROM audit_log WHERE entity_id = '00000000-0000-0000-0000-107800000001' AND action = 'assignment_change'),
+  '{"old_email": "ana@dh1.example", "new_email": "boris@dh1.example", "old_name": "Ana Broker", "new_name": "Boris Broker", "reason": "member_deactivated"}'::jsonb,
+  'a property reassignment in a handover carries the names and the reason'
+);
+SELECT is(
+  (SELECT metadata FROM audit_log WHERE entity_id = '00000000-0000-0000-0000-107700000001'
+     AND action = 'assignment_change' AND new_value IS NULL),
+  '{"old_email": "boris@dh1.example", "new_email": null, "old_name": "Boris Broker", "new_name": null, "reason": "member_deactivated"}'::jsonb,
+  'unassigning keeps the old name and empty new ones'
 );
 
 -- Tenancy: the other agency reads none of these rows; a member can't rewrite them (AC-8).

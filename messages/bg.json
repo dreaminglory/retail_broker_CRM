@@ -1438,7 +1438,10 @@
       "descriptionEdited": "Съобщението е редактирано",
       "none": "—"
     },
-    "dismissedReason": "Причина: {reason}"
+    "dismissedReason": "Причина: {reason}",
+    "assignmentReason": {
+      "member_deactivated": "брокерът е деактивиран"
+    }
   },
   "NoteCard": {
     "teamMember": "Член на екипа",

@@ -123,20 +123,20 @@ metadata. `describeAudit` prefers names, falls back to emails, and appends "· b
 when `reason = 'member_deactivated'`. Applied to deal, property and inquiry kinds.
 
 **Acceptance criteria:**
-- [ ] A new deal reassignment shows names; a seeded old row (emails only) still reads
-- [ ] With `app.audit_reason` set in a transaction, the row's `metadata.reason` is set; without it, absent
+- [x] A new deal reassignment shows names; a seeded old row (emails only) still reads
+- [x] With `app.audit_reason` set in a transaction, the row's `metadata.reason` is set; without it, absent
 
 **Verification:**
-- [ ] `npm run test:db` (107 section 4; opportunity and property audit suites green)
-- [ ] `npx vitest run src/domain/timeline/audit-event.test.ts` (name, fallback, reason; BG and EN)
+- [x] `npm run test:db` (107 section 4; opportunity and property audit suites green)
+- [x] `npx vitest run src/domain/timeline/audit-event.test.ts` (name, fallback, reason; BG and EN)
 
 **Dependencies:** Task 4
 **Files likely touched:** new migration `…04_assignment_names.sql`, `107-data-history.sql`, `audit-event.ts` (+ test), `docs/domain-model.md`
 **Estimated scope:** S
 
 ## Checkpoint: inquiry history
-- [ ] AC-5, AC-6 pass; existing deal and property timelines unchanged apart from names
-- [ ] typecheck, lint, test, test:db, test:services green
+- [x] AC-5, AC-6 pass; existing deal and property timelines unchanged apart from names
+- [x] typecheck, lint, test, test:db, test:services green
 - [ ] `/review`
 
 ## Phase 3: Readable views

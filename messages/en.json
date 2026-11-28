@@ -1438,7 +1438,10 @@
       "descriptionEdited": "Message edited",
       "none": "—"
     },
-    "dismissedReason": "Reason: {reason}"
+    "dismissedReason": "Reason: {reason}",
+    "assignmentReason": {
+      "member_deactivated": "broker deactivated"
+    }
   },
   "NoteCard": {
     "teamMember": "Team Member",

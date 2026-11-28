@@ -7,7 +7,14 @@ import type { AuditLogEntry } from '@/domain/audit/types';
 export type AuditEvent =
   | { kind: 'created'; importFile: string | null; imported: boolean }
   | { kind: 'stage'; from: string; to: string }
-  | { kind: 'assignment'; from: string | null; to: string | null }
+  | {
+      kind: 'assignment';
+      /** The member's name when the row was written, else their email (rows before AD-068). */
+      from: string | null;
+      to: string | null;
+      /** Why it moved when not by hand, e.g. `member_deactivated` for a handover. */
+      reason: string | null;
+    }
   | { kind: 'opportunityStatus'; from: string | null; to: string | null }
   | { kind: 'propertyCreated'; code: number | null; imported: boolean; importFile: string | null }
   | { kind: 'propertyStatus'; from: string | null; to: string | null }
@@ -181,7 +188,12 @@ export function describeAudit(row: AuditLogEntry): AuditEvent {
   }
 
   if (row.action === 'assignment_change') {
-    return { kind: 'assignment', from: text(meta.old_email), to: text(meta.new_email) };
+    return {
+      kind: 'assignment',
+      from: text(meta.old_name) ?? text(meta.old_email),
+      to: text(meta.new_name) ?? text(meta.new_email),
+      reason: text(meta.reason),
+    };
   }
 
   if (row.entity_type === 'property') {

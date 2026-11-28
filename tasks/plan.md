@@ -93,7 +93,7 @@ Tasks 2–15 ── Task 16 E2E + Mailpit ── Task 17 docs close-out + final 
 ### Phase 2: Inquiry history
 - [x] Task 4: Inquiry changes recorded (FR-AUD-07)
 - [x] Task 5: History section on the inquiry panel
-- [ ] Task 6: Assignment entries carry names and a reason
+- [x] Task 6: Assignment entries carry names and a reason
 
 ### Checkpoint: inquiry history
 - [ ] AC-5, AC-6; old deal assignment entries still read; DoD; `/review`

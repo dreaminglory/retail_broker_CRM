@@ -98,7 +98,17 @@ export function AuditEventBody({ event, data, showDeal }: { event: AuditEvent; d
     case "stage":
       return <Change from={event.from} to={event.to} />;
     case "assignment":
-      return <Change from={event.from ?? t("unassigned")} to={event.to ?? t("unassigned")} />;
+      return (
+        <div className="flex flex-wrap items-center gap-2">
+          <Change from={event.from ?? t("unassigned")} to={event.to ?? t("unassigned")} />
+          {/* A handover says so (data-history rule 11); an unknown reason shows nothing. */}
+          {event.reason && t.has(`assignmentReason.${event.reason}` as never) && (
+            <span className="text-sm" data-testid="assignment-reason">
+              · {t(`assignmentReason.${event.reason}` as never)}
+            </span>
+          )}
+        </div>
+      );
     case "opportunityStatus":
       return (
         <Change

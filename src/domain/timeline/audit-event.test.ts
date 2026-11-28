@@ -101,7 +101,7 @@ describe('describeAudit', () => {
       row({ action: 'assignment_change', field_name: 'assigned_to', metadata: { old_email: 'a@alpha.bg', new_email: 'b@alpha.bg' } })
     );
 
-    expect(event).toEqual({ kind: 'assignment', from: 'a@alpha.bg', to: 'b@alpha.bg' });
+    expect(event).toEqual({ kind: 'assignment', from: 'a@alpha.bg', to: 'b@alpha.bg', reason: null });
   });
 
   it('keeps the opportunity events as they were', () => {
@@ -351,6 +351,40 @@ describe('describeAudit: inquiries (FR-AUD-07)', () => {
       })
     );
 
-    expect(event).toEqual({ kind: 'assignment', from: 'ana@alpha.bg', to: 'boris@alpha.bg' });
+    expect(event).toEqual({ kind: 'assignment', from: 'ana@alpha.bg', to: 'boris@alpha.bg', reason: null });
+  });
+});
+
+describe('describeAudit: assignment names and reason (AD-068)', () => {
+  it('prefers the names saved with the row', () => {
+    const event = describeAudit(
+      row({
+        action: 'assignment_change',
+        field_name: 'assigned_to',
+        metadata: { old_email: 'ana@alpha.bg', new_email: 'boris@alpha.bg', old_name: 'Ana Petrova', new_name: 'Boris Ivanov' },
+      })
+    );
+
+    expect(event).toEqual({ kind: 'assignment', from: 'Ana Petrova', to: 'Boris Ivanov', reason: null });
+  });
+
+  it('falls back to the emails on an old row, and keeps an unassigned side empty', () => {
+    const event = describeAudit(
+      row({ entity_type: 'property', action: 'assignment_change', metadata: { old_email: 'ana@alpha.bg', new_email: null, old_name: null, new_name: null } })
+    );
+
+    expect(event).toEqual({ kind: 'assignment', from: 'ana@alpha.bg', to: null, reason: null });
+  });
+
+  it('carries the handover reason', () => {
+    const event = describeAudit(
+      row({
+        entity_type: 'inquiry',
+        action: 'assignment_change',
+        metadata: { old_name: 'Ana Petrova', new_name: 'Boris Ivanov', reason: 'member_deactivated' },
+      })
+    );
+
+    expect(event).toEqual({ kind: 'assignment', from: 'Ana Petrova', to: 'Boris Ivanov', reason: 'member_deactivated' });
   });
 });

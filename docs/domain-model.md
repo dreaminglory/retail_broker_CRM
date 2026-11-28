@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 79th migration
-(`20261128000004_inquiry_history.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 80th migration
+(`20261128000005_assignment_names.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -311,12 +311,17 @@ An inquiry edit is history too (AD-067, FR-AUD-07), written by `trg_audit_inquir
 `status`) with `entity_type = 'inquiry'`. One save writes at most three rows: a `field_change` /
 `details` row (`metadata.changes` as for contacts; the source stored by **name**, so renaming it
 later keeps the old name; `description` as `{ field, changed: true }`, never its text); an
-`assignment_change` row (old and new ids; `metadata` with `old_email`, `new_email`, `old_name`,
-`new_name`, and `reason` when the transaction set `app.audit_reason`); a `status_change` row
-(`metadata.dismissed_reason` on a dismissal). `contact_id`, `opportunity_id`, `joined_at`,
-`contacted_at` and `updated_at` write nothing: conversion, join, merge and the phone loop set them,
-and the status row already says it. `describeAudit` reads them as `inquiryDetails`, `assignment`
-and `inquiryStatus`.
+`assignment_change` row (see below); a `status_change` row (`metadata.dismissed_reason` on a
+dismissal). `contact_id`, `opportunity_id`, `joined_at`, `contacted_at` and `updated_at` write
+nothing: conversion, join, merge and the phone loop set them, and the status row already says it.
+`describeAudit` reads them as `inquiryDetails`, `assignment` and `inquiryStatus`; the inquiry
+panel shows them as its History (`InquiryService.getHistory`).
+Every `assignment_change` row (deal, property, inquiry) gets its `metadata` from
+`audit_assignment_metadata(old, new)` (AD-068): `old_email`, `new_email`, `old_name`, `new_name`
+(display names at the time, so a later rename doesn't rewrite history) and `reason` when the
+transaction set `app.audit_reason` (`member_deactivated` for a handover). `describeAudit` shows the
+names, falls back to the emails on rows written before, and the timeline adds "· broker
+deactivated" for that reason.
 
 ### 2.5 Data import
 
