@@ -1,7 +1,7 @@
 "use client";
 
 import { useRelativeTime } from "@/lib/i18n/use-relative-time";
-import { MessageSquare, CheckCircle2, ClipboardList, ArrowRightLeft, UserCircle2, Flag, Mail, Plus, Link2, Tag, ListChecks, Phone, MessageCircle } from "lucide-react";
+import { MessageSquare, CheckCircle2, ClipboardList, ArrowRightLeft, UserCircle2, Flag, Mail, Plus, Link2, Tag, ListChecks, Phone, MessageCircle, PencilLine, ContactRound } from "lucide-react";
 import type { TaskChannel } from "@/domain/tasks/types";
 import { NoteCard } from "@/components/domain/notes/note-card";
 import { Badge } from "@/components/ui/badge";
@@ -67,6 +67,10 @@ export function TimelineEntryItem({ entry, currentUserId, onUpdateNote, onDelete
             return <Link2 className="h-4 w-4 text-muted-foreground" />;
           case 'requirement':
             return <ListChecks className="h-4 w-4 text-muted-foreground" />;
+          case 'contactDetails':
+            return <PencilLine className="h-4 w-4 text-muted-foreground" />;
+          case 'contactMethod':
+            return <ContactRound className="h-4 w-4 text-muted-foreground" />;
           default:
             return <Flag className="h-4 w-4 text-muted-foreground" />;
         }
@@ -110,6 +114,10 @@ export function TimelineEntryItem({ entry, currentUserId, onUpdateNote, onDelete
                   <span className="text-xs">
                     {entry.data.author.display_name || entry.data.author.email}
                   </span>
+                )}
+                {/* No user behind an audit row: an import job or a cron (data-history rule 4). */}
+                {entry.type === 'audit' && !entry.data.performed_by && (
+                  <span className="text-xs">{t("system")}</span>
                 )}
               </div>
             </div>

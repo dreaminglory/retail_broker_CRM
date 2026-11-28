@@ -4,6 +4,7 @@
     "forbidden": "Only owners and managers can do this.",
     "unexpected": "Something went wrong. Please try again.",
     "not_found": "This record no longer exists.",
+    "assignee_not_member": "This person is not an active member of your agency.",
     "task_not_found": "This task no longer exists.",
     "task_not_pending": "This task is already completed or cancelled.",
     "inquiries": {
@@ -21,9 +22,17 @@
     "deleteFailed": "This couldn't be deleted. Please try again.",
     "noMembership": "No active agency membership found.",
     "merge_self": "A contact can't be merged with itself.",
+    "bulk": {
+      "empty": "Select at least one deal.",
+      "too_many": "You can change at most 200 deals at once.",
+      "invalid_change": "Choose one change: owner, stage or task.",
+      "stage_invalid": "This stage is not in your agency's pipeline."
+    },
     "members": {
       "already_member": "This person is already a member of your agency.",
       "deactivate_self": "You can't deactivate your own account.",
+      "hand_to_invalid": "Choose an active member of your agency, other than the one you are deactivating.",
+      "not_active": "Only an active member can be deactivated.",
       "invite_failed": "The invitation couldn't be sent. Please try again.",
       "invite_failed_no_user": "The invitation couldn't be sent. Please try again.",
       "last_owner": "An agency must keep at least one active owner.",
@@ -531,6 +540,26 @@
       "invitationCancelled": "Invitation cancelled",
       "unknownError": "Unknown error"
     },
+    "deactivate": {
+      "title": "Deactivate {name}",
+      "description": "They won't be able to sign in. Their history stays as it is.",
+      "loading": "Checking their open work…",
+      "stillOwns": "Still assigned to them: {list}",
+      "noWork": "They have no open deals, inquiries, properties or tasks.",
+      "deals": "{count, plural, one {# deal} other {# deals}}",
+      "inquiries": "{count, plural, one {# inquiry} other {# inquiries}}",
+      "properties": "{count, plural, one {# property} other {# properties}}",
+      "tasks": "{count, plural, one {# task} other {# tasks}}",
+      "giveTo": "Give their work to",
+      "giveToLabel": "Member who takes over",
+      "keep": "Keep it with them for now",
+      "keepHint": "It will show on Exceptions under “Owner deactivated”.",
+      "cancel": "Cancel",
+      "confirm": "Deactivate",
+      "saving": "Deactivating…",
+      "done": "{name} deactivated",
+      "doneMoved": "{name} deactivated. Moved: {list}"
+    },
     "invite": {
       "button": "Invite Member",
       "title": "Invite Team Member",
@@ -830,6 +859,7 @@
     "emptyState": "Opportunity linking will appear here once opportunities are created."
   },
   "Enums": {
+    "deactivatedMember": "{name} · deactivated",
     "opportunityStatus": {
       "won": "Won",
       "lost": "Lost",
@@ -1150,7 +1180,8 @@
       "contacted": "Contacted",
       "converted": "Converted",
       "dismissed": "Dismissed"
-    }
+    },
+    "history": "History ({count})"
   },
   "InquiryForm": {
     "source": "Lead source",
@@ -1217,7 +1248,9 @@
   "OpportunityListTable": {
     "noOpportunities": "No opportunities found",
     "noOpportunitiesDesc": "Adjust your filters or create a new opportunity.",
-    "newMatches": "{count, plural, one {# new match} other {# new matches}}"
+    "newMatches": "{count, plural, one {# new match} other {# new matches}}",
+    "selectAllOnPage": "Select all on this page",
+    "selectDeal": "Select {title}"
   },
   "ParticipantList": {
     "title": "Participants",
@@ -1261,6 +1294,29 @@
     "propertyLabel": "Property"
   },
   "OpportunitiesPage": {
+    "bulk": {
+      "selected": "{count, plural, one {# selected} other {# selected}}",
+      "clear": "Clear",
+      "changeOwner": "Change owner",
+      "ownerLabel": "New owner",
+      "confirmOwner": "Change the owner of {count, plural, one {# deal} other {# deals}}?",
+      "moveStage": "Move to stage",
+      "stageLabel": "Stage",
+      "stageHint": "Closed deals are skipped.",
+      "confirmStage": "Move {count, plural, one {# deal} other {# deals}} to this stage?",
+      "addTask": "Add task",
+      "taskTitle": "Title",
+      "taskType": "Type",
+      "taskDue": "Due",
+      "taskHint": "Each deal gets its own task, for the deal's owner. Agency time.",
+      "confirmTask": "Add this task to {count, plural, one {# deal} other {# deals}}?",
+      "apply": "Apply",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "result": "{updated, plural, one {# deal updated} other {# deals updated}}",
+      "unchangedPart": "{unchanged, plural, one {# already set} other {# already set}}",
+      "skippedPart": "{skipped, plural, one {# closed deal skipped} other {# closed deals skipped}}"
+    },
     "title": "Opportunities",
     "count": "{count, plural, one {# opportunity found} other {# opportunities found}}",
     "newBtn": "New opportunity",
@@ -1350,7 +1406,13 @@
       "requirementCreated": "Requirements added",
       "requirementChanged": "Requirements changed",
       "requirementRemoved": "Requirements removed",
-      "propertyImported": "Property imported"
+      "propertyImported": "Property imported",
+      "contactDetailsChanged": "Contact details changed",
+      "contactMethodAdded": "Contact method added",
+      "contactMethodRemoved": "Contact method removed",
+      "contactMethodPrimary": "Primary contact method set",
+      "inquiryDetailsChanged": "Inquiry details changed",
+      "inquiryStatusChanged": "Status changed"
     },
     "outcomeLabel": "Outcome",
     "unassigned": "Unassigned",
@@ -1402,6 +1464,38 @@
       "yes": "Yes",
       "no": "No",
       "none": "—"
+    },
+    "system": "System",
+    "contactDetails": {
+      "fields": {
+        "type": "Type",
+        "first_name": "First name",
+        "last_name": "Last name",
+        "company_name": "Company",
+        "notes": "Notes"
+      },
+      "types": {
+        "person": "Person",
+        "organization": "Organization"
+      },
+      "notesEdited": "Notes edited",
+      "none": "—"
+    },
+    "inquiryDetails": {
+      "fields": {
+        "caller_name": "Caller",
+        "caller_phone": "Phone",
+        "caller_email": "Email",
+        "source": "Source",
+        "subject": "Subject",
+        "description": "Message"
+      },
+      "descriptionEdited": "Message edited",
+      "none": "—"
+    },
+    "dismissedReason": "Reason: {reason}",
+    "assignmentReason": {
+      "member_deactivated": "broker deactivated"
     }
   },
   "NoteCard": {
@@ -1445,6 +1539,15 @@
   "ExceptionsPage": {
     "title": "Exceptions Dashboard",
     "description": "Identify operational bottlenecks and actionable items across the agency.",
+    "ownerDeactivated": {
+      "title": "Owner deactivated",
+      "description": "Open work still assigned to someone who can no longer sign in",
+      "tasks": "{count, plural, =0 {no pending tasks} one {# pending task} other {# pending tasks}}",
+      "kinds": { "deal": "Deal", "inquiry": "Inquiry", "property": "Property", "task": "Task" },
+      "owner": "{name} · deactivated",
+      "unknownCaller": "Unknown caller",
+      "reassignPlaceholder": "Reassign to…"
+    },
     "unassigned": {
       "title": "Unassigned Inquiries",
       "description": "New inquiries without a broker assigned",

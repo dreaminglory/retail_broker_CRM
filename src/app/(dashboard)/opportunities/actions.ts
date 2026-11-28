@@ -7,8 +7,10 @@ import {
   updateOpportunitySchema,
   closeOpportunitySchema,
   addParticipantSchema,
+  bulkUpdateSchema,
+  type BulkUpdateResult,
 } from '@/domain/opportunities/validation';
-import { getAuthContext, toActionError, type ActionResult } from '@/lib/actions';
+import { CONFIG_ROLES, getAuthContext, requireRole, toActionError, type ActionResult } from '@/lib/actions';
 import { getAgencySettings } from '@/domain/agencies/settings';
 
 export type { ActionResult };
@@ -183,4 +185,31 @@ export async function searchOpportunitiesQuickAction(search: string) {
   // The same read as the list, so a suggestion is always a deal the list then finds.
   const { rows } = await new OpportunityService(supabase).listPage(agencyId, { search, limit: 5 });
   return rows;
+}
+
+/**
+ * One change on the selected deals (FR-OPP-17): `{ assigned_to }`, `{ stage_id }` or
+ * `{ task: { title, task_type, due_at } }`, the due date in agency time. Owners and managers only.
+ * Sends no assignment email (spec rule 14): the new owner's daily digest carries the work.
+ */
+export async function bulkUpdateOpportunitiesAction(
+  input: unknown
+): Promise<ActionResult<BulkUpdateResult>> {
+  try {
+    const ctx = await getAuthContext();
+    requireRole(ctx, CONFIG_ROLES);
+    const { timezone } = await getAgencySettings(ctx.agencyId);
+    const parsed = bulkUpdateSchema(timezone).safeParse(input);
+    if (!parsed.success) return toActionError(parsed.error);
+
+    const result = await new OpportunityService(ctx.supabase).bulkUpdate(
+      ctx.agencyId,
+      parsed.data.ids,
+      parsed.data.change
+    );
+
+    revalidatePath('/opportunities');
+    revalidatePath('/today');
+    return { success: true, data: result };
+  } catch (error) { return toActionError(error); }
 }

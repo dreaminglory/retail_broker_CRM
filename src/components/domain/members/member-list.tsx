@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import type { AgencyMember } from "@/domain/members/types";
+import type { ActiveBroker, AgencyMember } from "@/domain/members/types";
 import { RoleBadge } from "./role-badge";
 import { MemberActions } from "./member-actions";
 import { ResendInvitationButton } from "./resend-invitation-button";
@@ -29,6 +29,12 @@ export function MemberList({ members, currentUserId, currentUserRole }: MemberLi
   const canResend = (member: AgencyMember) =>
     member.status === "invited" && (currentUserRole === "owner" || (currentUserRole === "manager" && member.role === "broker"));
   const showActionsColumn = canManage || currentUserRole === "manager";
+  const nameOf = (member: AgencyMember) =>
+    member.profile?.display_name || member.profile?.email || member.invitation_email || t("unknown");
+  // Who can take a leaver's work: the active members (each row leaves its own member out).
+  const activeMembers: ActiveBroker[] = members
+    .filter((member) => member.status === "active")
+    .map((member) => ({ id: member.user_id, display_name: nameOf(member), email: member.profile?.email ?? "", role: member.role }));
 
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface">
@@ -45,7 +51,7 @@ export function MemberList({ members, currentUserId, currentUserRole }: MemberLi
         <TableBody>
           {members.map((member) => {
             const isSelf = member.user_id === currentUserId;
-            const displayName = member.profile?.display_name || member.profile?.email || member.invitation_email || t("unknown");
+            const displayName = nameOf(member);
             const email = member.profile?.email || member.invitation_email || t("noEmail");
             const initials = displayName.substring(0, 2).toUpperCase();
 
@@ -93,6 +99,9 @@ export function MemberList({ members, currentUserId, currentUserRole }: MemberLi
                         status={member.status}
                         canManage={canManage}
                         isSelf={isSelf}
+                        memberName={displayName}
+                        activeMembers={activeMembers.filter((other) => other.id !== member.user_id)}
+                        currentUserId={currentUserId}
                       />
                     </div>
                   </TableCell>

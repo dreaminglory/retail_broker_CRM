@@ -16,6 +16,7 @@ import Link from "next/link";
 import { ListPager } from "@/components/ui/list-pager";
 import { InquiryRows } from "@/components/domain/inquiries/inquiry-rows";
 import { InquiryPanel } from "@/components/domain/inquiries/inquiry-panel";
+import type { TimelineAudit } from "@/domain/timeline/types";
 import { useInquiryActions } from "@/components/domain/inquiries/inquiry-actions";
 import { cn } from "@/lib/utils";
 import { createInquiryAction, searchInquiriesQuickAction } from "./actions";
@@ -44,6 +45,8 @@ interface InquiriesPageClientProps {
   inquiries: Inquiry[];
   /** The inquiry in `?id=`, for the panel; null when none is selected or it isn't found. */
   selected: Inquiry | null;
+  /** The selected inquiry's history, newest first (FR-AUD-07). */
+  history: TimelineAudit[];
   pageInfo: PageInfo;
   leadSources: LeadSource[];
   stages: Stage[];
@@ -65,6 +68,7 @@ interface InquiriesPageClientProps {
 export function InquiriesPageClient({
   inquiries,
   selected,
+  history,
   pageInfo,
   leadSources,
   stages,
@@ -301,6 +305,7 @@ export function InquiriesPageClient({
               joinedDeal={joinedDeals[selected.id]}
               timeZone={timeZone}
               handlers={handlers}
+              history={history}
             />
           </div>
         )}

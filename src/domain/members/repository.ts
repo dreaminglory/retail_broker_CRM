@@ -1,6 +1,6 @@
 import { DomainError } from '@/lib/errors';
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { UNKNOWN_MEMBER_NAME, type AgencyMember, type AgencyMembership, type MemberRole, type MemberStatus } from "./types";
+import { UNKNOWN_MEMBER_NAME, type AgencyMember, type AgencyMembership, type MemberRole, type MemberStatus, type OpenWork } from "./types";
 import { ProfileRepository } from "../profiles/repository";
 
 export class MemberRepository {
@@ -129,6 +129,55 @@ export class MemberRepository {
     if (error) {
       throw new DomainError('errors.saveFailed', `Failed to cancel invitation: ${error.message}`);
     }
+  }
+
+  /**
+   * Names of the given users who are deactivated in the agency, by user id (spec data-history
+   * rule 13): a record they still own shows "Name · deactivated" instead of a blank. Anyone else
+   * (active, never a member, another agency) is left out.
+   */
+  async getDeactivatedNames(agencyId: string, userIds: (string | null)[]): Promise<Record<string, string>> {
+    const ids = [...new Set(userIds.filter((id): id is string => Boolean(id)))];
+    if (ids.length === 0) return {};
+
+    const { data, error } = await this.db
+      .from("agency_memberships")
+      .select("user_id")
+      .eq("agency_id", agencyId)
+      .eq("status", "deactivated")
+      .in("user_id", ids);
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch deactivated members: ${error.message}`);
+
+    const deactivated = (data ?? []).map((m) => m.user_id as string);
+    const profiles = await this.profileRepo.getProfilesByIds(deactivated);
+    return Object.fromEntries(
+      deactivated.map((id) => {
+        const profile = profiles.get(id);
+        return [id, profile?.display_name || profile?.email || UNKNOWN_MEMBER_NAME];
+      }),
+    );
+  }
+
+  /** Counts of the member's open work (AD-068), the same filters `deactivate_member` moves. */
+  async countOpenWork(agencyId: string, userId: string): Promise<OpenWork> {
+    const count = async (table: string, statuses: string[]) => {
+      const { count: n, error } = await this.db
+        .from(table)
+        .select("id", { count: "exact", head: true })
+        .eq("agency_id", agencyId)
+        .eq("assigned_to", userId)
+        .in("status", statuses);
+      if (error) throw new DomainError('errors.loadFailed', `Failed to count open ${table}: ${error.message}`);
+      return n ?? 0;
+    };
+
+    const [deals, inquiries, properties, tasks] = await Promise.all([
+      count("opportunities", ["active"]),
+      count("inquiries", ["new", "contacted"]),
+      count("properties", ["active"]),
+      count("tasks", ["pending"]),
+    ]);
+    return { deals, inquiries, properties, tasks };
   }
 
   async isActiveMember(agencyId: string, userId: string): Promise<boolean> {

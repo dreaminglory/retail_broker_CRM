@@ -1,7 +1,7 @@
 import { DomainError, rpcFailure } from "@/lib/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MemberRepository } from "./repository";
-import type { AgencyMember, MemberRole } from "./types";
+import type { AgencyMember, MemberRole, OpenWork } from "./types";
 import { getAppUrl } from "@/lib/app-url";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import type { AuthContext } from "@/lib/actions";
@@ -31,21 +31,30 @@ export class MemberService {
     await this.repo.updateMemberRole(membershipId, newRole);
   }
 
-  async deactivateMember(membershipId: string, currentUserId: string): Promise<void> {
+  /** What the member still owns, for the deactivate dialog (spec data-history rule 9). */
+  async getOpenWork(agencyId: string, userId: string): Promise<OpenWork> {
+    return this.repo.countOpenWork(agencyId, userId);
+  }
+
+  /** As getOpenWork, from the membership the dialog was opened on; only within the agency. */
+  async getOpenWorkForMembership(agencyId: string, membershipId: string): Promise<OpenWork> {
     const membership = await this.repo.getMembership(membershipId);
-    if (!membership) throw new DomainError('errors.not_found');
+    if (!membership || membership.agency_id !== agencyId) throw new DomainError('errors.not_found');
+    return this.repo.countOpenWork(agencyId, membership.user_id);
+  }
 
-    // Rule: no self-deactivation
-    if (membership.user_id === currentUserId) {
-      throw new DomainError('errors.members.deactivate_self');
-    }
-
-    // Rule: if deactivating an owner, ensure they are not the last owner
-    if (membership.role === "owner") {
-      await this.ensureAnotherActiveOwnerExists(membership.agency_id, membershipId);
-    }
-
-    await this.repo.updateMemberStatus(membershipId, "deactivated");
+  /**
+   * Deactivates a member and, unless `handToUserId` is null, gives their open work to that
+   * member in the same transaction (AD-068). The RPC holds every rule: owner only, not
+   * yourself, not the last owner, an active member of the agency to hand to. Returns what moved.
+   */
+  async deactivateMember(membershipId: string, handToUserId: string | null): Promise<OpenWork> {
+    const { data, error } = await this.db.rpc('deactivate_member', {
+      p_membership_id: membershipId,
+      p_hand_to_user_id: handToUserId,
+    });
+    if (error) throw rpcFailure(error);
+    return data as OpenWork;
   }
 
   async reactivateMember(membershipId: string): Promise<void> {

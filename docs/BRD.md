@@ -107,6 +107,7 @@ active opportunity has an owner, a next action and a complete history.
 | FR-OPP-14 | Keeps a reference to the inquiry it came from |
 | FR-OPP-16 | ✅ The opportunity list is paginated, and contact pickers search the whole agency (module `trustworthy-loop`) |
 | FR-OPP-15 | Optional expected value and currency |
+| FR-OPP-17 | ✅ Owners and managers select deals on the list (up to 200, at most a page) and change their owner, move their stage or add a task to each; closed deals are skipped and counted; no email (module `data-history`, AD-068) |
 
 ### FR-STG: Pipeline stages (Sprints 1–2)
 
@@ -161,6 +162,10 @@ active opportunity has an owner, a next action and a complete history.
 | FR-AUD-02 | Opportunity owner, stage and status changes are logged automatically |
 | FR-AUD-03 | Contact archive and restore are logged automatically |
 | FR-AUD-04 | Audit entries show readable names, not IDs |
+| FR-AUD-05 | ✅ Contact detail edits (type, names, company; notes as "edited") are logged, one entry per save, and shown on the contact timeline (module `data-history`, AD-067) |
+| FR-AUD-06 | ✅ Contact methods added, removed or made primary are logged; methods saved with a new contact, an import or a merge are not (module `data-history`, AD-067) |
+| FR-AUD-07 | ✅ Inquiry caller, source, assignment and status changes are logged and shown under History on the inquiry panel; old names stay as they were (module `data-history`, AD-067) |
+| FR-AUD-08 | ✅ Read-only views with names instead of ids for deals, tasks, contacts, inquiries, properties and the audit log, limited by the reader's RLS (module `data-history`, AD-067) |
 
 ### FR-PRF: User profiles (Sprint 4)
 
@@ -183,6 +188,8 @@ active opportunity has an owner, a next action and a complete history.
 | FR-TEM-06 | Accepting an invitation activates the membership |
 | FR-TEM-07 | ✅ Pending invitations can be resent (once per 5 minutes) or cancelled (module `conversion-join`, AD-061) |
 | FR-TEM-08 | No duplicate invitations or re-inviting existing members |
+| FR-TEM-09 | ✅ Deactivating a member shows their open work and hands it to another active member in the same save, or keeps it with them; moved records say "broker deactivated" on their timelines; no email (module `data-history`, AD-068) |
+| FR-TEM-10 | ✅ Open work still assigned to a deactivated member shows on Exceptions under "Owner deactivated" with a Reassign per row; pickers offer active members only (module `data-history`, AD-068) |
 
 ### FR-SRH: Global search (Sprint 4)
 

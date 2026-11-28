@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createOpportunitySchema, parseOpportunityListFilters, updateOpportunitySchema } from './validation';
+import { bulkUpdateSchema, createOpportunitySchema, parseOpportunityListFilters, updateOpportunitySchema } from './validation';
 
 const STAGE_ID = '22222222-2222-4222-8222-222222222222';
 
@@ -90,5 +90,58 @@ describe('parseOpportunityListFilters', () => {
 
   it.each(['all', '', 'boiling'])('ignores temperature %j', (temperature) => {
     expect(parseOpportunityListFilters({ temperature }).temperature).toBeUndefined();
+  });
+});
+
+describe('bulkUpdateSchema (FR-OPP-17)', () => {
+  const TZ = 'Europe/Sofia';
+  const ID = '33333333-3333-4333-8333-333333333333';
+  const USER = '44444444-4444-4444-8444-444444444444';
+  const schema = bulkUpdateSchema(TZ);
+
+  it('takes one owner change', () => {
+    expect(schema.parse({ ids: [ID], change: { assigned_to: USER } })).toEqual({ ids: [ID], change: { assigned_to: USER } });
+  });
+
+  it('takes one stage change', () => {
+    expect(schema.parse({ ids: [ID], change: { stage_id: STAGE_ID } }).change).toEqual({ stage_id: STAGE_ID });
+  });
+
+  it('reads a task due date as agency time', () => {
+    const parsed = schema.parse({
+      ids: [ID],
+      change: { task: { title: ' Call back ', task_type: 'call', due_at: '2026-12-01T10:00' } },
+    });
+    expect(parsed.change).toEqual({ task: { title: 'Call back', task_type: 'call', due_at: '2026-12-01T08:00:00.000Z' } });
+  });
+
+  it('refuses two changes at once', () => {
+    expect(schema.safeParse({ ids: [ID], change: { assigned_to: USER, stage_id: STAGE_ID } }).success).toBe(false);
+  });
+
+  it('refuses no change', () => {
+    expect(schema.safeParse({ ids: [ID], change: {} }).success).toBe(false);
+  });
+
+  it('refuses an empty selection and more than 200 ids', () => {
+    const empty = schema.safeParse({ ids: [], change: { assigned_to: USER } });
+    expect(empty.success).toBe(false);
+    expect(empty.error?.issues[0].message).toBe('errors.bulk.empty');
+
+    const many = schema.safeParse({ ids: Array.from({ length: 201 }, () => ID), change: { assigned_to: USER } });
+    expect(many.success).toBe(false);
+    expect(many.error?.issues[0].message).toBe('errors.bulk.too_many');
+  });
+
+  it('refuses a task without a title, a type or a valid due date', () => {
+    const task = { title: 'Call', task_type: 'call', due_at: '2026-12-01T10:00' };
+    expect(schema.safeParse({ ids: [ID], change: { task: { ...task, title: '  ' } } }).success).toBe(false);
+    expect(schema.safeParse({ ids: [ID], change: { task: { ...task, task_type: undefined } } }).success).toBe(false);
+    expect(schema.safeParse({ ids: [ID], change: { task: { ...task, due_at: '' } } }).success).toBe(false);
+    expect(schema.safeParse({ ids: [ID], change: { task: { ...task, due_at: 'tomorrow' } } }).success).toBe(false);
+  });
+
+  it('refuses ids that are not uuids', () => {
+    expect(schema.safeParse({ ids: ['nope'], change: { assigned_to: USER } }).success).toBe(false);
   });
 });

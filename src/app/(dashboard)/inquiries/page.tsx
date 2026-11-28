@@ -89,7 +89,10 @@ export default async function InquiriesPage({
   // pending retry) that the single lookup doesn't.
   const selected = (byId && inquiries.find((i) => i.id === byId.id)) ?? byId;
   const withSelected = selected && !inquiries.some((i) => i.id === selected.id) ? [...inquiries, selected] : inquiries;
-  const { inactiveAssigneeNames, joinedDeals } = await loadInquiryRowContext(supabase, agencyId, withSelected, brokers);
+  const [{ inactiveAssigneeNames, joinedDeals }, history] = await Promise.all([
+    loadInquiryRowContext(supabase, agencyId, withSelected, brokers),
+    selected ? new InquiryService(supabase).getHistory(selected.id, agencyId) : [],
+  ]);
 
   // A fresh `now` per render: relative times match between the server and hydration.
   return (
@@ -98,6 +101,7 @@ export default async function InquiriesPage({
         <InquiriesPageClient
           inquiries={inquiries}
           selected={selected}
+          history={history}
           pageInfo={paged.info}
           leadSources={leadSources}
           stages={stages}

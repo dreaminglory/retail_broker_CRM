@@ -4,6 +4,7 @@
     "forbidden": "Само собственици и мениджъри могат да направят това.",
     "unexpected": "Нещо се обърка. Моля, опитайте отново.",
     "not_found": "Този запис вече не съществува.",
+    "assignee_not_member": "Този човек не е активен член на вашата агенция.",
     "task_not_found": "Тази задача вече не съществува.",
     "task_not_pending": "Тази задача вече е приключена или отказана.",
     "inquiries": {
@@ -21,9 +22,17 @@
     "deleteFailed": "Записът не можа да се изтрие. Опитайте отново.",
     "noMembership": "Няма активно членство в агенция.",
     "merge_self": "Контакт не може да се слее със себе си.",
+    "bulk": {
+      "empty": "Изберете поне една сделка.",
+      "too_many": "Можете да промените най-много 200 сделки наведнъж.",
+      "invalid_change": "Изберете една промяна: отговорник, етап или задача.",
+      "stage_invalid": "Този етап не е от фунията на агенцията ви."
+    },
     "members": {
       "already_member": "Този човек вече е член на агенцията ви.",
       "deactivate_self": "Не можете да деактивирате собствения си акаунт.",
+      "hand_to_invalid": "Изберете активен член на агенцията, различен от този, когото деактивирате.",
+      "not_active": "Само активен член може да бъде деактивиран.",
       "invite_failed": "Поканата не можа да се изпрати. Опитайте отново.",
       "invite_failed_no_user": "Поканата не можа да се изпрати. Опитайте отново.",
       "last_owner": "Агенцията трябва да има поне един активен собственик.",
@@ -531,6 +540,26 @@
       "invitationCancelled": "Поканата е отменена",
       "unknownError": "Неизвестна грешка"
     },
+    "deactivate": {
+      "title": "Деактивиране на {name}",
+      "description": "Няма да може да влиза в системата. Историята остава непроменена.",
+      "loading": "Проверка на отворената работа…",
+      "stillOwns": "Все още възложени на този член: {list}",
+      "noWork": "Няма отворени сделки, запитвания, имоти или задачи.",
+      "deals": "{count, plural, one {# сделка} other {# сделки}}",
+      "inquiries": "{count, plural, one {# запитване} other {# запитвания}}",
+      "properties": "{count, plural, one {# имот} other {# имота}}",
+      "tasks": "{count, plural, one {# задача} other {# задачи}}",
+      "giveTo": "Предай работата на",
+      "giveToLabel": "Член, който поема работата",
+      "keep": "Засега остави работата при този член",
+      "keepHint": "Ще се вижда в Изключения, в „Деактивиран отговорник“.",
+      "cancel": "Отказ",
+      "confirm": "Деактивирай",
+      "saving": "Деактивиране…",
+      "done": "{name} е деактивиран(а)",
+      "doneMoved": "{name} е деактивиран(а). Предадени: {list}"
+    },
     "invite": {
       "button": "Покани член",
       "title": "Покани член в екипа",
@@ -830,6 +859,7 @@
     "emptyState": "Свързаните сделки ще се появят тук."
   },
   "Enums": {
+    "deactivatedMember": "{name} · деактивиран(а)",
     "opportunityStatus": {
       "won": "Спечелена",
       "lost": "Изгубена",
@@ -1150,7 +1180,8 @@
       "contacted": "Свързани",
       "converted": "Конвертирано",
       "dismissed": "Отхвърлено"
-    }
+    },
+    "history": "История ({count})"
   },
   "InquiryForm": {
     "source": "Източник",
@@ -1217,7 +1248,9 @@
   "OpportunityListTable": {
     "noOpportunities": "Няма намерени сделки",
     "noOpportunitiesDesc": "Променете филтрите или създайте нова сделка.",
-    "newMatches": "{count, plural, one {# нов подходящ имот} other {# нови подходящи имота}}"
+    "newMatches": "{count, plural, one {# нов подходящ имот} other {# нови подходящи имота}}",
+    "selectAllOnPage": "Избери всички на тази страница",
+    "selectDeal": "Избери {title}"
   },
   "ParticipantList": {
     "title": "Участници",
@@ -1261,6 +1294,29 @@
     "propertyLabel": "Имот"
   },
   "OpportunitiesPage": {
+    "bulk": {
+      "selected": "{count, plural, one {# избрана} other {# избрани}}",
+      "clear": "Изчисти",
+      "changeOwner": "Смени отговорника",
+      "ownerLabel": "Нов отговорник",
+      "confirmOwner": "Да се смени ли отговорникът на {count, plural, one {# сделка} other {# сделки}}?",
+      "moveStage": "Премести в етап",
+      "stageLabel": "Етап",
+      "stageHint": "Приключените сделки се пропускат.",
+      "confirmStage": "Да се преместят ли {count, plural, one {# сделка} other {# сделки}} в този етап?",
+      "addTask": "Добави задача",
+      "taskTitle": "Заглавие",
+      "taskType": "Вид",
+      "taskDue": "Срок",
+      "taskHint": "Всяка сделка получава своя задача за отговорника си. Час на агенцията.",
+      "confirmTask": "Да се добави ли тази задача към {count, plural, one {# сделка} other {# сделки}}?",
+      "apply": "Приложи",
+      "saving": "Запазване…",
+      "cancel": "Отказ",
+      "result": "{updated, plural, one {# сделка е обновена} other {# сделки са обновени}}",
+      "unchangedPart": "{unchanged, plural, one {# вече е такава} other {# вече са такива}}",
+      "skippedPart": "{skipped, plural, one {# приключена сделка е пропусната} other {# приключени сделки са пропуснати}}"
+    },
     "title": "Сделки",
     "count": "{count, plural, one {Намерена # сделка} other {Намерени # сделки}}",
     "newBtn": "Нова сделка",
@@ -1350,7 +1406,13 @@
       "requirementCreated": "Изискванията са добавени",
       "requirementChanged": "Изискванията са променени",
       "requirementRemoved": "Изискванията са премахнати",
-      "propertyImported": "Имотът е импортиран"
+      "propertyImported": "Имотът е импортиран",
+      "contactDetailsChanged": "Данните на контакта са променени",
+      "contactMethodAdded": "Добавен метод за връзка",
+      "contactMethodRemoved": "Премахнат метод за връзка",
+      "contactMethodPrimary": "Зададен основен метод за връзка",
+      "inquiryDetailsChanged": "Данните на запитването са променени",
+      "inquiryStatusChanged": "Статусът е променен"
     },
     "outcomeLabel": "Резултат",
     "unassigned": "Невъзложен(а)",
@@ -1402,6 +1464,38 @@
       "yes": "Да",
       "no": "Не",
       "none": "—"
+    },
+    "system": "Система",
+    "contactDetails": {
+      "fields": {
+        "type": "Вид",
+        "first_name": "Име",
+        "last_name": "Фамилия",
+        "company_name": "Фирма",
+        "notes": "Бележки"
+      },
+      "types": {
+        "person": "Лице",
+        "organization": "Фирма"
+      },
+      "notesEdited": "Бележките са редактирани",
+      "none": "—"
+    },
+    "inquiryDetails": {
+      "fields": {
+        "caller_name": "Обаждащ се",
+        "caller_phone": "Телефон",
+        "caller_email": "Имейл",
+        "source": "Източник",
+        "subject": "Тема",
+        "description": "Съобщение"
+      },
+      "descriptionEdited": "Съобщението е редактирано",
+      "none": "—"
+    },
+    "dismissedReason": "Причина: {reason}",
+    "assignmentReason": {
+      "member_deactivated": "брокерът е деактивиран"
     }
   },
   "NoteCard": {
@@ -1445,6 +1539,15 @@
   "ExceptionsPage": {
     "title": "Табло с изключения",
     "description": "Идентифицирайте оперативни пречки и задачи за действие в агенцията.",
+    "ownerDeactivated": {
+      "title": "Деактивиран отговорник",
+      "description": "Отворена работа, възложена на член, който вече не може да влиза",
+      "tasks": "{count, plural, =0 {няма чакащи задачи} one {# чакаща задача} other {# чакащи задачи}}",
+      "kinds": { "deal": "Сделка", "inquiry": "Запитване", "property": "Имот", "task": "Задача" },
+      "owner": "{name} · деактивиран(а)",
+      "unknownCaller": "Неизвестен обаждащ се",
+      "reassignPlaceholder": "Възложи на…"
+    },
     "unassigned": {
       "title": "Невъзложени запитвания",
       "description": "Нови запитвания без назначен брокер",

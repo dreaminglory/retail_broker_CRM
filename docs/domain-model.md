@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 75th migration
-(`20261119000002_phone_loop_follow.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 87th migration
+(`20261128000012_bulk_update_review_fixes.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -287,6 +287,56 @@ The opportunity and contact timelines read these rows with the other opportunity
 `describeAudit` (`audit-event.ts`) turns a row into the event both timelines render; a
 requirement row becomes the `requirement` kind, its changes shown old → new with the location
 names it was saved with, in the reader's language.
+A contact details save is one `contact` row with `action = 'field_change'` and
+`field_name = 'details'` (AD-067), written by `trg_audit_contact_details` (AFTER UPDATE OF `type`,
+`first_name`, `last_name`, `company_name`, `notes`): `metadata = { changes: [{ field, from, to }] }`,
+with notes as `{ field: 'notes', changed: true }` and never their text. `display_name` is derived
+and not tracked; a save that changes none of the five writes nothing. `describeAudit` reads it as
+the `contactDetails` kind. `merge_contacts` sets `app.audit_skip = 'merge'` (transaction-local)
+and the contact history triggers write nothing while it is set; it clears the flag before it
+returns. A contact method added, removed or made primary is one `contact` row (on the method's
+contact) with `field_name = 'contact_method'`, written by `trg_audit_contact_methods` (AFTER
+INSERT OR DELETE OR UPDATE OF `is_primary`): `metadata = { event: added | removed | primary, type,
+value, label }`, so a removed number stays readable. Silent: during a merge; a `DELETE` whose
+contact is gone (cascade, import revert); an `INSERT` within 60 seconds of the contact's
+`created_at` (methods saved with a new contact, or by an import in the same transaction, A2); a
+method losing primary (only the one that becomes primary writes; one inserted as primary writes
+`added` then `primary`). `contacts.created_at` can't be changed through the API
+(`trg_keep_contact_created_at` keeps the old value for `authenticated` and `anon`), so the window
+can't be moved to hide a method. `describeAudit` reads it as the
+`contactMethod` kind; phones are shown grouped (`formatPhoneForDisplay`). An audit row with no
+`performed_by` (an import job, a cron) is shown as "System".
+An inquiry edit is history too (AD-067, FR-AUD-07), written by `trg_audit_inquiry_changes`
+(AFTER UPDATE OF the caller fields, `source_id`, `subject`, `description`, `assigned_to`,
+`status`) with `entity_type = 'inquiry'`. One save writes at most three rows: a `field_change` /
+`details` row (`metadata.changes` as for contacts; the source stored by **name**, so renaming it
+later keeps the old name; `description` as `{ field, changed: true }`, never its text); an
+`assignment_change` row (see below); a `status_change` row (`metadata.dismissed_reason` on a
+dismissal). `contact_id`, `opportunity_id`, `joined_at`, `contacted_at` and `updated_at` write
+nothing: conversion, join, merge and the phone loop set them, and the status row already says it.
+`describeAudit` reads them as `inquiryDetails`, `assignment` and `inquiryStatus`; the inquiry
+panel shows them as its History (`InquiryService.getHistory`).
+Every `assignment_change` row (deal, property, inquiry) gets its `metadata` from
+`audit_assignment_metadata(old, new)` (AD-068): `old_email`, `new_email`, `old_name`, `new_name`
+(display names at the time, so a later rename doesn't rewrite history) and `reason` when the
+transaction set `app.audit_reason` (`member_deactivated` for a handover). `describeAudit` shows the
+names, falls back to the emails on rows written before, and the timeline adds "· broker
+deactivated" for that reason.
+
+**Readable views** (AD-067, FR-AUD-08), for Studio, SQL and exports; no screen reads them yet.
+Each is `WITH (security_invoker = true)`, `SELECT` granted to `authenticated` only, so the reader's
+RLS decides the rows (another agency sees none, `anon` is refused). Each shows its table's columns
+(without `search_vector`) and a name next to every id; member names are `profiles.display_name`,
+else the email; joins also match `agency_id`.
+
+| View | Adds |
+|---|---|
+| `deals_readable` | `stage_name`, `owner_name`, `contact_name`, `source_name`, `next_action_title` (the pending task with the earliest due, as `next_action_at`), `creator_name` |
+| `tasks_readable` | `assignee_name`, `creator_name`, `deal_title`, `contact_name`, `property_code`, `inquiry_caller` |
+| `contacts_readable` | `primary_phone`, `primary_email` (primary, else oldest of the type), `open_deal_count` (active or nurture, as primary contact or participant), `creator_name` |
+| `inquiries_readable` | `source_name`, `broker_name`, `contact_name`, `deal_title`, `creator_name` |
+| `properties_readable` | `settlement_name` (BG), `area_name`, `owner_name`, `open_listing_type` / `_price` / `_status` (the newest active or reserved listing) and `open_listing_count` (2 when a sale and a rent are open), `party_names` (current parties, owners first), `creator_name` |
+| `audit_readable` | `performer_name` (NULL = System), `entity_label`: deal title, contact name, `#code` for a property or a listing's property, inquiry caller; NULL when the record is gone |
 
 ### 2.5 Data import
 
@@ -742,7 +792,8 @@ stateDiagram-v2
   [*] --> invited : owner invites (admin API creates auth user)
   [*] --> active : create_agency_with_owner (signup, role owner)
   invited --> active : accept_pending_invitations()
-  active --> deactivated
+  active --> deactivated : deactivate_member() (owner; hands over open work or keeps it, T8)
+  deactivated --> active : reactivate (work doesn't move back)
 ```
 
 `invitation_sent_at` is set on invite and on each resend. `claim_invitation_resend` (SECURITY
@@ -848,6 +899,7 @@ The ranges are half-open and contiguous (`getTodayWindows`), so a task is in one
 | Section | Definition |
 |---|---|
 | Unassigned inquiries | `status = 'new'` and `assigned_to` null |
+| Owner deactivated | `active` deals, `new`/`contacted` inquiries and `active` properties whose `assigned_to` has a `deactivated` membership in the agency, plus their `pending` tasks that no listed row takes along (on nothing, a contact, a closed record, or a record someone else owns), each with a Reassign (active members only); the header counts all their `pending` tasks. Null (one query) when nobody is deactivated or nothing is left (AD-068, FR-TEM-10) |
 | Overdue tasks by broker | count of `pending` tasks with `due_at < now`, most overdue first |
 | At risk | `active` opportunities with `next_action_at` null, updated within 7 days |
 | Stale | same, but not updated for 7+ days |
@@ -883,6 +935,7 @@ The "Enforced by" column tells you which layer to change and test.
 | T5 | Agency + owner membership + default seeds created atomically | RPC `create_agency_with_owner` |
 | T6 | Creating or editing stages, lead sources and areas, and merging contacts, is owner/manager only (AD-045) | RLS `current_user_role()` on `stages`, `lead_sources`, `areas`, `merge_history` + `requireRole()` in the actions + role check in RPC `merge_contacts` |
 | T7 | A pending invitation is resent only by whoever may send it (owner any, manager brokers), at most once per 5 minutes; the claim and the cooldown are one conditional `UPDATE` (AD-061) | RPC `claim_invitation_resend` + `083-invitation-resend.sql` |
+| T8 | Deactivating is owner only, never yourself, never the last active owner, only an `active` member; their open work (active deals, `new`/`contacted` inquiries, active properties, pending tasks) moves to another active member of the agency, or stays (NULL), in the same transaction; each moved deal, inquiry and property's assignment row has `reason = member_deactivated` (AD-068) | RPC `deactivate_member` (SECURITY INVOKER, so RLS also applies) + `requireRole(ctx, ['owner'])` in the action + `108-member-handover.sql` |
 | C1 | Person needs a name; organization needs `company_name` | `CHECK` on `contacts` |
 | C2 | Phones E.164 (any country, BG default region, AD-041), emails lowercase | `normalizePhone()` / Zod on contact methods and inquiry callers; `callerContactMethods()` at conversion |
 | C3 | Duplicate check (phone, email, trigram name) before creating a contact, including at inquiry conversion | `duplicate-detection.ts` (service) |
@@ -901,6 +954,8 @@ The "Enforced by" column tells you which layer to change and test.
 | O2 | Lost requires `lost_reason` | Zod `closeOpportunitySchema` |
 | O3 | `next_action_at` = earliest pending task due date, recomputed when a task is added, deleted, or changes status, due date or deal (both deals) | trigger `sync_opportunity_next_action` + `106-phone-loop.sql` |
 | O4 | `active` with no `next_action_at` ⇒ at risk | derived view (section 4) |
+| O5 | A deal, inquiry or property reassigned from an owner deactivated in its agency takes that owner's pending tasks on it (`opportunity_id`, `inquiry_id`, `property_id`) to the new owner; an active owner's tasks stay; unassigning moves nothing (AD-068) | trigger `trg_tasks_follow_deactivated_owner` on all three tables + `108-member-handover.sql` sections 4–5 |
+| O6 | A bulk change on the deal list is owner/manager only, 1–200 deals all of the caller's agency or nothing changes, exactly one of a new active owner, a stage of the agency or one pending task per deal to its owner (the caller when the deal has none); closed deals (`status <> active`) are skipped and counted, deals already so are counted as unchanged; a terminal stage leaves the deal active; each deal gets its own history row; no email (AD-068, FR-OPP-17) | RPC `bulk_update_opportunities` (SECURITY INVOKER) + `requireRole(ctx, CONFIG_ROLES)` and Zod `bulkUpdateSchema` in the action + agency check in `OpportunityService.bulkUpdate` + `109-bulk-update-opportunities.sql` |
 | S1 | `terminal_type` set iff `is_terminal` | `CHECK terminal_type_consistency` |
 | S2 | At least one won and one lost stage per agency | `StageService` |
 | K1 | Completing a task requires an outcome | Zod `completeWithNext` in `taskSchemas()` |
@@ -910,7 +965,7 @@ The "Enforced by" column tells you which layer to change and test.
 | P1 | Participant has a contact or a user, each at most once per opportunity | `CHECK` + unique constraints |
 | N1 | A note has a contact, opportunity or property parent in its own agency, and non-blank content | `CHECK` on `notes`, composite FK; `createNoteSchema` (trimmed) and `NotesService.createNote` (property in the agency) give the friendly errors |
 | R1 | A new profile's name falls back from `display_name` to `full_name`, first + last name, then the email prefix | trigger `handle_new_user` |
-| A1 | `audit_log` is append-only, written by triggers | no insert/update/delete policy for members; SECURITY DEFINER triggers on opportunities, contacts (imported contacts via `audit_imported_contact_created`), properties, listings, opportunity–property links and requirements |
+| A1 | `audit_log` is append-only, written by triggers | no insert/update/delete policy for members; SECURITY DEFINER triggers on opportunities, contacts (imported contacts via `audit_imported_contact_created`, detail edits via `audit_contact_details`), contact methods (`audit_contact_methods`), inquiries (`audit_inquiry_changes`), properties, listings, opportunity–property links and requirements |
 | E1 | One delivery per `(user_id, kind, period_key)`: a send is claimed by inserting a `pending` row first (AD-051) | unique constraint `uq_notification_deliveries_key` + `071-notification-deliveries.sql` |
 | E2 | Clients never write `notification_deliveries`; members read their own rows, owners and managers the agency's | RLS (no write policy, writes revoked) + `071-notification-deliveries.sql` |
 | L1 | Settlements are read by every signed-in user and written only by migrations | RLS `FORCE` with a `SELECT` policy only, writes revoked from `authenticated`, all access from `anon` + `072-properties.sql` |
@@ -961,8 +1016,10 @@ module that fixes it is named where there is one. Remove a row when the fix land
 1. **Stage and status are independent.** Closing an opportunity does not move it to a
    terminal stage, and moving it to a terminal stage (including via `completeWithNext`)
    does not change `status`. An opportunity can sit in stage "Won" with status `active`.
-2. **Inquiries are not audited.** `audit_log.entity_type` allows `'inquiry'`, but no
-   trigger exists on `inquiries`.
+   A bulk move (`bulk_update_opportunities`) keeps the same rule; the deal list only offers open
+   stages for it (O6).
+2. *Fixed in `data-history`:* inquiries are audited (`trg_audit_inquiry_changes`, AD-067). The
+   number is kept so the later gaps, cited from code, keep theirs.
 3. **Opportunity status transitions are unchecked.** `close()` and `reactivate()` don't check
    the current status (inquiries and tasks are checked: I3, K3).
 4. **Old inquiry callers the backfill can't read.** New and edited callers are normalized (C2).

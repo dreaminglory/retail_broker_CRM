@@ -7,7 +7,14 @@ import type { AuditLogEntry } from '@/domain/audit/types';
 export type AuditEvent =
   | { kind: 'created'; importFile: string | null; imported: boolean }
   | { kind: 'stage'; from: string; to: string }
-  | { kind: 'assignment'; from: string | null; to: string | null }
+  | {
+      kind: 'assignment';
+      /** The member's name when the row was written, else their email (rows before AD-068). */
+      from: string | null;
+      to: string | null;
+      /** Why it moved when not by hand, e.g. `member_deactivated` for a handover. */
+      reason: string | null;
+    }
   | { kind: 'opportunityStatus'; from: string | null; to: string | null }
   | { kind: 'propertyCreated'; code: number | null; imported: boolean; importFile: string | null }
   | { kind: 'propertyStatus'; from: string | null; to: string | null }
@@ -25,9 +32,34 @@ export type AuditEvent =
       reason: string | null;
     }
   | { kind: 'requirement'; event: RequirementAuditEvent; changes: RequirementChange[] }
+  | { kind: 'contactDetails'; changes: ContactDetailChange[] }
+  | { kind: 'contactMethod'; event: ContactMethodAuditEvent; type: string; value: string; label: string | null }
+  | { kind: 'inquiryDetails'; changes: InquiryDetailChange[] }
+  | { kind: 'inquiryStatus'; from: string | null; to: string | null; dismissedReason: string | null }
   | { kind: 'other' };
 
+/** The fields `audit_inquiry_changes` diffs, in its order (AD-067). `source` is stored by name. */
+export const INQUIRY_DETAIL_FIELDS = ['caller_name', 'caller_phone', 'caller_email', 'source', 'subject', 'description'] as const;
+
+export type InquiryDetailField = (typeof INQUIRY_DETAIL_FIELDS)[number];
+
+/** One changed inquiry field. The description carries no text: `changed` is set and from/to stay null. */
+export type InquiryDetailChange = { field: InquiryDetailField; from: string | null; to: string | null; changed: boolean };
+
+/** What `audit_contact_methods` records for a phone, email or messenger (FR-AUD-06). */
+export type ContactMethodAuditEvent = 'added' | 'removed' | 'primary';
+
+const CONTACT_METHOD_EVENTS: readonly string[] = ['added', 'removed', 'primary'];
+
 export type RequirementAuditEvent = 'created' | 'changed' | 'removed';
+
+/** The fields `audit_contact_details` diffs, in its order (AD-067). */
+export const CONTACT_DETAIL_FIELDS = ['type', 'first_name', 'last_name', 'company_name', 'notes'] as const;
+
+export type ContactDetailField = (typeof CONTACT_DETAIL_FIELDS)[number];
+
+/** One changed contact field. Notes carry no text: `changed` is set and from/to stay null. */
+export type ContactDetailChange = { field: ContactDetailField; from: string | null; to: string | null; changed: boolean };
 
 /** A location as the audit trigger saved it: names in both languages at the time (AD-059). */
 export type RequirementAuditLocation = { settlementBg: string; settlementEn: string; area: string | null };
@@ -86,8 +118,53 @@ function describeRequirement(meta: Record<string, unknown>): AuditEvent {
   return { kind: 'requirement', event, changes };
 }
 
+const isContactDetailField = (value: unknown): value is ContactDetailField =>
+  typeof value === 'string' && (CONTACT_DETAIL_FIELDS as readonly string[]).includes(value);
+
+/** One save of a contact's details: each changed field as old → new (FR-AUD-05). */
+function describeContactDetails(meta: Record<string, unknown>): AuditEvent {
+  const changes = (Array.isArray(meta.changes) ? meta.changes : []).flatMap((change): ContactDetailChange[] => {
+    if (!change || typeof change !== 'object') return [];
+    const { field, from, to, changed } = change as Record<string, unknown>;
+    if (!isContactDetailField(field)) return [];
+    if (changed === true) return [{ field, from: null, to: null, changed: true }];
+    return [{ field, from: text(from), to: text(to), changed: false }];
+  });
+  return { kind: 'contactDetails', changes };
+}
+
+const isInquiryDetailField = (value: unknown): value is InquiryDetailField =>
+  typeof value === 'string' && (INQUIRY_DETAIL_FIELDS as readonly string[]).includes(value);
+
+/** One save of an inquiry's caller details, source or subject (FR-AUD-07). */
+function describeInquiryDetails(meta: Record<string, unknown>): AuditEvent {
+  const changes = (Array.isArray(meta.changes) ? meta.changes : []).flatMap((change): InquiryDetailChange[] => {
+    if (!change || typeof change !== 'object') return [];
+    const { field, from, to, changed } = change as Record<string, unknown>;
+    if (!isInquiryDetailField(field)) return [];
+    if (changed === true) return [{ field, from: null, to: null, changed: true }];
+    return [{ field, from: text(from), to: text(to), changed: false }];
+  });
+  return { kind: 'inquiryDetails', changes };
+}
+
 export function describeAudit(row: AuditLogEntry): AuditEvent {
   const meta = row.metadata ?? {};
+
+  if (row.entity_type === 'inquiry' && row.field_name === 'details') return describeInquiryDetails(meta);
+
+  if (row.entity_type === 'inquiry' && row.action === 'status_change') {
+    return { kind: 'inquiryStatus', from: row.old_value, to: row.new_value, dismissedReason: text(meta.dismissed_reason) };
+  }
+
+  if (row.entity_type === 'contact' && row.field_name === 'details') return describeContactDetails(meta);
+
+  if (row.entity_type === 'contact' && row.field_name === 'contact_method') {
+    const event = meta.event;
+    const value = text(meta.value);
+    if (typeof event !== 'string' || !CONTACT_METHOD_EVENTS.includes(event) || value === null) return { kind: 'other' };
+    return { kind: 'contactMethod', event: event as ContactMethodAuditEvent, type: text(meta.type) ?? 'phone', value, label: text(meta.label) };
+  }
 
   if (row.field_name === 'requirement') return describeRequirement(meta);
 
@@ -111,7 +188,12 @@ export function describeAudit(row: AuditLogEntry): AuditEvent {
   }
 
   if (row.action === 'assignment_change') {
-    return { kind: 'assignment', from: text(meta.old_email), to: text(meta.new_email) };
+    return {
+      kind: 'assignment',
+      from: text(meta.old_name) ?? text(meta.old_email),
+      to: text(meta.new_name) ?? text(meta.new_email),
+      reason: text(meta.reason),
+    };
   }
 
   if (row.entity_type === 'property') {

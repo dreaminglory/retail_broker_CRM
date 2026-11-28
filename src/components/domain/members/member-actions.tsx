@@ -13,9 +13,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { updateMemberRole, deactivateMember, reactivateMember, cancelInvitation } from "@/app/(dashboard)/settings/team/actions";
+import { useTranslations } from "next-intl";
+import { updateMemberRole, reactivateMember, cancelInvitation, getMemberOpenWork } from "@/app/(dashboard)/settings/team/actions";
 import { toast } from "sonner";
-import type { MemberRole, MemberStatus } from "@/domain/members/types";
+import type { ActiveBroker, MemberRole, MemberStatus, OpenWork } from "@/domain/members/types";
+import { DeactivateMemberDialog } from "./deactivate-member-dialog";
 
 interface MemberActionsProps {
   membershipId: string;
@@ -23,13 +25,27 @@ interface MemberActionsProps {
   status: MemberStatus;
   canManage: boolean;
   isSelf: boolean;
+  /** For the deactivate dialog: the member's name and the active members who can take their work. */
+  memberName: string;
+  activeMembers: ActiveBroker[];
+  currentUserId: string;
 }
 
-import { useTranslations } from "next-intl";
-
-export function MemberActions({ membershipId, currentRole, status, canManage, isSelf }: MemberActionsProps) {
+export function MemberActions({
+  membershipId,
+  currentRole,
+  status,
+  canManage,
+  isSelf,
+  memberName,
+  activeMembers,
+  currentUserId,
+}: MemberActionsProps) {
   const t = useTranslations("SettingsTeam.actions");
   const [isUpdating, setIsUpdating] = useState(false);
+  const [deactivating, setDeactivating] = useState(false);
+  const [openWork, setOpenWork] = useState<OpenWork | null>(null);
+  const [openWorkError, setOpenWorkError] = useState<string | null>(null);
 
   if (!canManage) return null;
 
@@ -52,29 +68,29 @@ export function MemberActions({ membershipId, currentRole, status, canManage, is
     }
   }
 
-  async function handleStatusChange(newStatus: "active" | "deactivated" | "cancelled") {
+  // The dialog opens at once and shows the counts when they arrive (spec data-history rule 9).
+  function openDeactivate() {
+    setOpenWork(null);
+    setOpenWorkError(null);
+    setDeactivating(true);
+    void getMemberOpenWork(membershipId).then((result) => {
+      if (result.success) setOpenWork(result.data);
+      else setOpenWorkError(result.error);
+    });
+  }
+
+  async function handleStatusChange(newStatus: "active" | "cancelled") {
     setIsUpdating(true);
     try {
       const formData = new FormData();
       formData.append("membershipId", membershipId);
-      
-      let result;
-      if (newStatus === "active") {
-        result = await reactivateMember(formData);
-      } else if (newStatus === "deactivated") {
-        result = await deactivateMember(formData);
-      } else if (newStatus === "cancelled") {
-        result = await cancelInvitation(formData);
-      }
-      
-      if (!result?.success) {
-        toast.error(result?.error || t("unknownError"));
+
+      const result = newStatus === "active" ? await reactivateMember(formData) : await cancelInvitation(formData);
+
+      if (!result.success) {
+        toast.error(result.error || t("unknownError"));
       } else {
-        toast.success(
-          newStatus === "active" ? t("memberReactivated") : 
-          newStatus === "deactivated" ? t("memberDeactivated") : 
-          t("invitationCancelled")
-        );
+        toast.success(newStatus === "active" ? t("memberReactivated") : t("invitationCancelled"));
       }
     } finally {
       setIsUpdating(false);
@@ -82,6 +98,7 @@ export function MemberActions({ membershipId, currentRole, status, canManage, is
   }
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger 
         className={cn(buttonVariants({ variant: "ghost" }), "h-8 w-8 p-0")} 
@@ -126,7 +143,7 @@ export function MemberActions({ membershipId, currentRole, status, canManage, is
                 </DropdownMenuItem>
               ) : status === "active" ? (
                 <DropdownMenuItem 
-                  onClick={() => handleStatusChange("deactivated")}
+                  onClick={openDeactivate}
                   className="text-destructive focus:text-destructive"
                 >
                   <UserX className="mr-2 h-4 w-4" />
@@ -143,5 +160,18 @@ export function MemberActions({ membershipId, currentRole, status, canManage, is
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+    {deactivating && (
+      <DeactivateMemberDialog
+        open={deactivating}
+        onOpenChange={setDeactivating}
+        membershipId={membershipId}
+        memberName={memberName}
+        work={openWork}
+        loadError={openWorkError}
+        members={activeMembers}
+        defaultHandTo={activeMembers.some((member) => member.id === currentUserId) ? currentUserId : null}
+      />
+    )}
+    </>
   );
 }

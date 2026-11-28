@@ -105,6 +105,14 @@ export class PropertyService {
     return this.repo.update(id, agencyId, { ...parsed, assigned_to: assignedTo });
   }
 
+  /** Gives the property to another active member (Exceptions "Owner deactivated", rule 12). */
+  async reassign(id: string, agencyId: string, assignedTo: string): Promise<Property> {
+    const current = await this.repo.findById(id, agencyId);
+    if (!current) throw new DomainError('errors.not_found');
+    await this.assertAssignable(agencyId, assignedTo, current.assigned_to);
+    return this.repo.update(id, agencyId, { assigned_to: assignedTo });
+  }
+
   /** Any member archives or unarchives; archiving withdraws open listings (L12). */
   async setArchived(id: string, agencyId: string, archived: boolean): Promise<Property> {
     return this.repo.update(id, agencyId, { status: archived ? 'archived' : 'active' });

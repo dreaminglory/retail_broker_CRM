@@ -10,7 +10,9 @@ import { hrefWithParam } from "@/lib/url-state";
 import type { Inquiry } from "@/domain/inquiries/types";
 import type { LeadSource } from "@/domain/lead-sources/types";
 import type { ActiveBroker } from "@/domain/members/types";
+import type { TimelineAudit } from "@/domain/timeline/types";
 import type { InquiryHandlers } from "./inquiry-actions";
+import { InquiryHistory } from "./inquiry-history";
 
 /**
  * The selected inquiry (inquiries.png's right panel; below 1024 px the page shows it alone): the
@@ -25,7 +27,10 @@ export function InquiryPanel({
   joinedDeal,
   timeZone,
   handlers,
+  history,
 }: {
+  /** The inquiry's audit rows, newest first; the History section hides when empty. */
+  history: TimelineAudit[];
   inquiry: Inquiry;
   leadSources: LeadSource[];
   brokers: ActiveBroker[];
@@ -75,6 +80,8 @@ export function InquiryPanel({
           </blockquote>
         </div>
       )}
+
+      <InquiryHistory entries={history} />
 
       {open && (
         <div className="border-t border-border p-4">

@@ -4,8 +4,9 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { DomainError } from '@/lib/errors';
+import { DomainError, rpcFailure } from '@/lib/errors';
 import { OpportunityRepository } from './repository';
+import { MemberRepository } from '@/domain/members/repository';
 import type {
   Opportunity,
   OpportunityParticipant,
@@ -21,6 +22,8 @@ import {
   updateOpportunitySchema,
   closeOpportunitySchema,
   addParticipantSchema,
+  type BulkChange,
+  type BulkUpdateResult,
 } from './validation';
 
 import { SmartListRepository } from '../smart-lists/repository';
@@ -29,10 +32,12 @@ import { toListFilter } from './list-filter';
 export class OpportunityService {
   private readonly repo: OpportunityRepository;
   private readonly lists: SmartListRepository;
+  private readonly members: MemberRepository;
 
-  constructor(db: SupabaseClient) {
+  constructor(private readonly db: SupabaseClient) {
     this.repo = new OpportunityRepository(db);
     this.lists = new SmartListRepository(db);
+    this.members = new MemberRepository(db);
   }
 
   // ── Queries ───────────────────────────────────────────────────────────────
@@ -89,6 +94,36 @@ export class OpportunityService {
   ): Promise<Opportunity> {
     const parsed = updateOpportunitySchema.parse(input);
     return this.repo.update(id, agencyId, parsed as UpdateOpportunityInput);
+  }
+
+  /**
+   * Gives the deal to another active member (Exceptions "Owner deactivated", rule 12). When the
+   * previous owner is deactivated, the trigger moves their pending tasks on it too (AD-068).
+   */
+  async reassign(id: string, agencyId: string, assignedTo: string): Promise<Opportunity> {
+    if (!(await this.members.isActiveMember(agencyId, assignedTo))) {
+      throw new DomainError('errors.assignee_not_member');
+    }
+    return this.repo.update(id, agencyId, { assigned_to: assignedTo });
+  }
+
+  /**
+   * One change on many deals in one transaction (FR-OPP-17): a new owner, a new stage or a task
+   * per deal. Closed deals are skipped and counted. The ids are checked against the agency here
+   * too; bulk_update_opportunities checks role, agency, owner and stage again (AD-068).
+   */
+  async bulkUpdate(
+    agencyId: string,
+    ids: string[],
+    change: BulkChange
+  ): Promise<BulkUpdateResult> {
+    const unique = [...new Set(ids)];
+    const found = await this.repo.findIdsInAgency(unique, agencyId);
+    if (found.length !== unique.length) throw new DomainError('errors.not_found');
+
+    const { data, error } = await this.db.rpc('bulk_update_opportunities', { p_ids: unique, p_change: change });
+    if (error) throw rpcFailure(error);
+    return data as BulkUpdateResult;
   }
 
   /**

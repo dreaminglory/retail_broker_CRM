@@ -15,10 +15,32 @@ import type {
   AddParticipantInput,
 } from './types';
 
+/** Ids per agency-check query (findIdsInAgency). */
+const ID_CHECK_CHUNK = 100;
+
 export class OpportunityRepository {
   constructor(private readonly db: SupabaseClient) {}
 
   // ── Opportunities ─────────────────────────────────────────────────────────
+
+  /**
+   * The ids among these that are deals of the agency (a bulk change's agency check in code).
+   * Checked 100 at a time: the ids travel in the query URL, and 200 of them would near the
+   * 8 KB limit of common proxies.
+   */
+  async findIdsInAgency(ids: string[], agencyId: string): Promise<string[]> {
+    const found: string[] = [];
+    for (let start = 0; start < ids.length; start += ID_CHECK_CHUNK) {
+      const { data, error } = await this.db
+        .from('opportunities')
+        .select('id')
+        .eq('agency_id', agencyId)
+        .in('id', ids.slice(start, start + ID_CHECK_CHUNK));
+      if (error) throw new DomainError('errors.loadFailed', error.message);
+      found.push(...(data ?? []).map((row: { id: string }) => row.id));
+    }
+    return found;
+  }
 
   async findById(id: string, agencyId: string): Promise<OpportunityWithDetails | null> {
     const { data, error } = await this.db

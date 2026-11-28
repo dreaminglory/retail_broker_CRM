@@ -5,6 +5,8 @@ import { MemberService } from './service';
 
 const inviteUserByEmail = vi.fn();
 const createInvitation = vi.fn();
+const getMembership = vi.fn();
+const countOpenWork = vi.fn();
 
 vi.mock('@/lib/supabase/admin', () => ({
   createSupabaseAdmin: () => ({ auth: { admin: { inviteUserByEmail } } }),
@@ -13,6 +15,8 @@ vi.mock('./repository', () => ({
   MemberRepository: class {
     getAgencyMembers = async () => [];
     createInvitation = createInvitation;
+    getMembership = getMembership;
+    countOpenWork = countOpenWork;
   },
 }));
 
@@ -128,5 +132,62 @@ describe('MemberService.resendInvitation', () => {
     await expect(resend()).rejects.toMatchObject({ code: 'errors.members.invite_failed' });
 
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('MemberService.deactivateMember (AD-068)', () => {
+  const rpc = vi.fn();
+  const membershipId = '22222222-2222-4222-8222-222222222222';
+  const handTo = '33333333-3333-4333-8333-333333333333';
+  const service = () => new MemberService({ rpc } as unknown as SupabaseClient);
+
+  beforeEach(() => rpc.mockReset());
+
+  it('hands the work over and deactivates in one RPC, returning what moved', async () => {
+    rpc.mockResolvedValue({ data: { deals: 2, inquiries: 1, properties: 0, tasks: 5 }, error: null });
+
+    const moved = await service().deactivateMember(membershipId, handTo);
+
+    expect(rpc).toHaveBeenCalledWith('deactivate_member', { p_membership_id: membershipId, p_hand_to_user_id: handTo });
+    expect(moved).toEqual({ deals: 2, inquiries: 1, properties: 0, tasks: 5 });
+  });
+
+  it('keeps the work where it is when no one is chosen', async () => {
+    rpc.mockResolvedValue({ data: { deals: 0, inquiries: 0, properties: 0, tasks: 0 }, error: null });
+
+    await service().deactivateMember(membershipId, null);
+
+    expect(rpc).toHaveBeenCalledWith('deactivate_member', { p_membership_id: membershipId, p_hand_to_user_id: null });
+  });
+
+  it('turns a refused handover into its error key', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'errors.members.hand_to_invalid' } });
+
+    await expect(service().deactivateMember(membershipId, handTo)).rejects.toMatchObject({
+      code: 'errors.members.hand_to_invalid',
+    });
+  });
+});
+
+describe('MemberService.getOpenWorkForMembership (AD-068)', () => {
+  const service = () => new MemberService({} as SupabaseClient);
+
+  beforeEach(() => {
+    getMembership.mockReset();
+    countOpenWork.mockReset().mockResolvedValue({ deals: 1, inquiries: 2, properties: 3, tasks: 4 });
+  });
+
+  it('counts the open work of the membership user in the agency', async () => {
+    getMembership.mockResolvedValue({ id: 'm-1', user_id: 'leaver', agency_id: 'agency-1' });
+
+    expect(await service().getOpenWorkForMembership('agency-1', 'm-1')).toEqual({ deals: 1, inquiries: 2, properties: 3, tasks: 4 });
+    expect(countOpenWork).toHaveBeenCalledWith('agency-1', 'leaver');
+  });
+
+  it('does not find a membership of another agency', async () => {
+    getMembership.mockResolvedValue({ id: 'm-1', user_id: 'leaver', agency_id: 'agency-2' });
+
+    await expect(service().getOpenWorkForMembership('agency-1', 'm-1')).rejects.toMatchObject({ code: 'errors.not_found' });
+    expect(countOpenWork).not.toHaveBeenCalled();
   });
 });

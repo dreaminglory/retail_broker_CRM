@@ -48,12 +48,72 @@ export interface WorkloadDistribution {
   pending_tasks: number;
 }
 
+/** What a left-behind task hangs on, for its link; null for a task on nothing. */
+export type OwnerDeactivatedTaskLink = { kind: 'deal' | 'inquiry' | 'property' | 'contact'; id: string } | null;
+
+/** Open work still assigned to a deactivated member (spec data-history rule 12). */
+export interface OwnerDeactivatedItem {
+  kind: 'deal' | 'inquiry' | 'property' | 'task';
+  id: string;
+  /** Deal title, inquiry caller (name, else phone), property code or task title; null for a nameless caller. */
+  label: string | null;
+  owner_id: string;
+  owner_name: string;
+  /** Tasks only: the record the task is on. */
+  task_link?: OwnerDeactivatedTaskLink;
+}
+
+export interface OwnerDeactivated {
+  /** Never empty: the section is null when nothing is left. */
+  items: OwnerDeactivatedItem[];
+  /** All their pending tasks, in the header. Tasks on a listed deal, inquiry or property move with it (AD-068); the rest are rows of their own. */
+  pendingTasks: number;
+}
+
+type PendingTaskRow = {
+  id: string;
+  title: string;
+  assigned_to: string;
+  opportunity_id: string | null;
+  inquiry_id: string | null;
+  property_id: string | null;
+  contact_id: string | null;
+};
+
+/**
+ * The pending tasks that don't move with any listed item: the tasks trigger only moves a task on
+ * a deal, inquiry or property that is reassigned away from the task's own (deactivated) assignee.
+ */
+export function leftBehindTasks(
+  tasks: PendingTaskRow[],
+  owners: { deals: Map<string, string>; inquiries: Map<string, string>; properties: Map<string, string> },
+): PendingTaskRow[] {
+  const follows = (owner: Map<string, string>, id: string | null, assignee: string) =>
+    id !== null && owner.get(id) === assignee;
+  return tasks.filter(
+    (task) =>
+      !follows(owners.deals, task.opportunity_id, task.assigned_to) &&
+      !follows(owners.inquiries, task.inquiry_id, task.assigned_to) &&
+      !follows(owners.properties, task.property_id, task.assigned_to),
+  );
+}
+
+function taskLink(task: PendingTaskRow): OwnerDeactivatedTaskLink {
+  if (task.opportunity_id) return { kind: 'deal', id: task.opportunity_id };
+  if (task.inquiry_id) return { kind: 'inquiry', id: task.inquiry_id };
+  if (task.property_id) return { kind: 'property', id: task.property_id };
+  if (task.contact_id) return { kind: 'contact', id: task.contact_id };
+  return null;
+}
+
 export interface ExceptionData {
   unassignedInquiries: UnassignedInquiry[];
   overdueTasksByBroker: OverdueTasksByBroker[];
   atRiskOpportunities: AtRiskOpportunity[];
   staleOpportunities: StaleOpportunity[];
   workloadDistribution: WorkloadDistribution[];
+  /** Null when the agency has no deactivated member: the section and its queries are skipped. */
+  ownerDeactivated: OwnerDeactivated | null;
 }
 
 export class ExceptionsRepository {
@@ -226,6 +286,66 @@ export class ExceptionsRepository {
         ...w,
         broker_name: resolveName(w.broker_id, profilesMap) ?? w.broker_id,
       })),
+      ownerDeactivated: await this.getOwnerDeactivated(agencyId),
+    };
+  }
+
+  /**
+   * Open deals, new/contacted inquiries and active properties still assigned to a deactivated
+   * member, plus their pending tasks (FR-TEM-10); tasks that won't move with a listed row are rows
+   * themselves. Also catches members deactivated before the handover existed. One membership
+   * query when nobody is deactivated (plan answer 3); null when nothing is left.
+   */
+  private async getOwnerDeactivated(agencyId: string): Promise<OwnerDeactivated | null> {
+    const { data: memberships, error } = await this.db
+      .from('agency_memberships')
+      .select('user_id')
+      .eq('agency_id', agencyId)
+      .eq('status', 'deactivated');
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch deactivated members: ${error.message}`);
+
+    const ids = (memberships ?? []).map((m) => m.user_id as string);
+    if (ids.length === 0) return null;
+
+    const [deals, inquiries, properties, tasks] = await Promise.all([
+      this.db.from('opportunities').select('id, title, assigned_to')
+        .eq('agency_id', agencyId).eq('status', 'active').in('assigned_to', ids).order('created_at'),
+      this.db.from('inquiries').select('id, caller_name, caller_phone, assigned_to')
+        .eq('agency_id', agencyId).in('status', ['new', 'contacted']).in('assigned_to', ids).order('received_at'),
+      this.db.from('properties').select('id, code, assigned_to')
+        .eq('agency_id', agencyId).eq('status', 'active').in('assigned_to', ids).order('code'),
+      this.db.from('tasks').select('id, title, assigned_to, opportunity_id, inquiry_id, property_id, contact_id')
+        .eq('agency_id', agencyId).eq('status', 'pending').in('assigned_to', ids).order('due_at'),
+    ]);
+    const failed = deals.error ?? inquiries.error ?? properties.error ?? tasks.error;
+    if (failed) throw new DomainError('errors.loadFailed', `Failed to fetch deactivated owners' work: ${failed.message}`);
+
+    const owners = <T extends { id: string; assigned_to: string }>(rows: T[] | null) =>
+      new Map((rows ?? []).map((row) => [row.id, row.assigned_to]));
+    const pendingTasks = (tasks.data ?? []) as PendingTaskRow[];
+    const leftBehind = leftBehindTasks(pendingTasks, {
+      deals: owners(deals.data),
+      inquiries: owners(inquiries.data),
+      properties: owners(properties.data),
+    });
+    if (!deals.data?.length && !inquiries.data?.length && !properties.data?.length && leftBehind.length === 0) return null;
+
+    const profiles = await this.profileRepo.getProfilesByIds(ids);
+    const name = (id: string) => {
+      const p = profiles.get(id);
+      return p ? (p.display_name || p.email.split('@')[0]) : id.substring(0, 8);
+    };
+    const item = (kind: OwnerDeactivatedItem['kind'], id: string, label: string | null, owner: string): OwnerDeactivatedItem =>
+      ({ kind, id, label, owner_id: owner, owner_name: name(owner) });
+
+    return {
+      items: [
+        ...(deals.data ?? []).map((d) => item('deal', d.id, d.title, d.assigned_to)),
+        ...(inquiries.data ?? []).map((i) => item('inquiry', i.id, i.caller_name || i.caller_phone || null, i.assigned_to)),
+        ...(properties.data ?? []).map((p) => item('property', p.id, `#${p.code}`, p.assigned_to)),
+        ...leftBehind.map((task) => ({ ...item('task', task.id, task.title, task.assigned_to), task_link: taskLink(task) })),
+      ],
+      pendingTasks: pendingTasks.length,
     };
   }
 }

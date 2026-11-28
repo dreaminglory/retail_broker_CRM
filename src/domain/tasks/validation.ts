@@ -13,7 +13,7 @@ export const taskTypeSchema = z.enum(TASK_TYPES).nullable().optional();
 // A `datetime-local` value has no offset, so it is read as agency time
 // (Sprint 6.2), never as the server's timezone. '' clears the due date.
 
-function agencyDateTimeSchema(timezone: string) {
+export function agencyDateTimeSchema(timezone: string) {
   return z
     .string()
     .refine((val) => parseAgencyLocal(val, timezone) !== null, { message: 'validation.invalid_date' })

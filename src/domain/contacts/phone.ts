@@ -35,6 +35,15 @@ export function normalizePhone(raw: string): string | null {
 }
 
 /**
+ * A stored E.164 number grouped for reading ("+359 88 812 3456"). Anything that doesn't parse
+ * comes back unchanged, so an odd old value still shows.
+ */
+export function formatPhoneForDisplay(e164: string): string {
+  const parsed = parsePhoneNumberFromString(e164, { extract: false });
+  return parsed ? parsed.formatInternational() : e164;
+}
+
+/**
  * Returns a user-friendly validation error message for an invalid phone.
  */
 export function phoneValidationMessage(): string {

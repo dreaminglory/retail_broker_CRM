@@ -9,6 +9,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { TaskRepository } from './repository';
+import { MemberRepository } from '@/domain/members/repository';
 import type { AtRiskOpportunity } from './repository';
 import type {
   Task,
@@ -116,6 +117,18 @@ export class TaskService {
     const parsed = this.schemas.update.parse(input);
     await this.getPending(id, agencyId);
     return this.repo.update(id, agencyId, parsed);
+  }
+
+  /**
+   * Gives a pending task to another active member (Exceptions "Owner deactivated", rule 12): a
+   * left-behind task that doesn't move with any deal, inquiry or property (AD-068).
+   */
+  async reassign(id: string, agencyId: string, assignedTo: string): Promise<Task> {
+    await this.getPending(id, agencyId);
+    if (!(await new MemberRepository(this.db).isActiveMember(agencyId, assignedTo))) {
+      throw new DomainError('errors.assignee_not_member');
+    }
+    return this.repo.update(id, agencyId, { assigned_to: assignedTo });
   }
 
   /**

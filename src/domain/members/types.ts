@@ -25,6 +25,12 @@ export interface AgencyMember extends AgencyMembership {
   profile: Profile | null;
 }
 
+/**
+ * A member's open work (AD-068): active deals, new or contacted inquiries, active properties and
+ * pending tasks. Also what `deactivate_member` returns as moved.
+ */
+export type OpenWork = { deals: number; inquiries: number; properties: number; tasks: number };
+
 export interface ActiveBroker {
   id: string; // user_id
   display_name: string;

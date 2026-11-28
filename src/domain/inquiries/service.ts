@@ -22,6 +22,9 @@ import type { JoinableOpportunity } from './types';
 import { generateDisplayName } from '../contacts/validation';
 import { findPotentialDuplicates, type PotentialDuplicate } from '../contacts/duplicate-detection';
 import { MemberRepository } from '../members/repository';
+import { ProfileRepository } from '../profiles/repository';
+import { fallbackAuthor, profileToAuthor } from '../timeline/service';
+import type { TimelineAudit } from '../timeline/types';
 import type { InquiryListOptions } from './repository';
 
 /** An inquiry after a change, and who had it before, so a caller can tell if the assignee moved. */
@@ -51,6 +54,21 @@ export class InquiryService {
 
   async getById(id: string, agencyId: string): Promise<Inquiry | null> {
     return this.repo.findById(id, agencyId);
+  }
+
+  /**
+   * The inquiry's history for its panel (spec data-history rule 3): newest first, each row with
+   * the member who made it; a row with no performer ("System") has no author.
+   */
+  async getHistory(id: string, agencyId: string): Promise<TimelineAudit[]> {
+    const rows = await this.repo.findHistory(id, agencyId);
+    const ids = rows.flatMap((row) => (row.performed_by ? [row.performed_by] : []));
+    const profiles = await new ProfileRepository(this.db).getProfilesByIds(ids);
+    return rows.map((row) => {
+      const profile = row.performed_by ? profiles.get(row.performed_by) : undefined;
+      const author = profile ? profileToAuthor(profile) : row.performed_by ? fallbackAuthor(row.performed_by) : null;
+      return { ...row, author };
+    });
   }
 
   // ── Mutations ─────────────────────────────────────────────────────────────
