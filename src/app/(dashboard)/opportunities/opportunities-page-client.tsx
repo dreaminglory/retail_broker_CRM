@@ -71,6 +71,8 @@ interface OpportunitiesPageClientProps {
   initialMatches: string;
   /** The saved list whose filters are being edited, if any. */
   editingList: { id: string; name: string; shownExactly: boolean } | null;
+  /** Names of deactivated owners of the rows, by user id (rule 13). */
+  deactivatedOwners: Record<string, string>;
 }
 
 export function OpportunitiesPageClient({
@@ -91,6 +93,7 @@ export function OpportunitiesPageClient({
   initialUntouched,
   initialMatches,
   editingList,
+  deactivatedOwners,
 }: OpportunitiesPageClientProps) {
   // A day count from a link that isn't a preset still shows as selected.
   const untouchedOptions =
@@ -390,7 +393,7 @@ export function OpportunitiesPageClient({
 
       {/* ── List ────────────────────────────────────────────────────────────── */}
       <div className={`${isPending ? "opacity-60 pointer-events-none" : ""}`}>
-        <OpportunityListTable embedded opportunities={opportunities} requirementSummaries={requirementSummaries} stages={stages} brokerNames={brokerNames} />
+        <OpportunityListTable embedded opportunities={opportunities} requirementSummaries={requirementSummaries} stages={stages} brokerNames={brokerNames} deactivatedOwners={deactivatedOwners} />
         <div className="border-t border-border px-4 sm:px-5">
           <ListPager page={pageInfo.page} pageSize={pageInfo.pageSize} total={pageInfo.total} />
         </div>

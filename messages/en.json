@@ -853,6 +853,7 @@
     "emptyState": "Opportunity linking will appear here once opportunities are created."
   },
   "Enums": {
+    "deactivatedMember": "{name} · deactivated",
     "opportunityStatus": {
       "won": "Won",
       "lost": "Lost",

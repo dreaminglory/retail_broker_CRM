@@ -20,6 +20,8 @@ interface OpportunityListTableProps {
   newMatches?: Record<string, number>;
   /** Owner display names by user id; shown as an initials avatar on the row. */
   brokerNames?: Map<string, string>;
+  /** Owners deactivated since, by user id: shown as "Name · deactivated" (rule 13). */
+  deactivatedOwners?: Record<string, string>;
   /** Inside a card that already has the border (the deals page): no border of its own. */
   embedded?: boolean;
 }
@@ -30,6 +32,7 @@ export function OpportunityListTable({
   stages,
   newMatches,
   brokerNames,
+  deactivatedOwners = {},
   embedded = false,
 }: OpportunityListTableProps) {
   const t = useTranslations("OpportunityListTable");
@@ -61,6 +64,7 @@ export function OpportunityListTable({
             requirementSummary={requirementSummaries[opp.id]}
             newMatches={newMatches?.[opp.id]}
             owner={owner}
+            deactivatedOwner={opp.assigned_to && !owner ? deactivatedOwners[opp.assigned_to] : undefined}
           />
         );
       })}
@@ -74,12 +78,14 @@ function OpportunityRow({
   requirementSummary,
   newMatches,
   owner,
+  deactivatedOwner,
 }: {
   opportunity: Opportunity;
   stage?: Stage;
   requirementSummary?: string;
   newMatches?: number;
   owner?: string;
+  deactivatedOwner?: string;
 }) {
   const format = useFormatter();
   const enums = useTranslations("Enums");
@@ -135,6 +141,12 @@ function OpportunityRow({
           className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-accent text-small font-semibold text-primary sm:flex"
         >
           {initials(owner)}
+        </span>
+      )}
+
+      {deactivatedOwner && (
+        <span className="shrink-0 text-xs text-muted-foreground" data-testid="deactivated-owner">
+          {enums("deactivatedMember", { name: deactivatedOwner })}
         </span>
       )}
 

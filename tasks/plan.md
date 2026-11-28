@@ -109,7 +109,7 @@ Tasks 2–15 ── Task 16 E2E + Mailpit ── Task 17 docs close-out + final 
 - [x] Task 9: `deactivate_member` RPC, open work counts and the action (FR-TEM-09)
 - [x] Task 10: The deactivate dialog with "Give their work to"
 - [x] Task 11: "Owner deactivated" on Exceptions (FR-TEM-10)
-- [ ] Task 12: Pickers skip deactivated members, owners labelled
+- [x] Task 12: Pickers skip deactivated members, owners labelled
 
 ### Checkpoint: handover
 - [ ] AC-9…AC-11; DoD; `/review`

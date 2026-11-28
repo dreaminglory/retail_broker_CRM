@@ -101,6 +101,11 @@ export default async function OpportunitiesPage({
     new MemberRepository(supabase).getActiveBrokers(agencyId),
     params.list ? new SmartListService(supabase).findEditable(viewer, params.list, "opportunity") : null,
   ]);
+  // Owners deactivated since still show on their deals, labelled (spec data-history rule 13).
+  const deactivatedOwners = await new MemberRepository(supabase).getDeactivatedNames(
+    agencyId,
+    paged.rows.map((row) => row.assigned_to),
+  );
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -111,6 +116,7 @@ export default async function OpportunitiesPage({
         stages={stages}
         leadSources={leadSources}
         brokers={brokers}
+        deactivatedOwners={deactivatedOwners}
         initialSearch={search}
         initialStatus={status}
         initialStage={stage}

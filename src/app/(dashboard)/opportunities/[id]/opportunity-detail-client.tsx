@@ -66,6 +66,8 @@ interface OpportunityDetailClientProps {
   /** The deal's primary contact and participants, with their methods for the call links. */
   contacts: ContactWithMethods[];
   brokers: ActiveBroker[];
+  /** The owner's name when they have been deactivated since (rule 13). */
+  deactivatedOwnerName?: string;
   tasks: Task[];
   timeline: TimelineEntry[];
   currentUserId?: string;
@@ -87,6 +89,7 @@ export function OpportunityDetailClient({
   leadSources,
   contacts,
   brokers,
+  deactivatedOwnerName,
   tasks,
   timeline,
   currentUserId,
@@ -141,7 +144,9 @@ export function OpportunityDetailClient({
   const callTargetFor = (contact: ContactWithMethods | null) =>
     opportunityCallTarget(opportunity, contact, pendingTaskCount, stageOptions);
   const source = leadSources.find((s) => s.id === opportunity.source_id);
-  const ownerName = brokers.find((b) => b.id === opportunity.assigned_to)?.display_name;
+  const ownerName =
+    brokers.find((b) => b.id === opportunity.assigned_to)?.display_name ??
+    (deactivatedOwnerName ? enums("deactivatedMember", { name: deactivatedOwnerName }) : undefined);
   const phone = primaryContact ? contactPhone(primaryContact) : null;
   const email = primaryContact ? contactEmail(primaryContact) : null;
   // Viewed properties (deal.png's right column): the linked ones, offered or seen.

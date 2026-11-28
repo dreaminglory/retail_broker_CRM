@@ -853,6 +853,7 @@
     "emptyState": "Свързаните сделки ще се появят тук."
   },
   "Enums": {
+    "deactivatedMember": "{name} · деактивиран(а)",
     "opportunityStatus": {
       "won": "Спечелена",
       "lost": "Изгубена",

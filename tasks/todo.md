@@ -244,19 +244,19 @@ a record owned by a deactivated member shows their name with a "deactivated" lab
 blank.
 
 **Acceptance criteria:**
-- [ ] No picker offers `broker2` after deactivation (AC-11)
-- [ ] A deal they still own shows "Name · deactivated" on the list and the deal page
+- [x] No picker offers `broker2` after deactivation (AC-11)
+- [x] A deal they still own shows "Name · deactivated" on the list and the deal page
 
 **Verification:**
-- [ ] Browser `bg` and `en` on each picker; `npx vitest run` for any changed helper
+- [x] Browser `bg` and `en` on each picker; `npx vitest run` for any changed helper
 
 **Dependencies:** Task 9
 **Files likely touched:** `broker-select.tsx`, `opportunity-list-table.tsx`, the deal and inquiry owner displays, `messages/*.json`
 **Estimated scope:** S
 
 ## Checkpoint: handover
-- [ ] AC-9…AC-11 pass; no per-item emails in Mailpit after a handover
-- [ ] typecheck, lint, test, test:db, test:services green
+- [x] AC-9…AC-11 pass; no per-item emails in Mailpit after a handover
+- [x] typecheck, lint, test, test:db, test:services green
 - [ ] `/review`
 
 ## Phase 5: Bulk actions on deals
