@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { MemberService } from "@/domain/members/service";
-import { getAuthContext, toActionError, type ActionResult } from '@/lib/actions';
+import { getAuthContext, requireRole, toActionError, type ActionResult } from '@/lib/actions';
+import type { OpenWork } from "@/domain/members/types";
 import {
   updateMemberRoleSchema,
   deactivateMemberSchema,
@@ -32,21 +33,28 @@ export async function updateMemberRole(formData: FormData): Promise<ActionResult
   } catch (error) { return toActionError(error); }
 }
 
-export async function deactivateMember(formData: FormData): Promise<ActionResult> {
+/**
+ * Deactivates a member and hands their open work to `handToUserId` (empty: keep it with them),
+ * in one transaction (AD-068). Owner only (FR-TEM-03). No assignment emails: the receiver's
+ * next digest lists the work (spec rule 14).
+ */
+export async function deactivateMember(formData: FormData): Promise<ActionResult<OpenWork>> {
   try {
     const ctx = await getAuthContext();
+    requireRole(ctx, ["owner"]);
 
     const rawData = {
       membershipId: formData.get("membershipId") as string,
+      handToUserId: formData.get("handToUserId"),
     };
 
     const parsed = deactivateMemberSchema.safeParse(rawData);
     if (!parsed.success) return toActionError(parsed.error);
 
     const memberService = new MemberService(ctx.supabase);
-    await memberService.deactivateMember(parsed.data.membershipId, ctx.userId);
+    const moved = await memberService.deactivateMember(parsed.data.membershipId, parsed.data.handToUserId);
     revalidatePath("/settings/team");
-    return { success: true, data: undefined };
+    return { success: true, data: moved };
   } catch (error) { return toActionError(error); }
 }
 

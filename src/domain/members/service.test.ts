@@ -130,3 +130,37 @@ describe('MemberService.resendInvitation', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 });
+
+describe('MemberService.deactivateMember (AD-068)', () => {
+  const rpc = vi.fn();
+  const membershipId = '22222222-2222-4222-8222-222222222222';
+  const handTo = '33333333-3333-4333-8333-333333333333';
+  const service = () => new MemberService({ rpc } as unknown as SupabaseClient);
+
+  beforeEach(() => rpc.mockReset());
+
+  it('hands the work over and deactivates in one RPC, returning what moved', async () => {
+    rpc.mockResolvedValue({ data: { deals: 2, inquiries: 1, properties: 0, tasks: 5 }, error: null });
+
+    const moved = await service().deactivateMember(membershipId, handTo);
+
+    expect(rpc).toHaveBeenCalledWith('deactivate_member', { p_membership_id: membershipId, p_hand_to_user_id: handTo });
+    expect(moved).toEqual({ deals: 2, inquiries: 1, properties: 0, tasks: 5 });
+  });
+
+  it('keeps the work where it is when no one is chosen', async () => {
+    rpc.mockResolvedValue({ data: { deals: 0, inquiries: 0, properties: 0, tasks: 0 }, error: null });
+
+    await service().deactivateMember(membershipId, null);
+
+    expect(rpc).toHaveBeenCalledWith('deactivate_member', { p_membership_id: membershipId, p_hand_to_user_id: null });
+  });
+
+  it('turns a refused handover into its error key', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'errors.members.hand_to_invalid' } });
+
+    await expect(service().deactivateMember(membershipId, handTo)).rejects.toMatchObject({
+      code: 'errors.members.hand_to_invalid',
+    });
+  });
+});

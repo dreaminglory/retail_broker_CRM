@@ -24,6 +24,8 @@
     "members": {
       "already_member": "This person is already a member of your agency.",
       "deactivate_self": "You can't deactivate your own account.",
+      "hand_to_invalid": "Choose an active member of your agency, other than the one you are deactivating.",
+      "not_active": "Only an active member can be deactivated.",
       "invite_failed": "The invitation couldn't be sent. Please try again.",
       "invite_failed_no_user": "The invitation couldn't be sent. Please try again.",
       "last_owner": "An agency must keep at least one active owner.",

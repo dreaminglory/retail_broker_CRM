@@ -636,12 +636,16 @@ materialized.
 **Accepted** (data-history plan, 2026-11-28; `spec/data-history.md`).
 - **Open work** of a member is their `active` deals, `new`/`contacted` inquiries, `active`
   properties and `pending` tasks. Everything else is history and never moves.
-- **`deactivate_member(p_membership_id, p_hand_to_user_id)`**, SECURITY DEFINER, one
+- **`deactivate_member(p_membership_id, p_hand_to_user_id)`**, SECURITY INVOKER, one
   transaction: caller is the agency's owner (as RLS `owners_can_update_memberships` and
-  FR-TEM-03; plan answer 4), not self, not the last owner; the hand-to user is an `active` member
-  of the same agency or NULL (keep the work). It moves the open work, sets the membership
-  `deactivated`, sets `app.audit_reason = 'member_deactivated'` so each assignment row says why,
-  and returns the counts per kind. The team Server Action gains `requireRole(ctx, ['owner'])`.
+  FR-TEM-03; plan answer 4), not self, not the last owner; the member is `active`; the hand-to user
+  is another `active` member of the same agency or NULL (keep the work). It moves the open work,
+  sets the membership `deactivated`, sets `app.audit_reason = 'member_deactivated'` (cleared
+  before it returns) so each assignment row says why, and returns the counts per kind. The team
+  Server Action gains `requireRole(ctx, ['owner'])`. *Amended in build (Task 9):* INVOKER, not
+  DEFINER, because an owner's RLS already allows every write it makes, so RLS stays a second check.
+  The last-owner rule can't trigger through it (the caller is another active owner) and is kept
+  as a guard.
 - **`bulk_update_opportunities(p_ids, p_change)`**, owner/manager only, one change at a time
   (`assigned_to`, `stage_id` or a task), at most 200 ids, all agency deals or nothing changes;
   closed deals are skipped and counted. A bulk task is assigned to each deal's owner, so the tasks

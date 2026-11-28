@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 82nd migration
-(`20261128000007_readable_views_more.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 83rd migration
+(`20261128000008_member_handover.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -792,7 +792,8 @@ stateDiagram-v2
   [*] --> invited : owner invites (admin API creates auth user)
   [*] --> active : create_agency_with_owner (signup, role owner)
   invited --> active : accept_pending_invitations()
-  active --> deactivated
+  active --> deactivated : deactivate_member() (owner; hands over open work or keeps it, T8)
+  deactivated --> active : reactivate (work doesn't move back)
 ```
 
 `invitation_sent_at` is set on invite and on each resend. `claim_invitation_resend` (SECURITY
@@ -933,6 +934,7 @@ The "Enforced by" column tells you which layer to change and test.
 | T5 | Agency + owner membership + default seeds created atomically | RPC `create_agency_with_owner` |
 | T6 | Creating or editing stages, lead sources and areas, and merging contacts, is owner/manager only (AD-045) | RLS `current_user_role()` on `stages`, `lead_sources`, `areas`, `merge_history` + `requireRole()` in the actions + role check in RPC `merge_contacts` |
 | T7 | A pending invitation is resent only by whoever may send it (owner any, manager brokers), at most once per 5 minutes; the claim and the cooldown are one conditional `UPDATE` (AD-061) | RPC `claim_invitation_resend` + `083-invitation-resend.sql` |
+| T8 | Deactivating is owner only, never yourself, never the last active owner, only an `active` member; their open work (active deals, `new`/`contacted` inquiries, active properties, pending tasks) moves to another active member of the agency, or stays (NULL), in the same transaction; each moved deal, inquiry and property's assignment row has `reason = member_deactivated` (AD-068) | RPC `deactivate_member` (SECURITY INVOKER, so RLS also applies) + `requireRole(ctx, ['owner'])` in the action + `108-member-handover.sql` |
 | C1 | Person needs a name; organization needs `company_name` | `CHECK` on `contacts` |
 | C2 | Phones E.164 (any country, BG default region, AD-041), emails lowercase | `normalizePhone()` / Zod on contact methods and inquiry callers; `callerContactMethods()` at conversion |
 | C3 | Duplicate check (phone, email, trigram name) before creating a contact, including at inquiry conversion | `duplicate-detection.ts` (service) |

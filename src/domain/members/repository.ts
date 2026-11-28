@@ -1,6 +1,6 @@
 import { DomainError } from '@/lib/errors';
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { UNKNOWN_MEMBER_NAME, type AgencyMember, type AgencyMembership, type MemberRole, type MemberStatus } from "./types";
+import { UNKNOWN_MEMBER_NAME, type AgencyMember, type AgencyMembership, type MemberRole, type MemberStatus, type OpenWork } from "./types";
 import { ProfileRepository } from "../profiles/repository";
 
 export class MemberRepository {
@@ -129,6 +129,28 @@ export class MemberRepository {
     if (error) {
       throw new DomainError('errors.saveFailed', `Failed to cancel invitation: ${error.message}`);
     }
+  }
+
+  /** Counts of the member's open work (AD-068), the same filters `deactivate_member` moves. */
+  async countOpenWork(agencyId: string, userId: string): Promise<OpenWork> {
+    const count = async (table: string, statuses: string[]) => {
+      const { count: n, error } = await this.db
+        .from(table)
+        .select("id", { count: "exact", head: true })
+        .eq("agency_id", agencyId)
+        .eq("assigned_to", userId)
+        .in("status", statuses);
+      if (error) throw new DomainError('errors.loadFailed', `Failed to count open ${table}: ${error.message}`);
+      return n ?? 0;
+    };
+
+    const [deals, inquiries, properties, tasks] = await Promise.all([
+      count("opportunities", ["active"]),
+      count("inquiries", ["new", "contacted"]),
+      count("properties", ["active"]),
+      count("tasks", ["pending"]),
+    ]);
+    return { deals, inquiries, properties, tasks };
   }
 
   async isActiveMember(agencyId: string, userId: string): Promise<boolean> {

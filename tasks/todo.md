@@ -187,14 +187,14 @@ tasks, sets `app.audit_reason`, returns counts. `MemberService.getOpenWork` and
 `deactivateMember` call it; the action takes `handToUserId` and adds `requireRole(ctx, ['owner'])`.
 
 **Acceptance criteria:**
-- [ ] Handing `broker2` to the manager moves exactly the open work; closed deals and completed tasks untouched; each moved row's audit has `reason` (AC-9)
-- [ ] Non-owner, self, last owner, an inactive or other-agency hand-to: error and nothing changed (AC-10)
-- [ ] NULL hand-to deactivates and moves nothing
+- [x] Handing `broker2` to the manager moves exactly the open work; closed deals and completed tasks untouched; each moved row's audit has `reason` (AC-9)
+- [x] Non-owner, self, last owner, an inactive or other-agency hand-to: error and nothing changed (AC-10)
+- [x] NULL hand-to deactivates and moves nothing
 
 **Verification:**
-- [ ] `npm run test:db` (`108-member-handover.sql` section 1)
-- [ ] `npx vitest run src/domain/members` (open work formatter, service calls RPC) and `npm run test:services`
-- [ ] Action returns `ActionResult` via `toActionError`
+- [x] `npm run test:db` (`108-member-handover.sql` section 1)
+- [x] `npx vitest run src/domain/members` (open work formatter, service calls RPC) and `npm run test:services`
+- [x] Action returns `ActionResult` via `toActionError`
 
 **Dependencies:** Task 6
 **Files likely touched:** new migration, `108-member-handover.sql`, `src/domain/members/service.ts`, `repository.ts`, `validation.ts`, tests, `settings/team/actions.ts`, `docs/domain-model.md` §3.4 §5
