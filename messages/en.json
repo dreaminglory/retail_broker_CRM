@@ -1314,7 +1314,8 @@
       "saving": "Saving…",
       "cancel": "Cancel",
       "result": "{updated, plural, one {# deal updated} other {# deals updated}}",
-      "resultSkipped": "{updated, plural, one {# deal updated} other {# deals updated}}, {skipped, plural, one {# closed deal skipped} other {# closed deals skipped}}"
+      "unchangedPart": "{unchanged, plural, one {# already set} other {# already set}}",
+      "skippedPart": "{skipped, plural, one {# closed deal skipped} other {# closed deals skipped}}"
     },
     "title": "Opportunities",
     "count": "{count, plural, one {# opportunity found} other {# opportunities found}}",

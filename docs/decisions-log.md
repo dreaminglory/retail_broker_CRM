@@ -649,7 +649,11 @@ materialized.
 - **`bulk_update_opportunities(p_ids, p_change)`**, owner/manager only, one change at a time
   (`assigned_to`, `stage_id` or a task), at most 200 ids, all agency deals or nothing changes;
   closed deals are skipped and counted. A bulk task is assigned to each deal's owner, so the tasks
-  trigger sets `next_action_at` (O3).
+  trigger sets `next_action_at` (O3). *Amended in the Phase 5 review:* it returns `{ updated,
+  unchanged, skipped }`, where `updated` counts the deals written and `unchanged` the active deals
+  that already had that owner or stage (no history entry for them); a deal with no owner gives
+  its task to the caller, so it lands on someone's Today. The deal list offers open stages only:
+  closing stays the close dialog's job.
 - **Tasks follow a reassigned deal only when the old owner is deactivated** (spec rule 12, A4).
   Otherwise tasks keep their assignee. *Amended in build (Task 11):* a trigger,
   `trg_tasks_follow_deactivated_owner` on `opportunities.assigned_to`, not `OpportunityService`,

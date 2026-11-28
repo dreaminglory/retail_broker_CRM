@@ -8,6 +8,7 @@ import {
   closeOpportunitySchema,
   addParticipantSchema,
   bulkUpdateSchema,
+  type BulkUpdateResult,
 } from '@/domain/opportunities/validation';
 import { CONFIG_ROLES, getAuthContext, requireRole, toActionError, type ActionResult } from '@/lib/actions';
 import { getAgencySettings } from '@/domain/agencies/settings';
@@ -193,7 +194,7 @@ export async function searchOpportunitiesQuickAction(search: string) {
  */
 export async function bulkUpdateOpportunitiesAction(
   input: unknown
-): Promise<ActionResult<{ updated: number; skipped: number }>> {
+): Promise<ActionResult<BulkUpdateResult>> {
   try {
     const ctx = await getAuthContext();
     requireRole(ctx, CONFIG_ROLES);

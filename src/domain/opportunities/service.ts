@@ -23,6 +23,7 @@ import {
   closeOpportunitySchema,
   addParticipantSchema,
   type BulkChange,
+  type BulkUpdateResult,
 } from './validation';
 
 import { SmartListRepository } from '../smart-lists/repository';
@@ -115,14 +116,14 @@ export class OpportunityService {
     agencyId: string,
     ids: string[],
     change: BulkChange
-  ): Promise<{ updated: number; skipped: number }> {
+  ): Promise<BulkUpdateResult> {
     const unique = [...new Set(ids)];
     const found = await this.repo.findIdsInAgency(unique, agencyId);
     if (found.length !== unique.length) throw new DomainError('errors.not_found');
 
     const { data, error } = await this.db.rpc('bulk_update_opportunities', { p_ids: unique, p_change: change });
     if (error) throw rpcFailure(error);
-    return data as { updated: number; skipped: number };
+    return data as BulkUpdateResult;
   }
 
   /**

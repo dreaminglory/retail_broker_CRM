@@ -150,6 +150,12 @@ export function bulkUpdateSchema(timezone: string) {
 export type BulkUpdateInput = z.infer<ReturnType<typeof bulkUpdateSchema>>;
 export type BulkChange = BulkUpdateInput['change'];
 
+/**
+ * What a bulk change did: deals written, active deals that already had that owner or stage, and
+ * closed deals skipped.
+ */
+export type BulkUpdateResult = { updated: number; unchanged: number; skipped: number };
+
 // ── List filters ───────────────────────────────────────────────────────────
 
 /** Whole days as typed in the URL: digits only, 1–3650 (as the smart list filter allows). */

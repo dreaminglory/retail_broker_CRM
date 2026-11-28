@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { BrokerSelect } from "@/components/domain/members/broker-select";
 import { bulkUpdateOpportunitiesAction } from "@/app/(dashboard)/opportunities/actions";
 import type { ActiveBroker } from "@/domain/members/types";
+import type { BulkUpdateResult } from "@/domain/opportunities/validation";
 import type { Stage } from "@/domain/stages/types";
 import { TASK_TYPES } from "@/domain/tasks/validation";
 import { useStageTranslation } from "@/lib/i18n/use-stage-translation";
@@ -67,6 +68,14 @@ export function BulkActionBar({
 
   if (count === 0) return null;
 
+  /** "2 deals updated, 1 already like that, 1 closed deal skipped": only the parts that apply. */
+  function resultMessage({ updated, unchanged, skipped }: BulkUpdateResult): string {
+    const parts = [t("result", { updated })];
+    if (unchanged > 0) parts.push(t("unchangedPart", { unchanged }));
+    if (skipped > 0) parts.push(t("skippedPart", { skipped }));
+    return parts.join(", ");
+  }
+
   function open(next: BulkAction) {
     setError(null);
     setAction(next);
@@ -81,9 +90,13 @@ export function BulkActionBar({
         setError(result.error);
         return;
       }
-      const { updated, skipped } = result.data;
-      toast.success(skipped > 0 ? t("resultSkipped", { updated, skipped }) : t("result", { updated }));
+      toast.success(resultMessage(result.data));
       setAction(null);
+      setOwner("");
+      setStageId("");
+      setTitle("");
+      setTaskType("");
+      setDueAt("");
       onClear();
       router.refresh();
     } finally {

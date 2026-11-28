@@ -1314,7 +1314,8 @@
       "saving": "Запазване…",
       "cancel": "Отказ",
       "result": "{updated, plural, one {# сделка е обновена} other {# сделки са обновени}}",
-      "resultSkipped": "{updated, plural, one {# сделка е обновена} other {# сделки са обновени}}, {skipped, plural, one {# приключена сделка е пропусната} other {# приключени сделки са пропуснати}}"
+      "unchangedPart": "{unchanged, plural, one {# вече е такава} other {# вече са такива}}",
+      "skippedPart": "{skipped, plural, one {# приключена сделка е пропусната} other {# приключени сделки са пропуснати}}"
     },
     "title": "Сделки",
     "count": "{count, plural, one {Намерена # сделка} other {Намерени # сделки}}",

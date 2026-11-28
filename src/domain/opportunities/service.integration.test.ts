@@ -307,7 +307,7 @@ describeServices('OpportunityService against the local stack', () => {
 
       const result = await service.bulkUpdate(manager.agencyId, [a.id, b.id, c.id], { assigned_to: manager.userId });
 
-      expect(result).toEqual({ updated: 2, skipped: 1 });
+      expect(result).toEqual({ updated: 2, unchanged: 0, skipped: 1 });
       const { data } = await manager.db.from('opportunities').select('id, assigned_to').in('id', [a.id, b.id, c.id]);
       const owners = Object.fromEntries((data ?? []).map((row) => [row.id, row.assigned_to]));
       expect(owners).toEqual({ [a.id]: manager.userId, [b.id]: manager.userId, [c.id]: broker.userId });
@@ -322,7 +322,7 @@ describeServices('OpportunityService against the local stack', () => {
         task: { title: 'Bulk call', task_type: 'call', due_at: dueAt },
       });
 
-      expect(result).toEqual({ updated: 2, skipped: 0 });
+      expect(result).toEqual({ updated: 2, unchanged: 0, skipped: 0 });
       const { data: tasks } = await manager.db
         .from('tasks')
         .select('opportunity_id, assigned_to, status')
