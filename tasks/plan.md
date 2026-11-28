@@ -96,7 +96,7 @@ Tasks 2–15 ── Task 16 E2E + Mailpit ── Task 17 docs close-out + final 
 - [x] Task 6: Assignment entries carry names and a reason
 
 ### Checkpoint: inquiry history
-- [ ] AC-5, AC-6; old deal assignment entries still read; DoD; `/review`
+- [x] AC-5, AC-6; old deal assignment entries still read; DoD; `/review`
 
 ### Phase 3: Readable views (independent; may run alongside phases 2, 4, 5)
 - [x] Task 7: Four readable views (FR-AUD-08)

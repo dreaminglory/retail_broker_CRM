@@ -137,7 +137,7 @@ when `reason = 'member_deactivated'`. Applied to deal, property and inquiry kind
 ## Checkpoint: inquiry history
 - [x] AC-5, AC-6 pass; existing deal and property timelines unchanged apart from names
 - [x] typecheck, lint, test, test:db, test:services green
-- [ ] `/review`
+- [x] `/review`
 
 ## Phase 3: Readable views
 
