@@ -123,7 +123,7 @@ Tasks 2–15 ── Task 16 E2E + Mailpit ── Task 17 docs close-out + final 
 - [x] AC-12; DoD; `/review`
 
 ### Phase 6: Close
-- [ ] Task 16: E2E for the module and the no-email check
+- [x] Task 16: E2E for the module and the no-email check
 - [ ] Task 17: Docs close-out and the final BG/EN sweep
 
 ### Checkpoint: complete

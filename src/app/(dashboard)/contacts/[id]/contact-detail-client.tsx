@@ -31,6 +31,9 @@ export function ContactDetailClient({ contact, canMerge }: ContactDetailClientPr
   const t = useTranslations("ContactDetailClient");
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
+  // A fresh form each time the dialog opens. Not keyed by `updated_at`: the save revalidates the
+  // page, and a remount on the new `updated_at` lost the success state, so the dialog never closed.
+  const [editSession, setEditSession] = useState(0);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiving, setArchiving] = useState(false);
 
@@ -51,7 +54,13 @@ export function ContactDetailClient({ contact, canMerge }: ContactDetailClientPr
     <div className="flex items-center gap-2">
       {canMerge && <MergeDialog currentContact={contact} />}
       {/* Edit dialog */}
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+      <Dialog
+        open={editOpen}
+        onOpenChange={(open) => {
+          if (open) setEditSession((n) => n + 1);
+          setEditOpen(open);
+        }}
+      >
         <DialogTrigger
           render={
             <Button variant="outline" size="sm" className="gap-1.5">
@@ -65,7 +74,7 @@ export function ContactDetailClient({ contact, canMerge }: ContactDetailClientPr
             <DialogTitle>{t("editTitle")}</DialogTitle>
           </DialogHeader>
           <ContactForm
-            key={contact.updated_at}
+            key={editSession}
             contact={contact}
             createAction={
               boundUpdateAction as Parameters<typeof ContactForm>[0]["createAction"]

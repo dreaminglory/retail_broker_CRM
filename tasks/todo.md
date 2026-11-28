@@ -324,10 +324,10 @@ the manager's Today grow and the deal entry; as manager bulk-change two owners. 
 received no assignment email during the handover and the bulk change.
 
 **Acceptance criteria:**
-- [ ] Spec passes in `bg` and `en` at 1280 and 390 px; the existing core loop still passes (AC-13)
+- [x] Spec passes in `bg` and `en` at 1280 and 390 px; the existing core loop still passes (AC-13)
 
 **Verification:**
-- [ ] `npm run test:e2e`
+- [x] `npm run test:e2e`
 
 **Dependencies:** Tasks 3, 5, 10, 14
 **Files likely touched:** `e2e/data-history.spec.ts`, `e2e/fixtures.ts`
