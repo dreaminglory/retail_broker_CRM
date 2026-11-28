@@ -88,10 +88,10 @@ Tasks 2–15 ── Task 16 E2E + Mailpit ── Task 17 docs close-out + final 
 - [x] Task 3: Contact method changes on the timeline (FR-AUD-06)
 
 ### Checkpoint: contact history
-- [ ] AC-1…AC-4, AC-8; DoD 1–4; `/review`
+- [x] AC-1…AC-4, AC-8; DoD 1–4; `/review`
 
 ### Phase 2: Inquiry history
-- [ ] Task 4: Inquiry changes recorded (FR-AUD-07)
+- [x] Task 4: Inquiry changes recorded (FR-AUD-07)
 - [ ] Task 5: History section on the inquiry panel
 - [ ] Task 6: Assignment entries carry names and a reason
 

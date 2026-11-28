@@ -27,7 +27,17 @@ export type AuditEvent =
   | { kind: 'requirement'; event: RequirementAuditEvent; changes: RequirementChange[] }
   | { kind: 'contactDetails'; changes: ContactDetailChange[] }
   | { kind: 'contactMethod'; event: ContactMethodAuditEvent; type: string; value: string; label: string | null }
+  | { kind: 'inquiryDetails'; changes: InquiryDetailChange[] }
+  | { kind: 'inquiryStatus'; from: string | null; to: string | null; dismissedReason: string | null }
   | { kind: 'other' };
+
+/** The fields `audit_inquiry_changes` diffs, in its order (AD-067). `source` is stored by name. */
+export const INQUIRY_DETAIL_FIELDS = ['caller_name', 'caller_phone', 'caller_email', 'source', 'subject', 'description'] as const;
+
+export type InquiryDetailField = (typeof INQUIRY_DETAIL_FIELDS)[number];
+
+/** One changed inquiry field. The description carries no text: `changed` is set and from/to stay null. */
+export type InquiryDetailChange = { field: InquiryDetailField; from: string | null; to: string | null; changed: boolean };
 
 /** What `audit_contact_methods` records for a phone, email or messenger (FR-AUD-06). */
 export type ContactMethodAuditEvent = 'added' | 'removed' | 'primary';
@@ -116,8 +126,29 @@ function describeContactDetails(meta: Record<string, unknown>): AuditEvent {
   return { kind: 'contactDetails', changes };
 }
 
+const isInquiryDetailField = (value: unknown): value is InquiryDetailField =>
+  typeof value === 'string' && (INQUIRY_DETAIL_FIELDS as readonly string[]).includes(value);
+
+/** One save of an inquiry's caller details, source or subject (FR-AUD-07). */
+function describeInquiryDetails(meta: Record<string, unknown>): AuditEvent {
+  const changes = (Array.isArray(meta.changes) ? meta.changes : []).flatMap((change): InquiryDetailChange[] => {
+    if (!change || typeof change !== 'object') return [];
+    const { field, from, to, changed } = change as Record<string, unknown>;
+    if (!isInquiryDetailField(field)) return [];
+    if (changed === true) return [{ field, from: null, to: null, changed: true }];
+    return [{ field, from: text(from), to: text(to), changed: false }];
+  });
+  return { kind: 'inquiryDetails', changes };
+}
+
 export function describeAudit(row: AuditLogEntry): AuditEvent {
   const meta = row.metadata ?? {};
+
+  if (row.entity_type === 'inquiry' && row.field_name === 'details') return describeInquiryDetails(meta);
+
+  if (row.entity_type === 'inquiry' && row.action === 'status_change') {
+    return { kind: 'inquiryStatus', from: row.old_value, to: row.new_value, dismissedReason: text(meta.dismissed_reason) };
+  }
 
   if (row.entity_type === 'contact' && row.field_name === 'details') return describeContactDetails(meta);
 

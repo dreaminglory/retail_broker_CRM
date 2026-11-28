@@ -97,6 +97,42 @@ describeServices('InquiryService against the local stack', () => {
     });
   });
 
+  it('leaves a history entry for an edit, a reassignment and a dismissal (FR-AUD-07)', async () => {
+    const phone = uniqueMobile();
+    const next = uniqueMobile();
+    const { id } = await createInquiry({ caller_name: 'History Caller', caller_phone: phone.local });
+    const manager = await signInAs('manager@alpha.bg');
+
+    await inquiries.edit(id, broker.agencyId, { caller_phone: next.local });
+    await inquiries.update(id, broker.agencyId, { assigned_to: manager.userId });
+    await inquiries.dismiss(id, broker.agencyId, { dismissed_reason: 'Duplicate' });
+
+    const { data: rows } = await broker.db
+      .from('audit_log')
+      .select('action, field_name, old_value, new_value, metadata, performed_by')
+      .eq('agency_id', broker.agencyId)
+      .eq('entity_type', 'inquiry')
+      .eq('entity_id', id)
+      .order('performed_at');
+
+    expect(rows).toHaveLength(3);
+    const [details, assignment, status] = rows!;
+    expect(details).toMatchObject({
+      action: 'field_change',
+      field_name: 'details',
+      metadata: { changes: [{ field: 'caller_phone', from: phone.e164, to: next.e164 }] },
+      performed_by: broker.userId,
+    });
+    expect(assignment).toMatchObject({ action: 'assignment_change', new_value: manager.userId });
+    expect(assignment.metadata).toMatchObject({ new_email: 'manager@alpha.bg' });
+    expect(status).toMatchObject({
+      action: 'status_change',
+      old_value: 'new',
+      new_value: 'dismissed',
+      metadata: { dismissed_reason: 'Duplicate' },
+    });
+  });
+
   it('warns about a contact stored in E.164 when the caller left a local number (AC-2)', async () => {
     const phone = uniqueMobile();
     const existing = await new ContactService(broker.db).create(broker.agencyId, broker.userId, {

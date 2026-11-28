@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(22);
+SELECT plan(31);
 
 -- data-history (AD-067): contact, contact method and inquiry history triggers, the readable
 -- views. Setup as the superuser. Ids: 107 + kind + n.
@@ -35,6 +35,26 @@ INSERT INTO contact_methods (id, agency_id, contact_id, type, value, label, is_p
   ('00000000-0000-0000-0000-107300000001', '00000000-0000-0000-0000-10710000000a', '00000000-0000-0000-0000-107200000004', 'phone', '+359888107010', 'Old work', true),
   ('00000000-0000-0000-0000-107300000002', '00000000-0000-0000-0000-10710000000a', '00000000-0000-0000-0000-107200000007', 'phone', '+359888107070', NULL, true);
 ALTER TABLE contact_methods ENABLE TRIGGER trg_audit_contact_methods;
+
+-- Inquiry history (section 3): two brokers with display names, two sources, four inquiries.
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-107000000003', 'ana@dh1.example', '{"display_name": "Ana Broker"}'),
+  ('00000000-0000-0000-0000-107000000004', 'boris@dh1.example', '{"display_name": "Boris Broker"}');
+INSERT INTO agency_memberships (agency_id, user_id, role, status) VALUES
+  ('00000000-0000-0000-0000-10710000000a', '00000000-0000-0000-0000-107000000003', 'broker', 'active'),
+  ('00000000-0000-0000-0000-10710000000a', '00000000-0000-0000-0000-107000000004', 'broker', 'active');
+INSERT INTO lead_sources (id, agency_id, name, channel) VALUES
+  ('00000000-0000-0000-0000-107500000001', '00000000-0000-0000-0000-10710000000a', 'DH Portal', 'portal'),
+  ('00000000-0000-0000-0000-107500000002', '00000000-0000-0000-0000-10710000000a', 'DH Website', 'website');
+INSERT INTO inquiries (id, agency_id, source_id, assigned_to, status, caller_name, caller_phone, subject, description) VALUES
+  ('00000000-0000-0000-0000-107400000001', '00000000-0000-0000-0000-10710000000a', '00000000-0000-0000-0000-107500000001',
+   '00000000-0000-0000-0000-107000000003', 'new', 'Caller One', '+359888107101', 'Flat', 'Secret text'),
+  ('00000000-0000-0000-0000-107400000002', '00000000-0000-0000-0000-10710000000a', '00000000-0000-0000-0000-107500000001',
+   '00000000-0000-0000-0000-107000000003', 'new', 'Caller Two', '+359888107102', 'House', NULL),
+  ('00000000-0000-0000-0000-107400000003', '00000000-0000-0000-0000-10710000000a', NULL,
+   '00000000-0000-0000-0000-107000000003', 'new', 'Caller Three', '+359888107103', NULL, NULL),
+  ('00000000-0000-0000-0000-107400000004', '00000000-0000-0000-0000-10710000000a', NULL,
+   '00000000-0000-0000-0000-107000000003', 'contacted', 'Caller Four', '+359888107104', NULL, NULL);
 
 SELECT set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-107000000001", "role": "authenticated"}', true);
 SET ROLE authenticated;
@@ -197,10 +217,94 @@ SELECT ok(
   'a member cannot change a contact''s created_at'
 );
 
+-- ── Section 3: inquiries (FR-AUD-07) ────────────────────────────────────────
+
+-- Reassign, edit the caller phone, dismiss with a reason → three rows.
+UPDATE inquiries SET assigned_to = '00000000-0000-0000-0000-107000000004'
+WHERE id = '00000000-0000-0000-0000-107400000001';
+UPDATE inquiries SET caller_phone = '+359888107199'
+WHERE id = '00000000-0000-0000-0000-107400000001';
+UPDATE inquiries SET status = 'dismissed', dismissed_reason = 'duplicate'
+WHERE id = '00000000-0000-0000-0000-107400000001';
+
+SELECT results_eq(
+  $$ SELECT entity_type, action, field_name, performed_by FROM audit_log
+     WHERE entity_id = '00000000-0000-0000-0000-107400000001' ORDER BY action $$,
+  $$ VALUES ('inquiry'::text, 'assignment_change'::text, 'assigned_to'::text, '00000000-0000-0000-0000-107000000001'::uuid),
+            ('inquiry', 'field_change', 'details', '00000000-0000-0000-0000-107000000001'::uuid),
+            ('inquiry', 'status_change', 'status', '00000000-0000-0000-0000-107000000001'::uuid) $$,
+  'reassign, phone edit and dismissal write one row each, by the caller'
+);
+SELECT is(
+  (SELECT metadata FROM audit_log WHERE entity_id = '00000000-0000-0000-0000-107400000001' AND action = 'assignment_change'),
+  '{"old_email": "ana@dh1.example", "new_email": "boris@dh1.example", "old_name": "Ana Broker", "new_name": "Boris Broker"}'::jsonb,
+  'the assignment row has both emails and names, and no reason outside a handover'
+);
+SELECT is(
+  (SELECT metadata->'changes' FROM audit_log WHERE entity_id = '00000000-0000-0000-0000-107400000001' AND field_name = 'details'),
+  '[{"field": "caller_phone", "from": "+359888107101", "to": "+359888107199"}]'::jsonb,
+  'the details row has the old and new phone'
+);
+SELECT results_eq(
+  $$ SELECT old_value, new_value, metadata FROM audit_log
+     WHERE entity_id = '00000000-0000-0000-0000-107400000001' AND action = 'status_change' $$,
+  $$ VALUES ('new'::text, 'dismissed'::text, '{"dismissed_reason": "duplicate"}'::jsonb) $$,
+  'the status row carries the dismissal reason'
+);
+
+-- Source by name, description as changed only, one row for one save.
+UPDATE inquiries SET source_id = '00000000-0000-0000-0000-107500000002', description = 'New secret', subject = 'Big flat'
+WHERE id = '00000000-0000-0000-0000-107400000002';
+SELECT is(
+  (SELECT metadata->'changes' FROM audit_log WHERE entity_id = '00000000-0000-0000-0000-107400000002' AND field_name = 'details'),
+  '[{"field": "source", "from": "DH Portal", "to": "DH Website"}, {"field": "subject", "from": "House", "to": "Big flat"}, {"field": "description", "changed": true}]'::jsonb,
+  'source stored by name, description without its text, in one row'
+);
+
+-- AC-6: renaming the source later leaves the old name in the entry.
+UPDATE lead_sources SET name = 'DH Portal renamed' WHERE id = '00000000-0000-0000-0000-107500000001';
+SELECT is(
+  (SELECT metadata->'changes'->0->>'from' FROM audit_log WHERE entity_id = '00000000-0000-0000-0000-107400000002' AND field_name = 'details'),
+  'DH Portal',
+  'a renamed source keeps its old name in history'
+);
+
+-- Converting (status, contact_id) and joining (plus joined_at) write one status row only.
+UPDATE inquiries SET status = 'converted', contact_id = '00000000-0000-0000-0000-107200000001'
+WHERE id = '00000000-0000-0000-0000-107400000003';
+UPDATE inquiries SET status = 'converted', contact_id = '00000000-0000-0000-0000-107200000001', joined_at = now()
+WHERE id = '00000000-0000-0000-0000-107400000004';
+SELECT results_eq(
+  $$ SELECT entity_id, action, old_value, new_value FROM audit_log
+     WHERE entity_id IN ('00000000-0000-0000-0000-107400000003', '00000000-0000-0000-0000-107400000004')
+     ORDER BY entity_id $$,
+  $$ VALUES ('00000000-0000-0000-0000-107400000003'::uuid, 'status_change'::text, 'new'::text, 'converted'::text),
+            ('00000000-0000-0000-0000-107400000004'::uuid, 'status_change', 'contacted', 'converted') $$,
+  'convert and join write one status row each and nothing for the links'
+);
+
+-- contacted_at and an unchanged save write nothing.
+UPDATE inquiries SET contacted_at = now(), caller_name = caller_name WHERE id = '00000000-0000-0000-0000-107400000002';
+SELECT is(
+  (SELECT count(*)::int FROM audit_log WHERE entity_id = '00000000-0000-0000-0000-107400000002'),
+  1, 'contacted_at and same-value saves write nothing'
+);
+
+-- A handover sets app.audit_reason in its transaction; the assignment row carries it.
+SELECT set_config('app.audit_reason', 'member_deactivated', true);
+UPDATE inquiries SET assigned_to = '00000000-0000-0000-0000-107000000004'
+WHERE id = '00000000-0000-0000-0000-107400000002';
+SELECT set_config('app.audit_reason', '', true);
+SELECT is(
+  (SELECT metadata->>'reason' FROM audit_log WHERE entity_id = '00000000-0000-0000-0000-107400000002' AND action = 'assignment_change'),
+  'member_deactivated',
+  'the assignment row carries app.audit_reason when set'
+);
+
 -- Tenancy: the other agency reads none of these rows; a member can't rewrite them (AC-8).
 SELECT set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-107000000002", "role": "authenticated"}', true);
 SELECT is(
-  (SELECT count(*)::int FROM audit_log WHERE field_name IN ('details', 'contact_method')
+  (SELECT count(*)::int FROM audit_log WHERE entity_type IN ('contact', 'inquiry')
      AND agency_id = '00000000-0000-0000-0000-10710000000a'),
   0, 'another agency reads none of the history rows'
 );

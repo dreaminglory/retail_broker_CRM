@@ -73,7 +73,7 @@ INSERT within 60 s of the contact's `created_at`, the method losing primary. `de
 ## Checkpoint: contact history
 - [x] AC-1…AC-4, AC-8 pass; `audit_log` write-protection pgTAP still green
 - [x] typecheck, lint, test, test:db, test:services green
-- [ ] `/review`; founder look before Phase 2
+- [x] `/review`; founder look before Phase 2
 
 ## Phase 2: Inquiry history
 
@@ -86,14 +86,14 @@ INSERT within 60 s of the contact's `created_at`, the method losing primary. `de
 `inquiry_assignment`, `inquiry_status`.
 
 **Acceptance criteria:**
-- [ ] Reassign, edit caller phone, dismiss with a reason → three rows with old/new names, phone, reason
-- [ ] Converting and joining an inquiry write one status row and nothing else; their results are unchanged
-- [ ] Renaming the source later leaves the old name in the entry (AC-6)
+- [x] Reassign, edit caller phone, dismiss with a reason → three rows with old/new names, phone, reason
+- [x] Converting and joining an inquiry write one status row and nothing else; their results are unchanged
+- [x] Renaming the source later leaves the old name in the entry (AC-6)
 
 **Verification:**
-- [ ] `npm run test:db` (107 section 3; convert, join and phone-loop suites green)
-- [ ] `npx vitest run src/domain/timeline/audit-event.test.ts`
-- [ ] Inquiry service suite covers edit, reassign and dismiss leaving entries
+- [x] `npm run test:db` (107 section 3; convert, join and phone-loop suites green)
+- [x] `npx vitest run src/domain/timeline/audit-event.test.ts`
+- [x] Inquiry service suite covers edit, reassign and dismiss leaving entries
 
 **Dependencies:** Task 1
 **Files likely touched:** new migration, `107-data-history.sql`, `audit-event.ts` (+ test), `src/domain/inquiries/service.integration.test.ts`, `docs/domain-model.md` (§6 gap 2 removed)

@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 78th migration
-(`20261128000003_contact_history_review_fixes.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 79th migration
+(`20261128000004_inquiry_history.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -306,6 +306,17 @@ method losing primary (only the one that becomes primary writes; one inserted as
 can't be moved to hide a method. `describeAudit` reads it as the
 `contactMethod` kind; phones are shown grouped (`formatPhoneForDisplay`). An audit row with no
 `performed_by` (an import job, a cron) is shown as "System".
+An inquiry edit is history too (AD-067, FR-AUD-07), written by `trg_audit_inquiry_changes`
+(AFTER UPDATE OF the caller fields, `source_id`, `subject`, `description`, `assigned_to`,
+`status`) with `entity_type = 'inquiry'`. One save writes at most three rows: a `field_change` /
+`details` row (`metadata.changes` as for contacts; the source stored by **name**, so renaming it
+later keeps the old name; `description` as `{ field, changed: true }`, never its text); an
+`assignment_change` row (old and new ids; `metadata` with `old_email`, `new_email`, `old_name`,
+`new_name`, and `reason` when the transaction set `app.audit_reason`); a `status_change` row
+(`metadata.dismissed_reason` on a dismissal). `contact_id`, `opportunity_id`, `joined_at`,
+`contacted_at` and `updated_at` write nothing: conversion, join, merge and the phone loop set them,
+and the status row already says it. `describeAudit` reads them as `inquiryDetails`, `assignment`
+and `inquiryStatus`.
 
 ### 2.5 Data import
 
@@ -929,7 +940,7 @@ The "Enforced by" column tells you which layer to change and test.
 | P1 | Participant has a contact or a user, each at most once per opportunity | `CHECK` + unique constraints |
 | N1 | A note has a contact, opportunity or property parent in its own agency, and non-blank content | `CHECK` on `notes`, composite FK; `createNoteSchema` (trimmed) and `NotesService.createNote` (property in the agency) give the friendly errors |
 | R1 | A new profile's name falls back from `display_name` to `full_name`, first + last name, then the email prefix | trigger `handle_new_user` |
-| A1 | `audit_log` is append-only, written by triggers | no insert/update/delete policy for members; SECURITY DEFINER triggers on opportunities, contacts (imported contacts via `audit_imported_contact_created`, detail edits via `audit_contact_details`), contact methods (`audit_contact_methods`), properties, listings, opportunity–property links and requirements |
+| A1 | `audit_log` is append-only, written by triggers | no insert/update/delete policy for members; SECURITY DEFINER triggers on opportunities, contacts (imported contacts via `audit_imported_contact_created`, detail edits via `audit_contact_details`), contact methods (`audit_contact_methods`), inquiries (`audit_inquiry_changes`), properties, listings, opportunity–property links and requirements |
 | E1 | One delivery per `(user_id, kind, period_key)`: a send is claimed by inserting a `pending` row first (AD-051) | unique constraint `uq_notification_deliveries_key` + `071-notification-deliveries.sql` |
 | E2 | Clients never write `notification_deliveries`; members read their own rows, owners and managers the agency's | RLS (no write policy, writes revoked) + `071-notification-deliveries.sql` |
 | L1 | Settlements are read by every signed-in user and written only by migrations | RLS `FORCE` with a `SELECT` policy only, writes revoked from `authenticated`, all access from `anon` + `072-properties.sql` |
@@ -980,8 +991,8 @@ module that fixes it is named where there is one. Remove a row when the fix land
 1. **Stage and status are independent.** Closing an opportunity does not move it to a
    terminal stage, and moving it to a terminal stage (including via `completeWithNext`)
    does not change `status`. An opportunity can sit in stage "Won" with status `active`.
-2. **Inquiries are not audited.** `audit_log.entity_type` allows `'inquiry'`, but no
-   trigger exists on `inquiries`.
+2. *Fixed in `data-history`:* inquiries are audited (`trg_audit_inquiry_changes`, AD-067). The
+   number is kept so the later gaps, cited from code, keep theirs.
 3. **Opportunity status transitions are unchecked.** `close()` and `reactivate()` don't check
    the current status (inquiries and tasks are checked: I3, K3).
 4. **Old inquiry callers the backfill can't read.** New and edited callers are normalized (C2).

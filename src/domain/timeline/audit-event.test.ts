@@ -290,3 +290,67 @@ describe('describeAudit: contact methods (FR-AUD-06)', () => {
     expect(method({ event: 'renamed', type: 'phone', value: '+359888123456' }).kind).toBe('other');
   });
 });
+
+describe('describeAudit: inquiries (FR-AUD-07)', () => {
+  it('reads caller, source and subject changes, the description as edited only', () => {
+    const event = describeAudit(
+      row({
+        entity_type: 'inquiry',
+        field_name: 'details',
+        metadata: {
+          changes: [
+            { field: 'caller_phone', from: '+359888107101', to: '+359888107199' },
+            { field: 'source', from: 'Imot.bg', to: null },
+            { field: 'description', changed: true },
+            { field: 'raw_payload', from: 'x', to: 'y' },
+          ],
+        },
+      })
+    );
+
+    expect(event).toEqual({
+      kind: 'inquiryDetails',
+      changes: [
+        { field: 'caller_phone', from: '+359888107101', to: '+359888107199', changed: false },
+        { field: 'source', from: 'Imot.bg', to: null, changed: false },
+        { field: 'description', from: null, to: null, changed: true },
+      ],
+    });
+  });
+
+  it('reads a dismissal with its reason', () => {
+    const event = describeAudit(
+      row({
+        entity_type: 'inquiry',
+        action: 'status_change',
+        field_name: 'status',
+        old_value: 'new',
+        new_value: 'dismissed',
+        metadata: { dismissed_reason: 'duplicate' },
+      })
+    );
+
+    expect(event).toEqual({ kind: 'inquiryStatus', from: 'new', to: 'dismissed', dismissedReason: 'duplicate' });
+  });
+
+  it('reads a status change without a reason', () => {
+    const event = describeAudit(
+      row({ entity_type: 'inquiry', action: 'status_change', field_name: 'status', old_value: 'new', new_value: 'converted' })
+    );
+
+    expect(event).toEqual({ kind: 'inquiryStatus', from: 'new', to: 'converted', dismissedReason: null });
+  });
+
+  it('reads an inquiry reassignment like any other', () => {
+    const event = describeAudit(
+      row({
+        entity_type: 'inquiry',
+        action: 'assignment_change',
+        field_name: 'assigned_to',
+        metadata: { old_email: 'ana@alpha.bg', new_email: 'boris@alpha.bg' },
+      })
+    );
+
+    expect(event).toEqual({ kind: 'assignment', from: 'ana@alpha.bg', to: 'boris@alpha.bg' });
+  });
+});
