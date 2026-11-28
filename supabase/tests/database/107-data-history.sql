@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(20);
+SELECT plan(22);
 
 -- data-history (AD-067): contact, contact method and inquiry history triggers, the readable
 -- views. Setup as the superuser. Ids: 107 + kind + n.
@@ -177,6 +177,24 @@ SELECT is(
 SELECT is(
   (SELECT count(*)::int FROM contact_methods WHERE contact_id = '00000000-0000-0000-0000-107200000002'),
   2, 'the merge moved the loser''s email and dropped its duplicate phone'
+);
+
+-- A method inserted as primary writes added, then primary (review fix).
+INSERT INTO contact_methods (agency_id, contact_id, type, value, is_primary) VALUES
+  ('00000000-0000-0000-0000-10710000000a', '00000000-0000-0000-0000-107200000001', 'viber', '+359888107012', true);
+SELECT results_eq(
+  $$ SELECT metadata->>'event' FROM audit_log
+     WHERE entity_id = '00000000-0000-0000-0000-107200000001' AND field_name = 'contact_method'
+     ORDER BY metadata->>'event' $$,
+  $$ VALUES ('added'), ('primary') $$,
+  'a method inserted as primary writes added and primary'
+);
+
+-- A member can't move created_at, which the creation window reads (A2, review fix).
+UPDATE contacts SET created_at = now() + interval '1 day' WHERE id = '00000000-0000-0000-0000-107200000006';
+SELECT ok(
+  (SELECT created_at < now() FROM contacts WHERE id = '00000000-0000-0000-0000-107200000006'),
+  'a member cannot change a contact''s created_at'
 );
 
 -- Tenancy: the other agency reads none of these rows; a member can't rewrite them (AC-8).

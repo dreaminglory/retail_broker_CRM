@@ -66,6 +66,7 @@ export interface CreateContactInput {
 
 /** Input for updating a contact. */
 export interface UpdateContactInput {
+  type?: ContactType;
   first_name?: string | null;
   last_name?: string | null;
   company_name?: string | null;

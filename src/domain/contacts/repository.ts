@@ -188,7 +188,7 @@ export class ContactRepository {
     const current = await this.findById(id, agencyId);
     if (!current) throw new DomainError('errors.not_found', 'Contact not found');
 
-    const displayName = generateDisplayName(current.type, {
+    const displayName = generateDisplayName(input.type ?? current.type, {
       first_name: input.first_name !== undefined ? input.first_name : current.first_name,
       last_name: input.last_name !== undefined ? input.last_name : current.last_name,
       company_name: input.company_name !== undefined ? input.company_name : current.company_name,
@@ -197,6 +197,7 @@ export class ContactRepository {
     const { data, error } = await this.db
       .from('contacts')
       .update({
+        ...(input.type !== undefined && { type: input.type }),
         ...(input.first_name !== undefined && { first_name: input.first_name }),
         ...(input.last_name !== undefined && { last_name: input.last_name }),
         ...(input.company_name !== undefined && { company_name: input.company_name }),
@@ -270,12 +271,14 @@ export class ContactRepository {
   }
 
   async setPrimaryContactMethod(id: string, contactId: string, agencyId: string): Promise<void> {
-    // Clear all primaries for this contact then set the chosen one
+    // Clear the other primaries, then set the chosen one. The chosen one is left alone, so
+    // choosing the current primary changes nothing and writes no history (data-history rule 5).
     const { error: clearError } = await this.db
       .from('contact_methods')
       .update({ is_primary: false })
       .eq('contact_id', contactId)
-      .eq('agency_id', agencyId);
+      .eq('agency_id', agencyId)
+      .neq('id', id);
 
     if (clearError) throw new DomainError('errors.saveFailed', `Failed to clear primary: ${clearError.message}`);
 

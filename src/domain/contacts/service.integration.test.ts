@@ -145,4 +145,61 @@ describeServices('ContactService history against the local stack (data-history)'
       ['removed', '+359888107202'],
     ]);
   });
+
+  it('a type change is saved, renames the contact and is on the history (rule 1)', async () => {
+    const contact = await olderContact(`Type${crypto.randomUUID().slice(0, 8)}`, '0888 107 204');
+
+    const updated = await contacts.update(contact.id, broker.agencyId, { type: 'organization', company_name: 'Type OOD' });
+
+    expect(updated.type).toBe('organization');
+    expect(updated.display_name).toBe('Type OOD');
+    const details = (await history(contact.id)).filter((row) => row.field_name === 'details');
+    expect(details.map((row) => row.metadata)).toEqual([
+      {
+        changes: [
+          { field: 'type', from: 'person', to: 'organization' },
+          { field: 'company_name', from: null, to: 'Type OOD' },
+        ],
+      },
+    ]);
+  });
+
+  it('a method added as primary is on the history as added and as the new primary (rule 2)', async () => {
+    const contact = await olderContact(`Prim${crypto.randomUUID().slice(0, 8)}`, '0888 107 205');
+
+    await contacts.addContactMethod(contact.id, broker.agencyId, { type: 'phone', value: '0888 107 206', is_primary: true });
+
+    const events = (await history(contact.id)).map((row) => [row.metadata.event, row.metadata.value]).sort();
+    expect(events).toEqual([
+      ['added', '+359888107206'],
+      ['primary', '+359888107206'],
+    ]);
+  });
+
+  it('making the current primary primary again writes nothing and keeps it primary (rule 5)', async () => {
+    const contact = await olderContact(`Same${crypto.randomUUID().slice(0, 8)}`, '0888 107 207');
+
+    await contacts.setPrimaryContactMethod(contact.contact_methods[0].id, contact.id, broker.agencyId);
+
+    expect(await history(contact.id)).toEqual([]);
+    const reloaded = await contacts.getById(contact.id, broker.agencyId);
+    expect(reloaded?.contact_methods.map((m) => m.is_primary)).toEqual([true]);
+  });
+
+  it('a member cannot move a contact created_at, so the creation window cannot hide a method (A2)', async () => {
+    const contact = await contacts.create(broker.agencyId, broker.userId, {
+      type: 'person',
+      first_name: `Clock${crypto.randomUUID().slice(0, 8)}`,
+      contact_methods: [],
+    });
+    cleanup.track('contacts', contact.id);
+
+    await broker.db
+      .from('contacts')
+      .update({ created_at: new Date(Date.now() + 86_400_000).toISOString() })
+      .eq('id', contact.id);
+
+    const { data } = await adminClient().from('contacts').select('created_at').eq('id', contact.id).single();
+    expect(data?.created_at).toBe(contact.created_at);
+  });
 });

@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 77th migration
-(`20261128000002_contact_method_history.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 78th migration
+(`20261128000003_contact_history_review_fixes.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -300,7 +300,10 @@ INSERT OR DELETE OR UPDATE OF `is_primary`): `metadata = { event: added | remove
 value, label }`, so a removed number stays readable. Silent: during a merge; a `DELETE` whose
 contact is gone (cascade, import revert); an `INSERT` within 60 seconds of the contact's
 `created_at` (methods saved with a new contact, or by an import in the same transaction, A2); a
-method losing primary (only the one that becomes primary writes). `describeAudit` reads it as the
+method losing primary (only the one that becomes primary writes; one inserted as primary writes
+`added` then `primary`). `contacts.created_at` can't be changed through the API
+(`trg_keep_contact_created_at` keeps the old value for `authenticated` and `anon`), so the window
+can't be moved to hide a method. `describeAudit` reads it as the
 `contactMethod` kind; phones are shown grouped (`formatPhoneForDisplay`). An audit row with no
 `performed_by` (an import job, a cron) is shown as "System".
 

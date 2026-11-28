@@ -605,7 +605,8 @@ renames a token (refresh `tokens.json` and this block together).
   with `metadata.changes = [{ field, from, to }]`, as requirements (AD-059). Contact notes and
   inquiry descriptions are `{ field, changed: true }` without text (founder, 2026-11-27). A method
   is `field_change` / `contact_method` with `{ event: added | removed | primary, type, value,
-  label }`; only the method that *becomes* primary writes. An inquiry source is stored by name, so
+  label }`; only the method that *becomes* primary writes (one inserted as primary writes `added`
+  then `primary`). An inquiry source is stored by name, so
   a renamed source keeps the old one.
 - **Noise rules.** A save that changes nothing tracked writes nothing (`display_name` is derived
   and not tracked). `merge_contacts` sets `set_config('app.audit_skip', 'merge', true)` and the
@@ -613,7 +614,9 @@ renames a token (refresh `tokens.json` and this block together).
   whose contact is gone (cascade, import revert) writes nothing. A method inserted within
   **60 seconds** of its contact's `created_at` belongs to the creation and writes nothing: the
   create path inserts the contact then its methods in two requests, and the import inserts both in
-  one transaction (`now()` equals `created_at`). A `create_contact` RPC would change both paths for
+  one transaction (`now()` equals `created_at`). API callers can't change `contacts.created_at`
+  (a BEFORE UPDATE trigger keeps the old value), so the window can't be moved to hide a method.
+  A `create_contact` RPC would change both paths for
   no visible gain (plan answer 1).
 - **Assignment entries carry names.** Deal, property and inquiry assignment rows store
   `old_name`/`new_name` (profile display name) next to `old_email`/`new_email`; `describeAudit`
