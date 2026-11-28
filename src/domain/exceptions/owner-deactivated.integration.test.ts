@@ -1,7 +1,9 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { adminClient, createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
 import { OpportunityService } from '@/domain/opportunities/service';
 import { PropertyService } from '@/domain/properties/service';
+import { TaskService } from '@/domain/tasks/service';
 import { ExceptionsRepository } from './repository';
 
 /**
@@ -11,13 +13,15 @@ import { ExceptionsRepository } from './repository';
  */
 describeServices('Exceptions: owner deactivated against the local stack', () => {
   const cleanup = createRowCleanup();
-  const admin = adminClient();
+  let admin: SupabaseClient;
   let manager: TestSession;
   let leaverId: string;
   let dealId: string;
   let propertyId: string;
+  let aloneTaskId: string;
 
   beforeAll(async () => {
+    admin = adminClient();
     manager = await signInAs('manager@alpha.bg');
     const stamp = Date.now();
 
@@ -55,6 +59,11 @@ describeServices('Exceptions: owner deactivated against the local stack', () => 
         due_at: new Date(Date.now() + 86_400_000).toISOString(), assigned_to: leaverId,
       });
     }
+    // On nothing: no listed row takes it along, so it is a row of its own.
+    aloneTaskId = await insert('tasks', {
+      agency_id: manager.agencyId, title: `Left alone task ${stamp}`, task_type: 'other',
+      due_at: new Date(Date.now() + 86_400_000).toISOString(), assigned_to: leaverId,
+    });
   });
 
   afterAll(async () => {
@@ -62,15 +71,16 @@ describeServices('Exceptions: owner deactivated against the local stack', () => 
     if (leaverId) await admin.auth.admin.deleteUser(leaverId);
   });
 
-  it('lists their open deal, inquiry and property with their name, and counts their pending tasks', async () => {
+  it('lists their open deal, inquiry, property and a task on nothing, with their name, and counts their pending tasks', async () => {
     const data = await new ExceptionsRepository(manager.db).getDashboardData(manager.agencyId);
     const section = data.ownerDeactivated!;
     const mine = section.items.filter((item) => item.owner_id === leaverId);
 
-    expect(mine.map((item) => item.kind).sort()).toEqual(['deal', 'inquiry', 'property']);
+    expect(mine.map((item) => item.kind).sort()).toEqual(['deal', 'inquiry', 'property', 'task']);
     expect(mine.every((item) => item.owner_name === 'Lea Leaver')).toBe(true);
     expect(mine.find((item) => item.kind === 'deal')?.id).toBe(dealId);
-    expect(section.pendingTasks).toBeGreaterThanOrEqual(2);
+    expect(mine.find((item) => item.kind === 'task')).toMatchObject({ id: aloneTaskId, task_link: null });
+    expect(section.pendingTasks).toBeGreaterThanOrEqual(3);
   });
 
   it('skips the section in an agency with no deactivated member', async () => {
@@ -85,6 +95,15 @@ describeServices('Exceptions: owner deactivated against the local stack', () => 
     });
     await expect(new PropertyService(manager.db).reassign(propertyId, manager.agencyId, crypto.randomUUID())).rejects.toMatchObject({
       code: 'properties.errors.assigneeNotMember',
+    });
+  });
+
+  it('reassigns a left-behind task from the section', async () => {
+    const task = await new TaskService(manager.db).reassign(aloneTaskId, manager.agencyId, manager.userId);
+
+    expect(task.assigned_to).toBe(manager.userId);
+    await expect(new TaskService(manager.db).reassign(aloneTaskId, manager.agencyId, crypto.randomUUID())).rejects.toMatchObject({
+      code: 'errors.assignee_not_member',
     });
   });
 

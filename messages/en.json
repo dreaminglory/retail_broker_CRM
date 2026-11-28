@@ -1512,8 +1512,7 @@
       "title": "Owner deactivated",
       "description": "Open work still assigned to someone who can no longer sign in",
       "tasks": "{count, plural, =0 {no pending tasks} one {# pending task} other {# pending tasks}}",
-      "empty": "Nothing is left with deactivated members.",
-      "kinds": { "deal": "Deal", "inquiry": "Inquiry", "property": "Property" },
+      "kinds": { "deal": "Deal", "inquiry": "Inquiry", "property": "Property", "task": "Task" },
       "owner": "{name} · deactivated",
       "unknownCaller": "Unknown caller",
       "reassignPlaceholder": "Reassign to…"

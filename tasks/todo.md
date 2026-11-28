@@ -257,7 +257,7 @@ blank.
 ## Checkpoint: handover
 - [x] AC-9…AC-11 pass; no per-item emails in Mailpit after a handover
 - [x] typecheck, lint, test, test:db, test:services green
-- [ ] `/review`
+- [x] `/review` (fixes: integration suites skip cleanly; tasks follow inquiries and properties; left-behind tasks are rows)
 
 ## Phase 5: Bulk actions on deals
 

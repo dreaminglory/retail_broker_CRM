@@ -655,9 +655,14 @@ materialized.
   `trg_tasks_follow_deactivated_owner` on `opportunities.assigned_to`, not `OpportunityService`,
   so every path (deal page, Exceptions, bulk change) moves the tasks in the same transaction.
   Unassigning moves nothing; during `deactivate_member` the leaver is still active while deals
-  move, so nothing moves twice.
+  move, so nothing moves twice. *Amended in the Phase 4 review:* the same trigger also runs on
+  `inquiries` and `properties` (`inquiry_id`, `property_id`), so their tasks follow the same way.
 - **"Owner deactivated" on Exceptions** is built like the other sections: direct queries in
   `ExceptionsRepository`, skipped when the agency has no deactivated member (plan answer 3).
+  *Amended in the Phase 4 review:* a pending task that no listed row takes along (on nothing, on
+  a contact, on a closed record, or on a record someone else owns) is a row of its own, with a
+  Reassign (`TaskService.reassign`, active members only). The section is left out once nothing is
+  left, so it can always be cleared and doesn't stay up for good after a "Keep it with them".
 - **No per-item emails.** Assignment emails are sent by Server Actions via `notify-after.ts`,
   never by triggers; the handover and bulk actions don't call it. The daily digest is the notice
   (A5).

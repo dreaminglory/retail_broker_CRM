@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { adminClient, createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
 import { MemberRepository } from './repository';
@@ -45,11 +46,12 @@ describeServices('MemberService.getOpenWork against the local stack', () => {
 
 describeServices('MemberRepository.getDeactivatedNames against the local stack', () => {
   const cleanup = createRowCleanup();
-  const admin = adminClient();
+  let admin: SupabaseClient;
   let owner: TestSession;
   let goneId: string;
 
   beforeAll(async () => {
+    admin = adminClient();
     owner = await signInAs('owner@alpha.bg');
     const stamp = Date.now();
     const { data, error } = await admin.auth.admin.createUser({

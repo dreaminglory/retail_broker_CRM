@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(28);
+SELECT plan(31);
 
 -- data-history (AD-068): deactivate_member hands a leaver's open work to another member in one
 -- transaction. Setup as the superuser. Ids: 108 + kind + n.
@@ -231,6 +231,46 @@ SELECT is(
   (SELECT assigned_to FROM tasks WHERE id = '00000000-0000-0000-0000-108700000007'),
   '00000000-0000-0000-0000-108000000003'::uuid,
   'unassigning moves no task'
+);
+
+-- ── Section 5: tasks follow an inquiry or property reassigned from a deactivated owner ──
+-- User 5 was deactivated before this module; their inquiry and property kept their tasks.
+RESET ROLE;
+INSERT INTO inquiries (id, agency_id, assigned_to, status, caller_name) VALUES
+  ('00000000-0000-0000-0000-108500000004', '00000000-0000-0000-0000-10810000000a', '00000000-0000-0000-0000-108000000005', 'new', 'Gone caller');
+INSERT INTO properties (id, agency_id, code, type, settlement_id, assigned_to, status) VALUES
+  ('00000000-0000-0000-0000-108600000003', '00000000-0000-0000-0000-10810000000a', 3, 'garage', (SELECT id FROM settlements ORDER BY id LIMIT 1), '00000000-0000-0000-0000-108000000005', 'active');
+INSERT INTO tasks (id, agency_id, inquiry_id, property_id, title, due_at, task_type, assigned_to, status) VALUES
+  ('00000000-0000-0000-0000-108700000008', '00000000-0000-0000-0000-10810000000a', '00000000-0000-0000-0000-108500000004', NULL, 'Gone call back', now() + interval '1 day', 'call', '00000000-0000-0000-0000-108000000005', 'pending'),
+  ('00000000-0000-0000-0000-108700000009', '00000000-0000-0000-0000-10810000000a', NULL, '00000000-0000-0000-0000-108600000003', 'Gone photos', now() + interval '1 day', 'other', '00000000-0000-0000-0000-108000000005', 'pending'),
+  ('00000000-0000-0000-0000-10870000000a', '00000000-0000-0000-0000-10810000000a', NULL, '00000000-0000-0000-0000-108600000003', 'Gone done', now() - interval '1 day', 'other', '00000000-0000-0000-0000-108000000005', 'completed');
+SET ROLE authenticated;
+SELECT pg_temp.as_user('00000000-0000-0000-0000-108000000001');
+
+UPDATE inquiries SET assigned_to = '00000000-0000-0000-0000-108000000002'
+WHERE id = '00000000-0000-0000-0000-108500000004';
+SELECT is(
+  (SELECT assigned_to FROM tasks WHERE id = '00000000-0000-0000-0000-108700000008'),
+  '00000000-0000-0000-0000-108000000002'::uuid,
+  'an inquiry reassigned from a deactivated owner takes their pending task'
+);
+
+UPDATE properties SET assigned_to = '00000000-0000-0000-0000-108000000002'
+WHERE id = '00000000-0000-0000-0000-108600000003';
+SELECT results_eq(
+  $$ SELECT title, assigned_to FROM tasks WHERE property_id = '00000000-0000-0000-0000-108600000003' ORDER BY title $$,
+  $$ VALUES ('Gone done'::text, '00000000-0000-0000-0000-108000000005'::uuid),
+            ('Gone photos', '00000000-0000-0000-0000-108000000002'::uuid) $$,
+  'a property reassigned from a deactivated owner takes their pending task; the completed one stays'
+);
+
+-- An active owner's property reassigned: the task stays with them.
+UPDATE properties SET assigned_to = '00000000-0000-0000-0000-108000000001'
+WHERE id = '00000000-0000-0000-0000-108600000003';
+SELECT is(
+  (SELECT assigned_to FROM tasks WHERE id = '00000000-0000-0000-0000-108700000009'),
+  '00000000-0000-0000-0000-108000000002'::uuid,
+  'tasks stay with an active previous property owner'
 );
 
 RESET ROLE;
