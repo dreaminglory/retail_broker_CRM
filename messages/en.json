@@ -731,6 +731,14 @@
       "viewing": "Viewings",
       "follow_up": "Follow-ups"
     },
+    "week": {
+      "label": "Week",
+      "today": "Today",
+      "prev": "Previous 7 days",
+      "next": "Next 7 days",
+      "dayEmpty": "No tasks on this day.",
+      "dayLabel": "{date} · {count, plural, =0 {no tasks} one {# task} other {# tasks}}"
+    },
     "sections": {
       "overdue": "Overdue",
       "newInquiries": "New Inquiries",

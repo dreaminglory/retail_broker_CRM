@@ -24,7 +24,7 @@ import { cancelTaskSchema, taskSchemas, type TaskSchemas } from './validation';
 import { rescheduleDueAt } from './reschedule';
 import type { TaskListOptions } from './repository';
 import { DomainError } from '@/lib/errors';
-import { DEFAULT_AGENCY_TIMEZONE, getTodayWindows } from '@/lib/time/agency-day';
+import { agencyDayRange, bucketByAgencyDay, DEFAULT_AGENCY_TIMEZONE, getTodayWindows } from '@/lib/time/agency-day';
 
 export type TaskServiceOptions = {
   /** The agency's timezone; due dates without an offset are read in it. */
@@ -73,6 +73,20 @@ export class TaskService {
       this.repo.findPendingDue(agencyId, w.upcoming, assignedTo),
     ]);
     return { overdue, dueToday, upcoming };
+  }
+
+  /**
+   * Pending tasks per agency day for the seven days from `from` (`YYYY-MM-DD`): the week strip
+   * (spec work-views rule 9). One query for due times, bucketed in agency time.
+   */
+  async listWeek(agencyId: string, from: string, assignedTo?: string): Promise<{ date: string; count: number }[]> {
+    const dueAts = await this.repo.findPendingDueAts(agencyId, agencyDayRange(from, this.timezone, 7), assignedTo);
+    return bucketByAgencyDay(dueAts, this.timezone, from);
+  }
+
+  /** Pending tasks due on one agency day, as `listToday` shapes them: a day picked on the strip. */
+  async listDay(agencyId: string, day: string, assignedTo?: string): Promise<Task[]> {
+    return this.repo.findPendingDue(agencyId, agencyDayRange(day, this.timezone), assignedTo);
   }
 
   /** Active opportunities with no pending task. */

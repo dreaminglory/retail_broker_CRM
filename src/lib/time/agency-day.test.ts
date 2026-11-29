@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { agencyDateKey, getStaleThreshold, getTodayWindows, isDigestTime, parseAgencyLocal, toAgencyLocalInput, todayBucket } from './agency-day';
+import { addDaysToKey, agencyDateKey, agencyDayRange, bucketByAgencyDay, getStaleThreshold, getTodayWindows, isDigestTime, parseAgencyDay, parseAgencyLocal, toAgencyLocalInput, todayBucket, weekWindow } from './agency-day';
 
 const SOFIA = 'Europe/Sofia';
 const utc = (iso: string) => new Date(iso).toISOString();
@@ -122,5 +122,73 @@ describe('isDigestTime', () => {
   it('uses the weekday of the agency, not of UTC', () => {
     expect(isDigestTime('Pacific/Auckland', new Date('2026-01-11T19:30:00Z'))).toBe(true); // Mon 08:30 NZDT
     expect(isDigestTime('Pacific/Auckland', new Date('2026-01-09T19:30:00Z'))).toBe(false); // Sat 08:30 NZDT
+  });
+});
+
+describe('week strip days (spec work-views rule 9, FR-TOD-06)', () => {
+  it('reads ?day= as an agency date, today or later; anything else is today', () => {
+    expect(parseAgencyDay('2026-11-26', '2026-11-23')).toBe('2026-11-26');
+    expect(parseAgencyDay('2026-11-23', '2026-11-23')).toBe('2026-11-23');
+    expect(parseAgencyDay('2026-11-22', '2026-11-23')).toBe('2026-11-23');
+    expect(parseAgencyDay('2026-02-30', '2026-01-10')).toBe('2026-01-10');
+    expect(parseAgencyDay('26.11.2026', '2026-11-23')).toBe('2026-11-23');
+    expect(parseAgencyDay(undefined, '2026-11-23')).toBe('2026-11-23');
+    expect(parseAgencyDay(['2026-11-25', 'x'], '2026-11-23')).toBe('2026-11-25');
+  });
+
+  it('adds calendar days to a date key across month, year and DST changes', () => {
+    expect(addDaysToKey('2026-11-29', 3)).toBe('2026-12-02');
+    expect(addDaysToKey('2026-12-30', 7)).toBe('2027-01-06');
+    expect(addDaysToKey('2026-03-28', 1)).toBe('2026-03-29');
+    expect(addDaysToKey('2026-10-26', -1)).toBe('2026-10-25');
+  });
+
+  it('shows seven days from today and moves by seven, never before this week', () => {
+    expect(weekWindow('2026-11-23', '2026-11-23')).toEqual({
+      days: ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'],
+      prev: null,
+      next: '2026-11-30',
+    });
+    expect(weekWindow('2026-11-29', '2026-11-23').days[0]).toBe('2026-11-23');
+    expect(weekWindow('2026-12-02', '2026-11-23')).toMatchObject({ prev: '2026-11-23', next: '2026-12-07' });
+    expect(weekWindow('2026-12-02', '2026-11-23').days[0]).toBe('2026-11-30');
+  });
+
+  it('gives an agency day as a UTC range: 23 hours in late March, 25 in late October', () => {
+    expect(agencyDayRange('2026-01-15', SOFIA)).toEqual({ from: '2026-01-14T22:00:00.000Z', before: '2026-01-15T22:00:00.000Z' });
+    expect(agencyDayRange('2026-03-29', SOFIA)).toEqual({ from: '2026-03-28T22:00:00.000Z', before: '2026-03-29T21:00:00.000Z' });
+    expect(agencyDayRange('2026-10-25', SOFIA)).toEqual({ from: '2026-10-24T21:00:00.000Z', before: '2026-10-25T22:00:00.000Z' });
+    expect(agencyDayRange('2026-11-23', SOFIA, 7)).toEqual({ from: '2026-11-22T22:00:00.000Z', before: '2026-11-29T22:00:00.000Z' });
+  });
+
+  it('buckets due times by agency-local date across the March change', () => {
+    const counts = bucketByAgencyDay(
+      [
+        '2026-03-28T21:59:00Z', // 23:59 on the 28th (UTC+2)
+        '2026-03-28T22:00:00Z', // 00:00 on the 29th
+        '2026-03-29T20:59:00Z', // 23:59 on the 29th (UTC+3 since 03:00)
+        '2026-03-29T21:00:00Z', // 00:00 on the 30th
+        '2026-03-26T12:00:00Z', // before the window
+        '2026-04-05T12:00:00Z', // after it
+      ],
+      SOFIA,
+      '2026-03-28',
+    );
+    expect(counts).toHaveLength(7);
+    expect(counts.slice(0, 3)).toEqual([
+      { date: '2026-03-28', count: 1 },
+      { date: '2026-03-29', count: 2 },
+      { date: '2026-03-30', count: 1 },
+    ]);
+    expect(counts.reduce((sum, day) => sum + day.count, 0)).toBe(4);
+  });
+
+  it('buckets due times by agency-local date across the October change', () => {
+    const counts = bucketByAgencyDay(
+      ['2026-10-24T20:59:00Z', '2026-10-24T21:00:00Z', '2026-10-25T21:59:00Z', '2026-10-25T22:00:00Z'],
+      SOFIA,
+      '2026-10-24',
+    );
+    expect(counts.slice(0, 3).map((day) => day.count)).toEqual([1, 2, 1]);
   });
 });

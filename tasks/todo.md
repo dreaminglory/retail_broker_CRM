@@ -119,13 +119,13 @@ the selected future day replaces the Днес card with "<Weekday>, <date>"; З�
 selected day.
 
 **Acceptance criteria:**
-- [ ] Seeded tasks today, tomorrow and in 5 days show as dots; day +5 shows its task and keeps Закъсняло (AC-3)
-- [ ] A past or malformed `?day=` falls back to today; Mine/Agency scope applies to the dots
-- [ ] Bucketing is right across both DST changes in Europe/Sofia
+- [x] Seeded tasks today, tomorrow and in 5 days show as dots; day +5 shows its task and keeps Закъсняло (AC-3)
+- [x] A past or malformed `?day=` falls back to today; Mine/Agency scope applies to the dots
+- [x] Bucketing is right across both DST changes in Europe/Sofia
 
 **Verification:**
-- [ ] `npx vitest run src/lib/time src/components/domain/today`
-- [ ] `npm run test:services` (`listWeek` mine vs agency, agency filter)
+- [x] `npx vitest run src/lib/time src/components/domain/today`
+- [x] `npm run test:services` (`listWeek` mine vs agency, agency filter)
 - [ ] Browser: `/today`, then a day ahead, in `bg` and `en`, 1280 and 390 px, against `today.png`
 
 **Dependencies:** Task 4

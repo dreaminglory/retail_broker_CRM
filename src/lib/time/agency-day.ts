@@ -85,3 +85,64 @@ export function isDigestTime(timezone: string, now: Date = new Date()): boolean 
   const weekday = local.getDay();
   return weekday >= 1 && weekday <= 5 && local.getHours() === DIGEST_HOUR;
 }
+
+// ── Week strip (spec work-views rule 9, FR-TOD-06) ───────────────────────────
+// Days are agency-local calendar dates as `YYYY-MM-DD` keys; only `agencyDayRange` and
+// `bucketByAgencyDay` meet the timezone.
+
+const DAY_KEY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** A date key `n` calendar days from `key` (UTC arithmetic on a date, so no DST shift). */
+export function addDaysToKey(key: string, n: number): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** `?day=` as a real date today or later; a missing, malformed or past value is `today`. */
+export function parseAgencyDay(value: string | string[] | null | undefined, today: string): string {
+  const first = Array.isArray(value) ? value[0] : value;
+  const m = first ? DAY_KEY.exec(first) : null;
+  if (!m || addDaysToKey(first!, 0) !== first) return today;
+  return first! >= today ? first! : today;
+}
+
+const WEEK = 7;
+
+/**
+ * The strip's seven days holding `selected`: from today, moved in steps of seven. `prev` is
+ * the first day of the previous seven (null in the current week), `next` of the following.
+ */
+export function weekWindow(selected: string, today: string): { days: string[]; prev: string | null; next: string } {
+  const offset = Math.round((Date.parse(selected) - Date.parse(today)) / 86_400_000);
+  const start = addDaysToKey(today, Math.floor(Math.max(offset, 0) / WEEK) * WEEK);
+  return {
+    days: Array.from({ length: WEEK }, (_, i) => addDaysToKey(start, i)),
+    prev: start === today ? null : addDaysToKey(start, -WEEK),
+    next: addDaysToKey(start, WEEK),
+  };
+}
+
+/** `days` agency days from `key` as a half-open UTC range (23 or 25 hours on a DST day). */
+export function agencyDayRange(key: string, timezone: string, days = 1): { from: string; before: string } {
+  const at = (k: string) => {
+    const [y, m, d] = k.split('-').map(Number);
+    return new Date(new TZDate(y, m - 1, d, timezone).getTime()).toISOString();
+  };
+  return { from: at(key), before: at(addDaysToKey(key, days)) };
+}
+
+/** Pending tasks per agency-local date for the `length` days from `from`; others are ignored. */
+export function bucketByAgencyDay(
+  dueAts: readonly string[],
+  timezone: string,
+  from: string,
+  length = WEEK,
+): { date: string; count: number }[] {
+  const days = Array.from({ length }, (_, i) => ({ date: addDaysToKey(from, i), count: 0 }));
+  const index = new Map(days.map((day, i) => [day.date, i]));
+  for (const dueAt of dueAts) {
+    const i = index.get(agencyDateKey(timezone, new Date(dueAt)));
+    if (i !== undefined) days[i].count += 1;
+  }
+  return days;
+}

@@ -30,8 +30,9 @@ import type { ActiveBroker } from "@/domain/members/types";
 import type { AtRiskOpportunity } from "@/domain/tasks/repository";
 import type { CompleteTaskWithNextInput } from "@/domain/tasks/types";
 import type { ActionResult } from "@/lib/actions";
-import type { TodayScope } from "./today-data";
+import type { TodayScope, TodayScreenData } from "./today-data";
 import { TaskTypeTabs } from "@/components/domain/today/task-type-tabs";
+import { dayKeyToDate, WeekStrip } from "@/components/domain/today/week-strip";
 import { countByType, filterByType, todaySummary, type TaskTypeTab } from "./task-type-filter";
 
 interface TodayPageClientProps {
@@ -46,6 +47,8 @@ interface TodayPageClientProps {
   upcoming: Task[];
   atRisk: AtRiskOpportunity[];
   newInquiries: Inquiry[];
+  week: TodayScreenData["week"];
+  dayTasks: Task[] | null;
   stages: Stage[];
   brokers: ActiveBroker[];
   completeAction: (
@@ -69,6 +72,8 @@ export function TodayPageClient({
   upcoming,
   atRisk,
   newInquiries,
+  week,
+  dayTasks,
   stages,
   brokers,
   completeAction,
@@ -99,17 +104,21 @@ export function TodayPageClient({
     </li>
   );
 
+  // A future day picked on the strip takes the place of Днес; Закъсняло and Без следваща стъпка
+  // stay (spec work-views rule 9). The summary line stays on today (rule 8).
+  const allDay = dayTasks ?? allDueToday;
+
   // The tabs count and filter the task cards on screen, not Без следваща стъпка, the inquiries or
   // the side column (spec work-views rules 10 and 11).
-  const typeCounts = countByType([...allOverdue, ...allDueToday]);
+  const typeCounts = countByType([...allOverdue, ...allDay]);
   const overdue = filterByType(allOverdue, typeTab);
-  const dueToday = filterByType(allDueToday, typeTab);
+  const day = filterByType(allDay, typeTab);
 
   // A call on any task shown here opens its prompt under the row, not as a sheet (spec ui-bright).
-  useClaimPostCallTasks([...overdue, ...dueToday, ...upcoming].map((task) => task.id));
+  useClaimPostCallTasks([...overdue, ...day, ...upcoming].map((task) => task.id));
 
   const totalItems = allOverdue.length + allDueToday.length + newInquiries.length;
-  const hasWork = totalItems > 0 || atRisk.length > 0 || upcoming.length > 0;
+  const hasWork = totalItems > 0 || atRisk.length > 0 || upcoming.length > 0 || dayTasks !== null;
   const hasSide = newInquiries.length > 0 || upcoming.length > 0;
 
   // "7 задачи · 2 закъснели · 2 огледа · 3 сделки без следваща стъпка", zeros left out (rule 8).
@@ -180,9 +189,15 @@ export function TodayPageClient({
           </div>
         </div>
 
+        {!hasWork && (
+          <div className="mb-6">
+            <WeekStrip week={week} />
+          </div>
+        )}
         {hasWork ? (
           <div className={cn("grid items-start gap-6", hasSide && "lg:grid-cols-[minmax(0,1fr)_20rem]")}>
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-6">
+              <WeekStrip week={week} />
               {overdue.length > 0 && (
                 <Section
                   icon={<AlertTriangle className="size-4 text-overdue" />}
@@ -194,13 +209,26 @@ export function TodayPageClient({
                 </Section>
               )}
 
-              {dueToday.length > 0 && (
+              {(day.length > 0 || dayTasks !== null) && (
                 <Section
                   icon={<CalendarCheck className="size-4 text-primary" />}
-                  title={t("sections.dueToday")}
-                  count={dueToday.length}
+                  title={
+                    dayTasks === null
+                      ? t("sections.dueToday")
+                      : format.dateTime(dayKeyToDate(week.selected), {
+                          weekday: "long",
+                          day: "numeric",
+                          month: "long",
+                          timeZone: "UTC",
+                        })
+                  }
+                  count={day.length}
                 >
-                  <ul className="divide-y divide-border">{dueToday.map(renderTask)}</ul>
+                  {day.length > 0 ? (
+                    <ul className="divide-y divide-border">{day.map(renderTask)}</ul>
+                  ) : (
+                    <p className="px-4 py-6 text-center text-body text-muted-foreground sm:px-5">{t("week.dayEmpty")}</p>
+                  )}
                 </Section>
               )}
 
@@ -354,7 +382,7 @@ function Section({
         )}
       >
         {icon}
-        <h2 className="text-section text-ink">{title}</h2>
+        <h2 className="text-section text-ink first-letter:uppercase">{title}</h2>
         <span
           className={cn(
             "rounded-sm px-1.5 py-0.5 text-small font-semibold tabular-nums",
