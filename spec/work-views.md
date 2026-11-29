@@ -180,8 +180,9 @@ exception_snoozes
 
 7. **"Най-важно сега" is one item, chosen by a fixed order:** (a) the oldest `new` inquiry
    assigned to me that has waited longer than the "Unassigned inquiry" threshold; else (b) my most
-   overdue task; else (c) my next task due today; else no card. Ties: the hot deal first, then
-   the earliest `due_at` / `received_at`, then id. The card shows the title, the context line
+   overdue task; else (c) my next task due today; else no card. Within each, the earliest
+   `due_at` / `received_at` wins; a tie on the same time goes to the hot deal, then the id
+   (founder decision 4). The card shows the title, the context line
    (contact · deal or property · time) and the task's own row action (Call opens the phone-loop
    links and prompt; others open the task). Completing or rescheduling it on the card is the same
    action as on its row; the next item takes its place on reload. In agency scope the card is
@@ -426,6 +427,9 @@ Highest score is built first; cut from the bottom.
 2. **"Unassigned inquiry" defaults to 15 minutes.** Until now any unassigned `new` inquiry showed
    on Exceptions at once; an agency can set 0 to keep that.
 3. **Median, not average,** for time to first reply, labelled "Медиана до първи отговор" (A4).
+4. **"Най-важно сега": the most overdue task first** (Phase 2 review). Rule 7's tie order read
+   two ways; the time decides, and a hot deal only breaks a tie on the same time, so a deal
+   being hot never lifts a barely-late task above one late for days.
 
 ## Open questions (for the plan)
 

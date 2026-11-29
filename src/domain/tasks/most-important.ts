@@ -2,7 +2,8 @@
  * "Най-важно сега" on Today (spec work-views rule 7, FR-TOD-08): one item, by a fixed order.
  * (a) My oldest `new` inquiry that has waited longer than the "Unassigned inquiry" threshold;
  * else (b) my most overdue task; else (c) my next task due today; else nothing.
- * Within each, the rule's order: a hot deal first, then the earliest time, then the id.
+ * Within each, the earliest time wins; a hot deal breaks a tie on the same time, then the id
+ * (founder decision 4, 2026-11-29).
  */
 
 import type { Temperature } from '@/domain/opportunities/types';
@@ -30,8 +31,8 @@ type Ranked<X> = { item: X; hot: boolean; at: string };
 function first<X extends { id: string }>(candidates: Ranked<X>[]): X | undefined {
   return [...candidates].sort(
     (a, b) =>
-      Number(b.hot) - Number(a.hot) ||
       a.at.localeCompare(b.at) ||
+      Number(b.hot) - Number(a.hot) ||
       a.item.id.localeCompare(b.item.id),
   )[0]?.item;
 }

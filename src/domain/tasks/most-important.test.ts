@@ -52,13 +52,21 @@ describe('pickMostImportant (spec work-views rule 7, AC-5, FR-TOD-08)', () => {
     expect(picked?.item.id).toBe('late-2');
   });
 
-  it('puts a hot deal first, then the earliest time, then the id', () => {
-    const overdue = [task('b', minutesAgo(600), 'cold-deal'), task('c', minutesAgo(60), 'hot-deal'), task('a', minutesAgo(60), 'hot-deal')];
-    const picked = pickMostImportant(input({ newInquiries: [], overdue, dealTemperature: { 'hot-deal': 'hot', 'cold-deal': 'cold' } }));
-    expect(picked?.item.id).toBe('a');
+  // Founder decision 4 (2026-11-29): the time decides; a hot deal only breaks a tie on the same time.
+  it('keeps the most overdue task first, even against a hot deal', () => {
+    const overdue = [task('hot', minutesAgo(1), 'hot-deal'), task('cold', minutesAgo(60 * 24 * 10), 'cold-deal')];
+    const temperatures = { 'hot-deal': 'hot', 'cold-deal': 'cold' } as const;
+    expect(pickMostImportant(input({ newInquiries: [], overdue, dealTemperature: temperatures }))?.item.id).toBe('cold');
 
-    const dueToday = [task('z', inMinutes(30), 'warm-deal'), task('y', inMinutes(120), 'hot-deal')];
-    expect(pickMostImportant(input({ newInquiries: [], overdue: [], dueToday, dealTemperature: { 'hot-deal': 'hot', 'warm-deal': 'warm' } }))?.item.id).toBe('y');
-    expect(pickMostImportant(input({ newInquiries: [], overdue: [], dueToday }))?.item.id).toBe('z');
+    const dueToday = [task('later-hot', inMinutes(120), 'hot-deal'), task('sooner', inMinutes(30), 'cold-deal')];
+    expect(pickMostImportant(input({ newInquiries: [], overdue: [], dueToday, dealTemperature: temperatures }))?.item.id).toBe('sooner');
+  });
+
+  it('breaks a tie on the same time with the hot deal, then the id', () => {
+    const same = minutesAgo(60);
+    const overdue = [task('b', same, 'cold-deal'), task('c', same, 'hot-deal'), task('a', same, 'warm-deal')];
+    const temperatures = { 'hot-deal': 'hot', 'cold-deal': 'cold', 'warm-deal': 'warm' } as const;
+    expect(pickMostImportant(input({ newInquiries: [], overdue, dealTemperature: temperatures }))?.item.id).toBe('c');
+    expect(pickMostImportant(input({ newInquiries: [], overdue }))?.item.id).toBe('a');
   });
 });
