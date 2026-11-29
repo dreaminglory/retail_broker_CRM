@@ -677,6 +677,78 @@ deactivate members, or receivers ask for a handover email (A5).
 
 ---
 
+### AD-069: Work views are computed on read; inquiry figures leave out imports and unmeasured replies
+**Accepted** (work-views plan, 2026-11-29; `spec/work-views.md`, founder decisions 1 and 3).
+- **Nothing is stored.** The inquiry tiles, the Today week strip, type tabs and "Най-важно сега",
+  and the Exceptions tiles, chips and by-broker counts are computed when the page loads from
+  tables that exist. No counter columns, materialised views or cron. Agency-local days come from
+  `src/lib/time/agency-day.ts`.
+- **The four inquiry figures** (FR-INQ-18, FR-INQ-19), agency-wide for every member, never
+  following the list's filters, all with `import_job_id IS NULL` (an import's `received_at` is
+  historical): *new today* (`received_at ≥` agency midnight, subline: still `new`); *median time
+  to first reply* over the last 30 agency days, only rows with `contacted_at IS NOT NULL` (a NULL
+  is unmeasured, never an instant reply), against the "Unassigned inquiry" threshold as the
+  target; *waiting > 1 h* (`new`, `received_at < now − 1 h`, subline: the longest waiter and their
+  source); *conversion* over 30 days (`converted` ÷ all; joins count, AD-061). The maths is a pure
+  `deskKpis(rows, now, timezone)`; one query loads the 30-day rows.
+- **Median, not average** (founder decision 3, A4): one weekend inquiry would skew an average.
+- **Caller matches come from one known contact only** (founder decision 1, FR-INQ-20): the
+  inquiry's `contact_id`, the converted deal for a `converted` inquiry, else the one active
+  contact whose phone/email equals the normalised caller phone/email (`findCallerContact`, one
+  indexed query on `contact_methods`, no trigram: plan answer 2). Zero or two-plus contacts, or a
+  dismissed inquiry, show nothing. Up to two `active`/`nurture` buyer/tenant deals with a
+  requirement, newest first, three matches each from `MatchingService.forOpportunity` (AD-060).
+  No criteria on the inquiry before `lead-flow`.
+**Why:** the figures are cheap at pilot scale (a few hundred inquiries a month) and can't drift
+from the rows; a known caller's deal is the only criteria the inquiry has until it is parsed.
+**Revisit if:** a figure misses the FR-LST-08 budget on the volume seed, or `lead-flow` adds
+parsed criteria to the inquiry.
+
+### AD-070: Exception rules are per-agency rows over defaults in code
+**Accepted** (work-views plan, 2026-11-29; `spec/work-views.md`, founder decision 2).
+- **`exception_rules`** (PK `agency_id, rule_key`): `enabled`, `threshold`, `severity`,
+  `updated_by`, `updated_at`, written only when an owner or manager saves `/settings/rules`
+  (upsert of all five rows, no RPC). RLS: members read, owner/manager insert/update, no delete.
+- **Defaults live once in `src/domain/exceptions/rules.ts`**, with each rule's unit and range;
+  `resolveRules(rows)` fills a missing row with its default, so an agency with no rows behaves as
+  before. No seed rows and no change to `create_agency_with_owner`.
+- The five rules: `unassigned_inquiry` (minutes, **15**, 0–1,440, critical), `deal_no_next_action`
+  (no threshold, attention), `deal_stale` (days, 7, 1–90, attention), `overdue_tasks` (days, 0,
+  0–30, attention), `owner_deactivated` (no threshold, critical, **always on**: a `CHECK`, as it
+  is AD-068's safety net). Workload stays an information section, not a rule.
+- **"Unassigned inquiry" defaults to 15 minutes** (founder decision 2): until now any unassigned
+  `new` inquiry showed at once; an agency sets 0 to keep that. The inquiry desk's target reads the
+  same rule, through `resolveRules([])` until the table exists (Task 7).
+- Thresholds that bound time narrow rows in the query; a disabled rule skips its query; severity,
+  order and the rest are applied in a pure view model (plan answer 1).
+**Why:** one place for defaults keeps an agency that never opens settings on the documented
+behaviour, and per-key `CHECK`s keep a bad save out of the data.
+**Revisit if:** agencies ask for rules beyond the five (A6), per-rule recipients, or a history of
+rule changes.
+
+### AD-071: Snoozes are append-only rows on deal items, read only by Exceptions
+**Accepted** (work-views plan, 2026-11-29; `spec/work-views.md`).
+- **`exception_snoozes`**: `rule_key` (`deal_no_next_action` or `deal_stale` only), composite FK
+  to the deal with `CASCADE`, `snoozed_by`, `snoozed_until` (> `created_at`, ≤ 31 days),
+  optional reason (≤ 200), `ended_at` / `ended_by` for "Върни сега" or a replacing snooze. An item
+  is snoozed while a row has `ended_at IS NULL` and `snoozed_until > now()`.
+- **Writes go through two RPCs**, `snooze_exception` (ends any open snooze on that deal, then
+  inserts, in one transaction) and `end_exception_snooze`, `SECURITY INVOKER`, owner/manager only;
+  RLS lets owner/manager read, no direct writes, no delete.
+- **Never on a critical rule**: the RPC refuses when the rule's saved severity is `critical`; with
+  no saved row both deal rules default to `attention` (pinned by a Vitest test against
+  `rules.ts`). Setting a rule to critical shows its snoozed items again.
+- `snoozed_until` is the agency midnight that starts the chosen date.
+- **Exceptions only.** Today, the deal list, Smart Lists and the daily digest never read snoozes;
+  the Отложени tile and list always show them (A2). A deal that gets and loses a task during the
+  snooze stays snoozed until the date (A3).
+**Why:** a manager needs "waiting for the client until Friday" without the item going away for
+good; an end date and a visible list keep the snooze from hiding neglect.
+**Revisit if:** snoozed deals often still have no next action when the snooze ends (A2), or
+managers ask to snooze inquiries or tasks.
+
+---
+
 ## Retired
 
 Kept so old references resolve: AD-003 (English first: replaced by AD-031), AD-005 and AD-011

@@ -22,12 +22,12 @@ on each of the next 7 days covering `call`, `viewing`, `follow_up` and `meeting`
 with no next action and `updated_at` 10 days ago.
 
 **Acceptance criteria:**
-- [ ] AD-069, AD-070 and AD-071 are in the log, citing the spec and the plan's three answers
-- [ ] `npx supabase db reset` loads the new seed; the existing pgTAP, service and E2E suites still pass
-- [ ] The broker's Today shows tasks on several of the next 7 days (Upcoming section, before Task 5)
+- [x] AD-069, AD-070 and AD-071 are in the log, citing the spec and the plan's three answers
+- [x] `npx supabase db reset` loads the new seed; the existing pgTAP, service and E2E suites still pass
+- [x] The broker's Today shows tasks on several of the next 7 days (Upcoming section, before Task 5)
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db`, `npm run test:services`, `npm run test:e2e`
+- [x] `npx supabase db reset`, `npm run test:db`, `npm run test:services`, `npm run test:e2e`
 
 **Dependencies:** None
 **Files likely touched:** `docs/decisions-log.md`, `supabase/seed.sql`
