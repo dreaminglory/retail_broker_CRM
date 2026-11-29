@@ -184,7 +184,7 @@ run through `20261119000002`. `ui-bright` is Done (2026-11-27, `spec/ui-bright.m
 `docs/archive/ui-bright-plan.md`); no migrations. `go-live` is deferred (founder, 2026-11-27).
 `data-history` is Done (2026-11-28, `spec/data-history.md`, plan in
 `docs/archive/data-history-plan.md`); its migrations run through `20261128000012`.
-Next: `/spec` for the next Planned module in §3.
+Next: `spec/work-views.md` (drafted 2026-11-29) waits for founder approval, then `/plan`.
 
 ## 6. Pilot evidence
 
