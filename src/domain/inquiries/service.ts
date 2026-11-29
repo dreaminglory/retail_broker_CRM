@@ -26,6 +26,15 @@ import { ProfileRepository } from '../profiles/repository';
 import { fallbackAuthor, profileToAuthor } from '../timeline/service';
 import type { TimelineAudit } from '../timeline/types';
 import type { InquiryListOptions } from './repository';
+import type { CallerMatchGroup } from './types';
+import type { Locale } from '@/i18n/config';
+import { MatchingService } from '../matching/service';
+import { callerSource, findCallerContact } from './caller-contact';
+import { deskKpis, deskWindowStart, type DeskKpis } from './desk-kpis';
+
+/** Most of a caller's deals the inquiry panel shows matches for, and matches per deal (rule 1). */
+export const CALLER_MATCH_DEALS = 2;
+export const CALLER_MATCHES_PER_DEAL = 3;
 
 /** An inquiry after a change, and who had it before, so a caller can tell if the assignee moved. */
 export type InquiryChange = { inquiry: Inquiry; previousAssignee: string | null };
@@ -69,6 +78,52 @@ export class InquiryService {
       const author = profile ? profileToAuthor(profile) : row.performed_by ? fallbackAuthor(row.performed_by) : null;
       return { ...row, author };
     });
+  }
+
+  /**
+   * The inquiry desk's four figures (FR-INQ-18, FR-INQ-19, AD-069): agency-wide, imports left
+   * out, never following the list's filters (rule 4).
+   */
+  async getDeskKpis(agencyId: string, timezone: string, now: Date = new Date()): Promise<DeskKpis> {
+    const rows = await this.repo.findDeskKpiRows(agencyId, deskWindowStart(now, timezone).toISOString());
+    return deskKpis(rows, now, timezone);
+  }
+
+  /**
+   * The top matching properties for the caller's open buyer or tenant deals (FR-INQ-20, spec
+   * work-views rules 1–3, AD-069): only for one known contact, or the deal a converted inquiry
+   * went to. Deals with no matches are left out; an empty list means the panel shows nothing.
+   */
+  async findCallerMatches(inquiry: Inquiry, agencyId: string, locale: Locale): Promise<CallerMatchGroup[]> {
+    const source = callerSource(inquiry);
+    if (source.kind === 'none') return [];
+
+    let by: { contactId: string } | { opportunityId: string };
+    if (source.kind === 'deal') by = { opportunityId: source.opportunityId };
+    else if (source.kind === 'contact') by = { contactId: source.contactId };
+    else {
+      const contactId = await findCallerContact(this.db, agencyId, { phone: inquiry.caller_phone, email: inquiry.caller_email });
+      if (!contactId) return [];
+      by = { contactId };
+    }
+
+    const deals = await this.repo.findCallerDeals(agencyId, by, CALLER_MATCH_DEALS);
+    const matching = new MatchingService(this.db);
+    const groups = await Promise.all(
+      deals.map(async (deal) => {
+        const page = await matching.forOpportunity(deal.id, agencyId, locale, { pageSize: CALLER_MATCHES_PER_DEAL });
+        return {
+          opportunityId: deal.id,
+          title: deal.title,
+          type: deal.type,
+          budgetMin: deal.budget_min,
+          budgetMax: deal.budget_max,
+          total: page.total,
+          matches: page.rows,
+        };
+      }),
+    );
+    return groups.filter((group) => group.matches.length > 0);
   }
 
   // ── Mutations ─────────────────────────────────────────────────────────────

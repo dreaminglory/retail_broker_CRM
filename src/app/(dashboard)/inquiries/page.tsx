@@ -1,4 +1,5 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Locale } from "@/i18n/config";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { InquiryService } from "@/domain/inquiries/service";
 import { LeadSourceRepository } from "@/domain/lead-sources/repository";
@@ -11,6 +12,7 @@ import { InquiriesPageClient } from "./inquiries-page-client";
 import { FreshNowProvider } from "@/lib/i18n/fresh-now-provider";
 import { getAgencySettings } from "@/domain/agencies/settings";
 import { SmartListService } from "@/domain/smart-lists/service";
+import { ExceptionRulesRepository } from "@/domain/exceptions/rules-repository";
 
 export async function generateMetadata() {
   const t = await getTranslations("Metadata");
@@ -67,7 +69,8 @@ export default async function InquiriesPage({
   const viewer = { userId: user!.id, agencyId, role: membership?.role ?? "" };
   // Master-detail (spec ui-bright): the list always loads; `?id=` adds the selected inquiry for
   // the panel, through the same lookup the deep link used (agency-scoped; unknown → no panel).
-  const [paged, byId, leadSources, stages, brokers, settings, editingList] = await Promise.all([
+  const settingsLoad = getAgencySettings(agencyId);
+  const [paged, byId, leadSources, stages, brokers, settings, editingList, deskKpis, rules] = await Promise.all([
     loadPage(page, PAGE_SIZE, (offset, limit) =>
       new InquiryService(supabase).listPage(agencyId, {
         search: search || undefined,
@@ -80,18 +83,26 @@ export default async function InquiriesPage({
     new LeadSourceRepository(supabase).findActive(agencyId),
     new StageRepository(supabase).findActive(agencyId),
     new MemberRepository(supabase).getActiveBrokers(agencyId),
-    getAgencySettings(agencyId),
+    settingsLoad,
     params.list ? new SmartListService(supabase).findEditable(viewer, params.list, "inquiry") : null,
+    // The desk figures: agency-wide, never following the list's filters (spec work-views rule 4).
+    settingsLoad.then(({ timezone }) => new InquiryService(supabase).getDeskKpis(agencyId, timezone)),
+    new ExceptionRulesRepository(supabase).resolve(agencyId),
   ]);
+  // The target is the agency's "Unassigned inquiry" rule (AD-070), saved or default.
+  const targetMinutes = rules.unassigned_inquiry.threshold;
 
   const inquiries = paged.rows;
   // The list row when the selection is on this page: it carries the call summary (last call,
   // pending retry) that the single lookup doesn't.
   const selected = (byId && inquiries.find((i) => i.id === byId.id)) ?? byId;
   const withSelected = selected && !inquiries.some((i) => i.id === selected.id) ? [...inquiries, selected] : inquiries;
-  const [{ inactiveAssigneeNames, joinedDeals }, history] = await Promise.all([
+  // The caller's matches load for the selected inquiry only (AD-069, plan answer 2).
+  const locale = (await getLocale()) as Locale;
+  const [{ inactiveAssigneeNames, joinedDeals }, history, callerMatches] = await Promise.all([
     loadInquiryRowContext(supabase, agencyId, withSelected, brokers),
     selected ? new InquiryService(supabase).getHistory(selected.id, agencyId) : [],
+    selected ? new InquiryService(supabase).findCallerMatches(selected, agencyId, locale) : [],
   ]);
 
   // A fresh `now` per render: relative times match between the server and hydration.
@@ -102,6 +113,9 @@ export default async function InquiriesPage({
           inquiries={inquiries}
           selected={selected}
           history={history}
+          callerMatches={callerMatches}
+          deskKpis={deskKpis}
+          targetMinutes={targetMinutes}
           pageInfo={paged.info}
           leadSources={leadSources}
           stages={stages}

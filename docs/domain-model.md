@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 88th migration
-(`20261129000001_bulk_and_handover_hardening.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 91st migration
+(`20261129000006_snooze_window_dst.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -63,8 +63,13 @@ flowchart LR
   subgraph S[Smart lists]
     smart_lists
   end
+  subgraph X[Exception rules]
+    exception_rules
+    exception_snoozes
+  end
+  opportunities -->|snoozed on Exceptions| exception_snoozes
 
-  T -->|agency_id on every row| I & P & H & M & N & R & Q & S
+  T -->|agency_id on every row| I & P & H & M & N & R & Q & S & X
   opportunities -->|buyer or tenant search| requirements
   requirement_locations -->|settlement, area| areas
   contacts -->|party of| property_parties
@@ -695,6 +700,55 @@ erDiagram
   can never differ from its list. The filter's `sort` is dropped first: a count never needs it. Bad input raises i18n keys (`smartLists.errors.invalidLists`,
   `invalidEntity`, `tooManyLists` for more than 100 lists), never SQL text.
 
+### 2.11 Exception rules and snoozes
+
+`spec/work-views.md`, AD-070, AD-071. **Built** (module `work-views`): the rules driving
+Exceptions, their settings screen (`/settings/rules`, which upserts all five rows at once with
+`saveExceptionRulesAction`, `exceptionRulesSchema` checking each range) and snoozing a deal item.
+
+```mermaid
+erDiagram
+  agencies ||--o{ exception_rules : has
+  exception_rules {
+    uuid agency_id PK "with rule_key"
+    text rule_key PK "unassigned_inquiry | deal_no_next_action | deal_stale | overdue_tasks | owner_deactivated"
+    boolean enabled "owner_deactivated always true"
+    int threshold "minutes or days per rule, 0 when none"
+    text severity "critical | attention | info"
+    uuid updated_by "the saver, auth.uid()"
+    timestamptz updated_at
+  }
+  opportunities ||--o{ exception_snoozes : "snoozed (CASCADE)"
+  exception_snoozes {
+    text rule_key "deal_no_next_action | deal_stale"
+    uuid snoozed_by "auth.uid()"
+    timestamptz snoozed_until "after created_at, within 31 days 1 hour"
+    text reason "0-200"
+    timestamptz ended_at "Върни сега or replaced; set once"
+    uuid ended_by
+  }
+```
+
+- **A missing row is the rule's default**, defined once in `src/domain/exceptions/rules.ts`
+  (`RULE_DEFINITIONS`, `resolveRules`): Unassigned inquiry 15 min critical (0–1,440); Deal
+  without next step, no threshold, attention; Stale deal 7 days attention (1–90); Overdue tasks
+  0 days attention (0–30); Owner deactivated, no threshold, critical, always on. No seed, nothing
+  in `create_agency_with_owner`. Rows are written when an owner or manager saves the settings.
+- **Access:** members read their agency's rows (the inquiry desk target and Today's card read
+  the inquiry threshold); owners and managers insert and update, in their own name
+  (`updated_by = auth.uid()`); no DELETE (a rule is switched off with `enabled = false`). Not
+  audited: the screen shows the last `updated_by` / `updated_at`.
+- **Snoozes** (`exception_snoozes`, AD-071): a deal item snoozed until the agency midnight that
+  starts the chosen date (tomorrow to day +31; the database allows 31 days and 1 hour, which day +31
+  can reach across the October clock change). In force while `ended_at` is null and
+  `snoozed_until > now`; one open per deal (partial unique index), so it applies to whichever deal
+  section holds the deal, and `snooze_exception` ends the open one before inserting. Never on a
+  rule saved as `critical` (insert trigger; a missing rule row is `attention`), and the view
+  ignores a snooze while its section is critical. Owners and managers read and write
+  (`SECURITY INVOKER` RPCs over RLS, column grants and triggers that hold for direct writes too);
+  no DELETE, rows go with the deal. **Read by Exceptions only**: Today, the deal list, Smart Lists
+  and the digest never read it (`snooze-boundary.test.ts`).
+
 ---
 
 ## 3. Lifecycles
@@ -894,16 +948,55 @@ see their own.
 
 The ranges are half-open and contiguous (`getTodayWindows`), so a task is in one section only.
 
-**Exceptions** (`/exceptions`, owner/manager only):
+Planning aids (module `work-views`, AD-069), computed on read, nothing stored:
 
-| Section | Definition |
+- **Week strip** (`?day=`): seven agency days from today with dots for my pending tasks
+  (`TaskService.listWeek`, `bucketByAgencyDay`); a future day replaces Due today with that
+  day's tasks, Overdue and At risk stay. A past or malformed day falls back to today.
+- **Task-type tabs** (`?type=call|viewing|follow_up`): count and filter the task cards on screen
+  (Overdue and Due today, or the selected day); `meeting`, `email` and `other` only under All.
+- **"Най-важно сега"** (`pickMostImportant`): one item, in this order: a `new` inquiry waiting
+  over the `unassigned_inquiry` threshold, the most overdue task, the next task today; within
+  each the earliest wins, then a hot deal, then the id. Mine scope and today only.
+
+**Inquiry desk** (`/inquiries`, `deskKpis`): over the agency, not the list's filter, imports
+(`import_job_id`) left out: new today (and still `new`), the median minutes to first reply over
+30 agency days (non-null `contacted_at` only), waiting `new` over 1 hour with the longest waiter,
+and conversion over 30 days. The target is the `unassigned_inquiry` threshold. The selected
+inquiry's panel shows matching properties when its caller resolves (`callerSource`,
+`findCallerContact`): a converted inquiry's deal, else the linked contact, else the one active
+contact with the exact phone or email (none when two match); then up to two of their open buyer
+or tenant deals with a requirement, three matches each (`MatchingService.forOpportunity`).
+Dismissed inquiries show none.
+
+**Exceptions** (`/exceptions`, owner/manager only). Each section is a rule (§2.11, AD-070): a
+rule that is off skips its query and hides its card; thresholds narrow the rows in the query
+(`exceptionWindows`); severity sets the card's pill and tone and the order (critical, attention,
+info, then the order below) in the pure `buildExceptionsView`, which also moves snoozed deal rows
+(§2.11) out of the count into the section's "Отложени" list. Each card states its rule
+("Правило: непоето над 15 мин") and links to `/settings/rules#<rule_key>`.
+
+The view also counts **open rows**: a deal, an inquiry, a property, a task left by a deactivated
+member, or one broker's overdue count; snoozed deals and Workload are not counted. From them come
+the tiles (critical, open across N rules, snoozed until the latest date, the oldest dated row),
+the chips per kind (owner-deactivated rows under their own kind) and the by-broker panel (most
+first, "Без отговорник" last for unassigned inquiries and ownerless deals). Filters, all in the
+URL: `?mine=1` keeps my rows (no unassigned inquiries) and narrows everything, the panel too;
+`?broker=<id>|none` narrows the sections, tiles and chips (an id not in the panel shows all);
+`?kind=` narrows the sections only.
+
+| Section (rule) | Definition |
 |---|---|
-| Unassigned inquiries | `status = 'new'` and `assigned_to` null |
+| Unassigned inquiries (`unassigned_inquiry`) | `status = 'new'`, `assigned_to` null and `received_at` older than the threshold (default 15 min; 0 = every one) |
 | Owner deactivated | `active` deals, `new`/`contacted` inquiries and `active` properties whose `assigned_to` has a `deactivated` membership in the agency, plus their `pending` tasks that no listed row takes along (on nothing, a contact, a closed record, or a record someone else owns), each with a Reassign (active members only); the header counts all their `pending` tasks. Null (one query) when nobody is deactivated or nothing is left (AD-068, FR-TEM-10) |
-| Overdue tasks by broker | count of `pending` tasks with `due_at < now`, most overdue first |
-| At risk | `active` opportunities with `next_action_at` null, updated within 7 days |
-| Stale | same, but not updated for 7+ days |
-| Workload | active opportunities and pending tasks per broker |
+| Overdue tasks by broker (`overdue_tasks`) | count of `pending` tasks with `due_at` more than the threshold in days before now (default 0: past due), most overdue first |
+| At risk (`deal_no_next_action`) | `active` opportunities with `next_action_at` null, updated since the stale bound (all of them when Stale is off) |
+| Stale (`deal_stale`) | same, but not updated since agency midnight N days back (default 7) |
+| Workload | active opportunities and pending tasks per broker; information, not a rule, always last |
+
+The Owner deactivated row above is the `owner_deactivated` rule, which can't be switched off.
+Since the 15-minute default, Exceptions shows fewer unassigned inquiries than the digest and the
+built-in "Unassigned inquiries" list, which count every one (an agency can set 0).
 
 **Daily digest** (`src/domain/notifications`): the recipient's own Overdue, Due today and New
 inquiries, as on Today. Owners and managers also get two agency counts, as on Exceptions:
@@ -998,6 +1091,8 @@ The "Enforced by" column tells you which layer to change and test.
 | S1 | A personal smart list is seen and changed by its creator only, a manager included; only owners and managers can insert or update to `shared = true`; a shared list is changed or deleted by owners and managers only; only the creator can unshare (AD-062) | RLS policies on `smart_lists` (`WITH CHECK` on update: `shared OR created_by = auth.uid()`) + `090-smart-lists.sql`, `095-smart-list-review-fixes.sql`; `requireRole()` in the share actions and `canEditList` / `shareState` in `SmartListService` |
 | S2 | A smart list's `agency_id`, `created_by` and `entity` never change; `entity` is `opportunity` or `inquiry`; the name is 1–60 characters and unique per member ignoring case | trigger `smart_lists_immutable`, `CHECK`s, unique index `uq_smart_lists_member_name` + `090-smart-lists.sql` |
 | S3 | A member holds at most 50 smart lists, at most 5 of them opportunity lists with `has_new_matches` | triggers `smart_lists_limit` (`smartLists.errors.limit`) and `smart_lists_match_limit` (`smartLists.errors.matchListLimit`) + `090-smart-lists.sql`, `095-smart-list-review-fixes.sql` |
+| X1 | Exception rules: one row per agency and rule key, read by members, written by owners and managers in their own name, never deleted; thresholds within each rule's range, `owner_deactivated` always enabled; a missing row is the default from `rules.ts`, and an out-of-range or unknown value read back falls back to it (AD-070) | PK, `CHECK`s and RLS on `exception_rules` + `110-work-views.sql` §1; `resolveRules` + `rules.test.ts`, `rules.integration.test.ts` |
+| X2 | A snooze is on a deal item only (`deal_no_next_action` / `deal_stale`), never on a rule saved as critical, runs from after now to day +31 (at most 31 days and 1 hour, for the October clock change), holds a reason of at most 200 characters, is one open per deal, ends once (by the caller, at now), and is written and read by owners and managers of the deal's agency only; it touches Exceptions only (AD-071) | composite FK, `CHECK`s, `uq_exception_snoozes_open`, triggers `exception_snoozes_insert` / `exception_snoozes_end`, RLS and column grants on `exception_snoozes` + `110-work-views.sql` §2; `snoozeSchema` / `snoozeDateError`; `snooze-boundary.test.ts` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |

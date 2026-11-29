@@ -129,6 +129,22 @@ export class TaskRepository {
    * Pending tasks due in the half-open range [from, before), soonest first.
    * Today's sections come from `getTodayWindows`, so each task is in one only.
    */
+  /** Due times only of pending tasks in a range: the week strip's dots (plan work-views answer 3). */
+  async findPendingDueAts(agencyId: string, range: { from: string; before: string }, assignedTo?: string): Promise<string[]> {
+    let query = this.db
+      .from('tasks')
+      .select('due_at')
+      .eq('agency_id', agencyId)
+      .eq('status', 'pending')
+      .gte('due_at', range.from)
+      .lt('due_at', range.before);
+    if (assignedTo) query = query.eq('assigned_to', assignedTo);
+
+    const { data, error } = await query;
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch tasks: ${error.message}`);
+    return (data ?? []).map((row) => row.due_at as string);
+  }
+
   async findPendingDue(
     agencyId: string,
     range: { from?: string; before: string },

@@ -11,6 +11,10 @@ import type { AtRiskOpportunity } from "@/domain/tasks/repository";
 import { InquiryService } from "@/domain/inquiries/service";
 import type { Inquiry } from "@/domain/inquiries/types";
 import { getAgencySettings } from "@/domain/agencies/settings";
+import { agencyDateKey, parseAgencyDay, weekWindow } from "@/lib/time/agency-day";
+import { OpportunityRepository } from "@/domain/opportunities/repository";
+import { ExceptionRulesRepository } from "@/domain/exceptions/rules-repository";
+import { pickMostImportant, type MostImportant } from "@/domain/tasks/most-important";
 
 export type TodayScope = "mine" | "agency";
 
@@ -23,6 +27,18 @@ export type TodayScreenData = {
   upcoming: Task[];
   atRisk: AtRiskOpportunity[];
   newInquiries: Inquiry[];
+  /** The week strip (spec work-views rule 9): agency dates as `YYYY-MM-DD`. */
+  week: {
+    today: string;
+    selected: string;
+    days: { date: string; count: number }[];
+    prev: string | null;
+    next: string;
+  };
+  /** The tasks of a future day picked on the strip, in place of Днес; null on today. */
+  dayTasks: Task[] | null;
+  /** "Най-важно сега" (rule 7): mine, on today only; null in Agency scope or when nothing waits. */
+  mostImportant: MostImportant<Inquiry, Task> | null;
 };
 
 /** Owners and managers can switch Today to the whole agency (AD-044). */
@@ -36,7 +52,8 @@ export function canSwitchTodayScope(role: string): boolean {
  */
 export async function loadTodayScreenData(
   { supabase, userId, agencyId, role }: AuthContext,
-  requested?: string
+  requested?: string,
+  requestedDay?: string
 ): Promise<TodayScreenData> {
   const scope: TodayScope = requested === "agency" && canSwitchTodayScope(role) ? "agency" : "mine";
   const assignedTo = scope === "mine" ? userId : undefined;
@@ -45,11 +62,48 @@ export async function loadTodayScreenData(
   const taskService = new TaskService(supabase, { timezone });
   const inquiryService = new InquiryService(supabase);
 
-  const [tasks, atRisk, newInquiries] = await Promise.all([
+  // An invalid or past `?day=` is today; the strip shows the seven days holding it.
+  const today = agencyDateKey(timezone);
+  const selected = parseAgencyDay(requestedDay, today);
+  const { days, prev, next } = weekWindow(selected, today);
+
+  const [tasks, atRisk, newInquiries, counts, dayTasks] = await Promise.all([
     taskService.listToday(agencyId, assignedTo),
     taskService.listAtRisk(agencyId, assignedTo),
     inquiryService.list(agencyId, { status: "new", assignedTo }),
+    taskService.listWeek(agencyId, days[0], assignedTo),
+    selected === today ? null : taskService.listDay(agencyId, selected, assignedTo),
   ]);
 
-  return { scope, timeZone: timezone, ...tasks, atRisk, newInquiries };
+  // A personal aid: not in Agency scope, not on a picked future day.
+  let mostImportant: MostImportant<Inquiry, Task> | null = null;
+  if (scope === "mine" && selected === today) {
+    const candidates = [...tasks.overdue, ...tasks.dueToday];
+    const dealIds = candidates.map((task) => task.opportunity_id).filter((id): id is string => !!id);
+    const [dealTemperature, rules] = await Promise.all([
+      dealIds.length ? new OpportunityRepository(supabase).findTemperatures(dealIds, agencyId) : {},
+      new ExceptionRulesRepository(supabase).resolve(agencyId),
+    ]);
+    mostImportant = pickMostImportant({
+      userId,
+      newInquiries,
+      overdue: tasks.overdue,
+      dueToday: tasks.dueToday,
+      dealTemperature,
+      // The agency's "Unassigned inquiry" rule, saved or default (AD-070).
+      thresholdMinutes: rules.unassigned_inquiry.threshold,
+      now: new Date(),
+    });
+  }
+
+  return {
+    scope,
+    timeZone: timezone,
+    ...tasks,
+    atRisk,
+    newInquiries,
+    week: { today, selected, days: counts, prev, next },
+    dayTasks,
+    mostImportant,
+  };
 }

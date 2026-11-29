@@ -4,6 +4,7 @@
  */
 
 import type { InquiryCallSummary } from './call-summary';
+import type { PropertyMatch } from '@/domain/matching/types';
 
 export type InquiryStatus = 'new' | 'contacted' | 'converted' | 'dismissed';
 
@@ -97,4 +98,18 @@ export type JoinableOpportunity = {
   assigned_to: string | null;
   owner_name: string | null;
   next_action_at: string | null;
+};
+
+/**
+ * One of the caller's open buyer or tenant deals and its top matches, for the inquiry panel
+ * (FR-INQ-20, AD-069). `total` is all the deal's matches; `matches` the first few.
+ */
+export type CallerMatchGroup = {
+  opportunityId: string;
+  title: string;
+  type: 'buyer' | 'tenant';
+  budgetMin: number | null;
+  budgetMax: number | null;
+  total: number;
+  matches: PropertyMatch[];
 };

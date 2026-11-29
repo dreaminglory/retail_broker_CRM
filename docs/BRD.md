@@ -88,6 +88,9 @@ active opportunity has an owner, a next action and a complete history.
 | FR-INQ-16 | ✅ A joined inquiry appears on the deal timeline, marked as joined (module `conversion-join`) |
 | FR-INQ-17 | ✅ Joining can schedule a call back for the deal's owner, who gets the usual assignment email (module `conversion-join`) |
 | FR-INQ-14 | ✅ Inquiry caller phone and email are normalised, and the conversion duplicate check uses them (module `trustworthy-loop`) |
+| FR-INQ-18 | ✅ The inquiry desk shows new today (still new), waiting over 1 hour (with the longest waiter) and conversion over 30 days; imports left out (module `work-views`, AD-069) |
+| FR-INQ-19 | ✅ The desk shows the median time to first reply over 30 days against the agency's "Unassigned inquiry" target (module `work-views`) |
+| FR-INQ-20 | ✅ The inquiry panel shows up to three matching properties per open buyer or tenant deal (max two) of a caller who is one known contact; none for an unknown or ambiguous caller (module `work-views`) |
 
 ### FR-OPP: Opportunities and pipeline (Sprint 1)
 
@@ -137,14 +140,22 @@ active opportunity has an owner, a next action and a complete history.
 | FR-TOD-03 | Complete tasks and schedule the next action directly from Today |
 | FR-TOD-04 | ✅ Owners and managers see their own work by default and switch to the agency's with a Mine / Agency toggle (`?scope=agency`, AD-044, Sprint 6) |
 | FR-TOD-05 | ✅ Each task appears in exactly one Today section: overdue (before now), due today (now to agency midnight), coming up (Sprint 6) |
+| FR-TOD-06 | ✅ A 7-day strip shows each day's pending tasks as dots and opens a day (`?day=`), keeping Overdue (module `work-views`) |
+| FR-TOD-07 | ✅ Task-type tabs (all, calls, viewings, follow-ups) with counts filter Today's task cards (`?type=`); the summary line counts tasks, late, viewings and deals without a next step (module `work-views`) |
+| FR-TOD-08 | ✅ A "Най-важно сега" card picks one item by a fixed order: an inquiry waiting over the target, the most overdue task, the next task today (module `work-views`) |
 
 ### FR-MGR: Manager exceptions (Sprint 2)
 
 | ID | Requirement |
 |----|------------|
 | FR-MGR-01 | Exceptions dashboard, owner and manager only |
-| FR-MGR-02 | Unassigned inquiries, at-risk and stale (7+ days) opportunities |
+| FR-MGR-02 | Unassigned inquiries, at-risk and stale opportunities (7+ days by default; the thresholds are the agency's rules since `work-views`, FR-MGR-07) |
 | FR-MGR-03 | Overdue tasks by broker, and workload per broker |
+| FR-MGR-04 | ✅ Exceptions shows four tiles: critical, open (across N rules), snoozed (until the latest date) and the oldest open item (module `work-views`) |
+| FR-MGR-05 | ✅ Exceptions filters by kind (deals, inquiries, tasks, properties) and by "Само моите" (`?kind=`, `?mine=1`); tiles and chips follow "Само моите" (module `work-views`) |
+| FR-MGR-06 | ✅ A by-broker panel counts open items per member, "Без отговорник" last, and filters the page to one (`?broker=`) (module `work-views`) |
+| FR-MGR-07 | ✅ Owners and managers switch each rule on or off and set its threshold and severity on `/settings/rules`; "Owner deactivated" is always on (module `work-views`, AD-070) |
+| FR-MGR-08 | ✅ A deal item can be snoozed until a date up to 31 days ahead with a reason; it stays on the broker's Today, shows under "Отложени" and returns by itself or with "Върни сега" (module `work-views`, AD-071) |
 
 ### FR-ACT: Notes and timeline (Sprint 3)
 

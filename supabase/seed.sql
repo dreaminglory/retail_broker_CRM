@@ -723,3 +723,90 @@ BEGIN
       (v_a.agency_id, v_closed, v_a.user_id, v_a.user_id, 'DH Signed the deed', 'meeting', now() - interval '41 days', 'completed', 'Signed', now() - interval '40 days');
   END LOOP;
 END $$;
+
+-- ==============================================================================
+-- work-views (Task 1, AD-069). Per agency, titles and caller names start with "WV ":
+--   * a `new` inquiry from a known buyer: Alpha's caller phone is Ivan Ivanov's (Alpha Opp 1,
+--     buyer with a requirement and matches), Beta's is Stefan Nikolov's (Beta Opp 2). FR-INQ-20.
+--   * inquiries over the last 30 days with first contact 8, 12, 25, 40 and 180 minutes after
+--     they came in (median 25 min), one converted; a dismissal with no `contacted_at`; one
+--     imported (left out of every figure); one 40 days ago (outside the 30-day window).
+--     `contacted_at` is stamped by trg_inquiry_contacted_at, which ignores written values, so
+--     the seed switches it off while it writes the history.
+--   * pending tasks for the broker on each of the next 6 days (today already has some), one
+--     each of call, viewing, follow_up and meeting and two more calls, on Alpha Opp 1 / Beta
+--     Opp 2 so no deal's next action changes list.
+--   * an active deal with no next action untouched for 10 days (Exceptions: stale).
+-- ==============================================================================
+DO $$
+DECLARE
+  v_a RECORD;
+  v_stage UUID;
+  v_portal UUID;
+  v_website UUID;
+  v_job UUID;
+  v_stale UUID;
+  v_day0 TIMESTAMP := date_trunc('day', now() AT TIME ZONE 'Europe/Sofia');
+BEGIN
+  FOR v_a IN
+    SELECT * FROM (VALUES
+      ('11111111-1111-1111-1111-111111111111'::uuid, '11111111-4444-4444-4444-444444444444'::uuid,
+       '11111111-6666-6666-6666-666666666661'::uuid, '+359888111222'),
+      ('22222222-1111-1111-1111-111111111111'::uuid, '22222222-4444-4444-4444-444444444444'::uuid,
+       '22222222-6666-6666-6666-666666666662'::uuid, '+359888555201')
+    ) AS t(agency_id, broker_id, buyer_opp_id, buyer_phone)
+  LOOP
+    SELECT id INTO v_stage FROM public.stages WHERE agency_id = v_a.agency_id AND name = 'Active' LIMIT 1;
+    SELECT id INTO v_portal FROM public.lead_sources WHERE agency_id = v_a.agency_id AND name = 'Imot.bg' LIMIT 1;
+    SELECT id INTO v_website FROM public.lead_sources WHERE agency_id = v_a.agency_id AND name = 'Agency Website' LIMIT 1;
+
+    -- The known buyer calls again.
+    INSERT INTO public.inquiries (agency_id, source_id, assigned_to, status, caller_name, caller_phone, subject, received_at, raw_payload) VALUES
+      (v_a.agency_id, v_portal, v_a.broker_id, 'new', 'WV Known buyer', v_a.buyer_phone, 'WV anything new in my budget?', now() - interval '12 minutes', '{"message": "WV Any new flats like the last ones?"}'::jsonb);
+
+    -- The stale deal: no task, last touched 10 days ago (updated_at is only bumped on UPDATE).
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, temperature, created_at, updated_at)
+    VALUES (v_a.agency_id, 'WV Stale deal', 'buyer', v_stage, v_portal, v_a.broker_id, 'active', 'warm', now() - interval '20 days', now() - interval '10 days')
+    RETURNING id INTO v_stale;
+
+    -- An inquiry import that brought one historical inquiry in.
+    INSERT INTO public.import_jobs (agency_id, entity_type, status, file_name, file_sha256, file_size_bytes, total_rows, valid_count, created_count, created_by, completed_at)
+    VALUES (v_a.agency_id, 'inquiry', 'completed', 'wv-inquiries.csv', repeat('a', 64), 120, 1, 1, 1, v_a.broker_id, now() - interval '3 days')
+    RETURNING id INTO v_job;
+
+    ALTER TABLE public.inquiries DISABLE TRIGGER trg_inquiry_contacted_at;
+
+    INSERT INTO public.inquiries (agency_id, source_id, assigned_to, status, caller_name, caller_phone, subject, received_at, contacted_at, opportunity_id, dismissed_reason, import_job_id, raw_payload)
+    SELECT v_a.agency_id, t.source, v_a.broker_id, t.status, t.caller, t.phone, 'WV ' || t.caller,
+           now() - t.ago, CASE WHEN t.delay IS NOT NULL THEN now() - t.ago + t.delay END,
+           CASE WHEN t.status = 'converted' THEN v_stale END,
+           CASE WHEN t.status = 'dismissed' THEN 'not_interested' END,
+           CASE WHEN t.imported THEN v_job END,
+           '{"message": "WV"}'::jsonb
+    FROM (VALUES
+      ('WV Replied 8 min',   v_portal,  'contacted', '+359888920001', interval '2 days',  interval '8 minutes',   false),
+      ('WV Replied 12 min',  v_website, 'contacted', '+359888920002', interval '5 days',  interval '12 minutes',  false),
+      ('WV Replied 25 min',  v_portal,  'converted', '+359888920003', interval '9 days',  interval '25 minutes',  false),
+      ('WV Replied 40 min',  v_website, 'contacted', '+359888920004', interval '14 days', interval '40 minutes',  false),
+      ('WV Replied 3 h',     v_portal,  'contacted', '+359888920005', interval '20 days', interval '3 hours',    false),
+      ('WV Dismissed',       v_portal,  'dismissed', '+359888920006', interval '6 days',  NULL,                  false),
+      ('WV Imported',        v_portal,  'contacted', '+359888920007', interval '3 days',  interval '1 minute',    true),
+      ('WV Old 40 days',     v_website, 'contacted', '+359888920008', interval '40 days', interval '5 minutes',   false)
+    ) AS t(caller, source, status, phone, ago, delay, imported);
+
+    ALTER TABLE public.inquiries ENABLE TRIGGER trg_inquiry_contacted_at;
+
+    -- The week ahead: 10:00 agency time on days +1…+6.
+    INSERT INTO public.tasks (agency_id, opportunity_id, assigned_to, created_by, title, task_type, due_at, status)
+    SELECT v_a.agency_id, v_a.buyer_opp_id, v_a.broker_id, v_a.broker_id, t.title, t.kind,
+           (v_day0 + t.days * interval '1 day' + interval '10 hours') AT TIME ZONE 'Europe/Sofia', 'pending'
+    FROM (VALUES
+      ('WV Call about the mortgage offer', 'call',      1),
+      ('WV Viewing in Lozenets',           'viewing',   2),
+      ('WV Follow up after the viewing',   'follow_up', 3),
+      ('WV Meeting at the notary',         'meeting',   4),
+      ('WV Call the seller back',          'call',      5),
+      ('WV Second viewing',                'viewing',   6)
+    ) AS t(title, kind, days);
+  END LOOP;
+END $$;

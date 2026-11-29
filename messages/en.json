@@ -719,10 +719,35 @@
     "title": "Today",
     "hasWorkSubtitle": "You have {count} item(s) that need attention",
     "allCaughtUpSubtitle": "All caught up — no pending work right now!",
-    "overdueCount": "{count} overdue",
-    "newInquiriesCount": "{count} new inquiry",
-    "dueTodayCount": "{count} due today",
-    "atRiskCount": "{count} at risk",
+    "summary": {
+      "tasks": "{count, plural, one {# task} other {# tasks}}",
+      "late": "{count} late",
+      "viewings": "{count, plural, one {# viewing} other {# viewings}}",
+      "noNextStep": "{count, plural, one {# deal without a next step} other {# deals without a next step}}"
+    },
+    "typeTabs": {
+      "label": "Task type",
+      "all": "All",
+      "call": "Calls",
+      "viewing": "Viewings",
+      "follow_up": "Follow-ups"
+    },
+    "week": {
+      "label": "Week",
+      "today": "Today",
+      "prev": "Previous 7 days",
+      "next": "Next 7 days",
+      "dayEmpty": "No tasks on this day.",
+      "dayLabel": "{date} · {count, plural, =0 {no tasks} one {# task} other {# tasks}}"
+    },
+    "mostImportant": {
+      "label": "Most important now",
+      "inquiryTitle": "Pick up the inquiry from {name}",
+      "unknownCaller": "an unknown caller",
+      "received": "received {relative}",
+      "dueBy": "by {time}",
+      "open": "Open"
+    },
     "sections": {
       "overdue": "Overdue",
       "newInquiries": "New Inquiries",
@@ -1080,6 +1105,22 @@
     "addNoteBtn": "Add a note..."
   },
   "InquiriesPage": {
+    "subtitle": "Every new inquiry should be taken within {target}.",
+    "subtitleAtOnce": "Every new inquiry should be taken at once.",
+    "kpis": {
+      "label": "Inquiry figures",
+      "newToday": "New today",
+      "newTodayOpen": "{count, plural, =0 {all taken} other {# not taken yet}}",
+      "medianReply": "Median time to first reply",
+      "target": "target: within {target}",
+      "targetAtOnce": "target: at once",
+      "noReplies": "no replies measured yet",
+      "waiting": "Waiting over 1 hour",
+      "nobodyWaiting": "nobody is waiting",
+      "unknownCaller": "Unknown caller",
+      "conversion": "Converted to a deal",
+      "last30Days": "last 30 days"
+    },
     "title": "Inquiries",
     "count": "{count} {statusLabel}",
     "matchingSearch": " matching \"{search}\"",
@@ -1167,6 +1208,16 @@
     "joinNeedsCallBack": "Enter a title and a valid date and time for the call back, or switch it off."
   },
   "InquiryCard": {
+    "matches": {
+      "title": "Matching properties · {count}",
+      "property": "Property {code}",
+      "score": "{score}%",
+      "withinBudget": "within budget",
+      "overBudget": "{percent}% over budget",
+      "underBudget": "{percent}% under budget",
+      "all": "All",
+      "allFor": "All matching properties for {title}"
+    },
     "importedBadge": "Imported",
     "unknownCaller": "Unknown caller",
     "markContacted": "Mark contacted",
@@ -1578,7 +1629,7 @@
     },
     "stale": {
       "title": "Stale Opportunities",
-      "description": "> 7 days since last activity",
+      "description": "Active deals with no next step and no recent change",
       "empty": "No stale opportunities.",
       "updated": "Updated {date}",
       "broker": "Broker: {name}",
@@ -1594,7 +1645,88 @@
         "pendingTasks": "Pending Tasks"
       }
     },
-    "loadFailed": "The exception data couldn't be loaded."
+    "loadFailed": "The exception data couldn't be loaded.",
+    "severity": {
+      "critical": "Critical",
+      "attention": "Attention",
+      "info": "Info"
+    },
+    "changeRule": "Change the rule",
+    "rulesLink": "Rules",
+    "byBroker": {
+      "title": "By broker",
+      "empty": "No open items.",
+      "noOwner": "No owner",
+      "deactivated": "deactivated"
+    },
+    "howItWorks": {
+      "title": "How it works",
+      "body": "Each rule has a threshold and a severity, set under Rules. Exceptions are worked out on every load. Critical ones come first and can't be snoozed. A snoozed deal comes back by itself on the chosen day and stays on the broker's Today."
+    },
+    "filters": {
+      "label": "Exception kind",
+      "empty": "No exceptions match this filter.",
+      "all": "All",
+      "deal": "Deals",
+      "inquiry": "Inquiries",
+      "task": "Tasks",
+      "property": "Properties",
+      "mine": "Only mine"
+    },
+    "tiles": {
+      "label": "Summary",
+      "critical": "Critical",
+      "criticalSub": "need action now",
+      "open": "Open",
+      "openSub": "{count, plural, =0 {no rules broken} one {across # rule} other {across # rules}}",
+      "snoozed": "Snoozed",
+      "snoozedSub": "until {date} at the latest",
+      "snoozedNone": "none snoozed",
+      "oldest": "Oldest",
+      "days": "{count, plural, =0 {under a day} one {# day} other {# days}}",
+      "oldestNone": "nothing open",
+      "unknownCaller": "Unknown caller"
+    },
+    "snooze": {
+      "button": "Snooze",
+      "title": "Snooze until",
+      "description": "“{title}” comes back on the morning of the chosen day.",
+      "presets": {
+        "tomorrow": "Tomorrow",
+        "inThreeDays": "In 3 days",
+        "nextMonday": "Next Monday",
+        "pick": "Date"
+      },
+      "when": "When",
+      "date": "Date",
+      "reason": "Reason (optional)",
+      "reasonPlaceholder": "E.g. waiting for the bank to approve",
+      "save": "Snooze",
+      "cancel": "Cancel",
+      "saved": "Snoozed until {date}",
+      "list": "Snoozed ({count})",
+      "by": "{name} · until {date}",
+      "restore": "Return now",
+      "restored": "Back on the list",
+      "errors": {
+        "rule": "Only a deal can be snoozed.",
+        "until": "Pick a date from tomorrow up to 31 days ahead.",
+        "reason": "The reason is up to 200 characters.",
+        "notFound": "The deal or the snooze no longer exists.",
+        "critical": "A rule set to critical can't be snoozed.",
+        "ended": "The snooze has already ended.",
+        "concurrent": "Someone has just snoozed this deal. Reload the page."
+      }
+    },
+    "ruleLine": {
+      "unassigned_inquiry": "Rule: unassigned for over {minutes} min",
+      "unassigned_inquiryNow": "Rule: every unassigned inquiry, at once",
+      "deal_no_next_action": "Rule: every active deal has a next step",
+      "deal_stale": "Rule: no change for over {days, plural, one {# day} other {# days}}",
+      "overdue_tasks": "Rule: overdue by more than {days, plural, one {# day} other {# days}}",
+      "overdue_tasksNow": "Rule: every task past its due date",
+      "owner_deactivated": "Rule: a deactivated member's work goes to an active one (always on)"
+    }
   },
   "ListPager": {
     "label": "Pagination",
@@ -2374,11 +2506,11 @@
   },
   "SettingsRules": {
     "title": "Rules and exceptions",
-    "description": "When something counts as an exception and who gets to know.",
+    "description": "When something counts as an exception, and how much it matters.",
     "after": "after",
+    "atOnce": "At once",
     "units": {
-      "days": "days",
-      "hours": "hours",
+      "days": "{count, plural, one {day} other {days}}",
       "minutes": "min"
     },
     "severity": {
@@ -2387,41 +2519,39 @@
       "attention": "Attention",
       "info": "Info"
     },
-    "enabled": "Rule on",
+    "enabled": "Rule is on",
     "threshold": "Threshold",
-    "newRule": "+ New rule",
+    "range": "Enter a whole number from {min} to {max}.",
+    "alwaysOn": "Always on",
     "cancel": "Cancel",
     "save": "Save changes",
-    "items": {
-      "r1": {
-        "title": "Contract-less deposit",
-        "desc": "A deal with a deposit taken but no preliminary contract attached.",
-        "owner": "Owner and manager"
+    "saved": "Rules saved",
+    "lastChange": "Last change: {name} · {time}",
+    "neverChanged": "The rules are at their defaults.",
+    "errors": {
+      "threshold": "A threshold is out of range.",
+      "alwaysOn": "“Owner deactivated” is always on."
+    },
+    "rules": {
+      "unassigned_inquiry": {
+        "name": "Unassigned inquiry",
+        "desc": "A new inquiry nobody has taken."
       },
-      "r2": {
-        "title": "Price differs from the portal",
-        "desc": "The price on the portal does not match the CRM.",
-        "owner": "Owner and manager"
+      "deal_no_next_action": {
+        "name": "Deal without next step",
+        "desc": "An active deal with nothing scheduled."
       },
-      "r3": {
-        "title": "Deal without a next step",
-        "desc": "An active deal with no open task.",
-        "owner": "Owner"
+      "deal_stale": {
+        "name": "Stale deal",
+        "desc": "A deal with no next step and no change for some days."
       },
-      "r4": {
-        "title": "Property without an owner",
-        "desc": "An active property with no broker assigned.",
-        "owner": "Manager"
+      "overdue_tasks": {
+        "name": "Overdue tasks",
+        "desc": "A broker with a task past its due date."
       },
-      "r5": {
-        "title": "Unanswered inquiry",
-        "desc": "A new inquiry nobody has taken.",
-        "owner": "Everyone free"
-      },
-      "r6": {
-        "title": "Property without photos",
-        "desc": "An active property with fewer than 5 photos.",
-        "owner": "Owner"
+      "owner_deactivated": {
+        "name": "Owner deactivated",
+        "desc": "Open work assigned to a member who can no longer sign in."
       }
     }
   },

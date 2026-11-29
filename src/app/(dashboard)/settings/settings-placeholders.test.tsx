@@ -6,13 +6,11 @@ import { describe, expect, it, vi } from "vitest";
 import bg from "../../../../messages/bg.json";
 import en from "../../../../messages/en.json";
 import { PortalsPreview } from "./portals/portals-preview";
-import { RulesPreview } from "./rules/rules-preview";
 import { SettingsSidebar } from "./settings-sidebar";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/settings/rules" }));
 
 const PREVIEWS = {
-  rules: RulesPreview,
   portals: PortalsPreview,
 } as const;
 
@@ -60,16 +58,14 @@ function linkTo(html: string, href: string): string | null {
 }
 
 describe("settings sub-nav (Скоро)", () => {
-  it.each(["owner", "manager"])("shows Rules and Portals with the Скоро badge to a %s", (role) => {
+  it.each(["owner", "manager"])("shows Portals with the Скоро badge to a %s, and Rules without it (work-views)", (role) => {
     const html = renderSidebar(role);
-    for (const [href, label] of [
-      ["/settings/rules", en.settings.rules],
-      ["/settings/portals", en.settings.portals],
-    ]) {
-      const link = linkTo(html, href);
-      expect(link, href).toContain(label);
-      expect(link, href).toContain(en.ComingSoon.badge);
-    }
+    const portals = linkTo(html, "/settings/portals");
+    expect(portals).toContain(en.settings.portals);
+    expect(portals).toContain(en.ComingSoon.badge);
+    const rules = linkTo(html, "/settings/rules");
+    expect(rules).toContain(en.settings.rules);
+    expect(rules).not.toContain(en.ComingSoon.badge);
   });
 
   it("marks the open placeholder as the current page", () => {
