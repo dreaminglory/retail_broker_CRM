@@ -1079,6 +1079,22 @@
     "addNoteBtn": "Добави бележка..."
   },
   "InquiriesPage": {
+    "subtitle": "Всяко ново запитване трябва да е поето до {target}.",
+    "subtitleAtOnce": "Всяко ново запитване трябва да е поето веднага.",
+    "kpis": {
+      "label": "Показатели на запитванията",
+      "newToday": "Нови днес",
+      "newTodayOpen": "{count, plural, =0 {всички са поети} one {# още не е поето} other {# още не са поети}}",
+      "medianReply": "Медиана до първи отговор",
+      "target": "цел: до {target}",
+      "targetAtOnce": "цел: веднага",
+      "noReplies": "още няма измерени отговори",
+      "waiting": "Чакат над 1 час",
+      "nobodyWaiting": "никой не чака",
+      "unknownCaller": "Неизвестен",
+      "conversion": "Превърнати в сделка",
+      "last30Days": "последните 30 дни"
+    },
     "title": "Запитвания",
     "count": "{count} {statusLabel}",
     "matchingSearch": " съвпадащи с \"{search}\"",

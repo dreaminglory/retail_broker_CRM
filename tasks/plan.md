@@ -95,7 +95,7 @@ it touches only Today files.
 ### Phase 1: Inquiry desk
 - [x] Task 1: Decisions AD-069…071 and the seed additions
 - [x] Task 2: Matching properties in the inquiry panel (FR-INQ-20)
-- [ ] Task 3: Inquiry KPI tiles (FR-INQ-18, FR-INQ-19)
+- [x] Task 3: Inquiry KPI tiles (FR-INQ-18, FR-INQ-19)
 
 ### Checkpoint: inquiry desk
 - [ ] AC-1, AC-2 (target at its default); DoD 1, 3; `/review`

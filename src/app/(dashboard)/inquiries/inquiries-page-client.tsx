@@ -18,6 +18,8 @@ import { InquiryRows } from "@/components/domain/inquiries/inquiry-rows";
 import { InquiryPanel } from "@/components/domain/inquiries/inquiry-panel";
 import type { TimelineAudit } from "@/domain/timeline/types";
 import type { CallerMatchGroup } from "@/domain/inquiries/types";
+import type { DeskKpis as DeskKpiFigures } from "@/domain/inquiries/desk-kpis";
+import { DeskKpis, useDuration } from "@/components/domain/inquiries/desk-kpis";
 import { useInquiryActions } from "@/components/domain/inquiries/inquiry-actions";
 import { cn } from "@/lib/utils";
 import { createInquiryAction, searchInquiriesQuickAction } from "./actions";
@@ -50,6 +52,10 @@ interface InquiriesPageClientProps {
   history: TimelineAudit[];
   /** The selected inquiry's caller matches (FR-INQ-20). */
   callerMatches: CallerMatchGroup[];
+  /** The desk's four figures (FR-INQ-18, FR-INQ-19). */
+  deskKpis: DeskKpiFigures;
+  /** The "Unassigned inquiry" threshold in minutes: the reply target (AD-070). */
+  targetMinutes: number;
   pageInfo: PageInfo;
   leadSources: LeadSource[];
   stages: Stage[];
@@ -73,6 +79,8 @@ export function InquiriesPageClient({
   selected,
   history,
   callerMatches,
+  deskKpis,
+  targetMinutes,
   pageInfo,
   leadSources,
   stages,
@@ -91,6 +99,7 @@ export function InquiriesPageClient({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
+  const duration = useDuration();
   const { handlers, dialogs } = useInquiryActions({ leadSources, stages, brokers, inactiveAssigneeNames, timeZone });
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -157,6 +166,9 @@ export function InquiriesPageClient({
         <div>
           <h1 className="text-title text-ink">{t("title")}</h1>
           <p className="mt-1 text-body text-muted-foreground">
+            {targetMinutes === 0 ? t("subtitleAtOnce") : t("subtitle", { target: duration(targetMinutes) })}
+          </p>
+          <p className="mt-0.5 text-small text-muted-foreground">
             {t("count", { count: pageInfo.total, statusLabel: typeof statusLabel === "string" ? statusLabel.toLowerCase() : statusLabel })}
             {initialSearch ? t("matchingSearch", { search: initialSearch }) : ""}
           </p>
@@ -195,6 +207,8 @@ export function InquiriesPageClient({
         </Dialog>
         </div>
       </div>
+
+      <DeskKpis kpis={deskKpis} targetMinutes={targetMinutes} leadSources={leadSources} />
 
       {editingList && <UpdateListBar list={editingList} />}
 

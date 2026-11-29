@@ -12,6 +12,7 @@ import { InquiriesPageClient } from "./inquiries-page-client";
 import { FreshNowProvider } from "@/lib/i18n/fresh-now-provider";
 import { getAgencySettings } from "@/domain/agencies/settings";
 import { SmartListService } from "@/domain/smart-lists/service";
+import { resolveRules } from "@/domain/exceptions/rules";
 
 export async function generateMetadata() {
   const t = await getTranslations("Metadata");
@@ -68,7 +69,8 @@ export default async function InquiriesPage({
   const viewer = { userId: user!.id, agencyId, role: membership?.role ?? "" };
   // Master-detail (spec ui-bright): the list always loads; `?id=` adds the selected inquiry for
   // the panel, through the same lookup the deep link used (agency-scoped; unknown → no panel).
-  const [paged, byId, leadSources, stages, brokers, settings, editingList] = await Promise.all([
+  const settingsLoad = getAgencySettings(agencyId);
+  const [paged, byId, leadSources, stages, brokers, settings, editingList, deskKpis] = await Promise.all([
     loadPage(page, PAGE_SIZE, (offset, limit) =>
       new InquiryService(supabase).listPage(agencyId, {
         search: search || undefined,
@@ -81,9 +83,13 @@ export default async function InquiriesPage({
     new LeadSourceRepository(supabase).findActive(agencyId),
     new StageRepository(supabase).findActive(agencyId),
     new MemberRepository(supabase).getActiveBrokers(agencyId),
-    getAgencySettings(agencyId),
+    settingsLoad,
     params.list ? new SmartListService(supabase).findEditable(viewer, params.list, "inquiry") : null,
+    // The desk figures: agency-wide, never following the list's filters (spec work-views rule 4).
+    settingsLoad.then(({ timezone }) => new InquiryService(supabase).getDeskKpis(agencyId, timezone)),
   ]);
+  // The target is the "Unassigned inquiry" rule (AD-070); saved rules arrive with exception_rules.
+  const targetMinutes = resolveRules([]).unassigned_inquiry.threshold;
 
   const inquiries = paged.rows;
   // The list row when the selection is on this page: it carries the call summary (last call,
@@ -107,6 +113,8 @@ export default async function InquiriesPage({
           selected={selected}
           history={history}
           callerMatches={callerMatches}
+          deskKpis={deskKpis}
+          targetMinutes={targetMinutes}
           pageInfo={paged.info}
           leadSources={leadSources}
           stages={stages}

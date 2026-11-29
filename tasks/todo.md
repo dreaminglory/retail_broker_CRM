@@ -68,14 +68,14 @@ above the list and panel, 2×2 at 390 px; "Waiting" tile red above 0; the target
 subtitle from the `unassigned_inquiry` threshold. Duration format per rule 6 via `useFormatter`.
 
 **Acceptance criteria:**
-- [ ] With the seed, the four numbers equal a hand computation in the test, imports left out, NULL `contacted_at` not in the median (AC-2)
-- [ ] Empty data shows "—" with the "no replies measured yet" line; tiles don't follow the list's status filter
-- [ ] Median for odd and even counts; minutes / hours-and-minutes / days formatting
+- [x] With the seed, the four numbers equal a hand computation in the test, imports left out, NULL `contacted_at` not in the median (AC-2)
+- [x] Empty data shows "—" with the "no replies measured yet" line; tiles don't follow the list's status filter
+- [x] Median for odd and even counts; minutes / hours-and-minutes / days formatting
 
 **Verification:**
-- [ ] `npx vitest run src/domain/inquiries src/domain/exceptions/rules.test.ts`
-- [ ] `npm run test:services` (`getDeskKpis` agency filter)
-- [ ] Browser: `/inquiries` in `bg` and `en`, 1280 and 390 px, against `inquiries.png`
+- [x] `npx vitest run src/domain/inquiries src/domain/exceptions/rules.test.ts`
+- [x] `npm run test:services` (`getDeskKpis` agency filter)
+- [x] Browser: `/inquiries` in `bg` and `en`, 1280 and 390 px, against `inquiries.png`
 
 **Dependencies:** Task 1
 **Files likely touched:** `src/domain/exceptions/rules.ts` (+ test), `src/domain/inquiries/{desk-kpis,service}.ts` (+ test), `src/app/(dashboard)/inquiries/{page,inquiries-page-client}.tsx`, `src/components/domain/inquiries/desk-kpis.tsx`, `messages/*.json`

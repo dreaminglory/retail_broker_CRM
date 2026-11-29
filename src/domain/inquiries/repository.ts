@@ -9,12 +9,17 @@ import { ProfileRepository } from '../profiles/repository';
 import { DomainError } from '@/lib/errors';
 import type { AuditLogEntry } from '@/domain/audit/types';
 import { inquiryCallSummary, type InquiryCallRow } from './call-summary';
+import type { DeskKpiRow } from './desk-kpis';
 
 /** The inquiry's call tasks, for the card's last call and retry (spec phone-loop rule 9). */
 const CALLS_EMBED = 'call_rows:tasks!fk_tasks_inquiry(status, task_type, outcome, completed_at, due_at, channel)';
 
 /** Most deals the join step lists; a contact with more open deals is beyond a normal book. */
 const JOINABLE_LIMIT = 50;
+
+/** The desk figures read at most DESK_ROW_PAGES pages of DESK_ROW_PAGE rows (the API caps one page). */
+const DESK_ROW_PAGE = 1000;
+const DESK_ROW_PAGES = 20;
 
 /** Most history rows the panel reads for one inquiry. */
 const HISTORY_LIMIT = 100;
@@ -56,6 +61,29 @@ export interface InquiryListOptions {
 
 export class InquiryRepository {
   constructor(private readonly db: SupabaseClient) {}
+
+  /**
+   * The rows the desk figures read (AD-069): the agency's non-imported inquiries received since
+   * `since`, plus any older one still `new`. Read in pages, as the API caps one response.
+   */
+  async findDeskKpiRows(agencyId: string, since: string): Promise<DeskKpiRow[]> {
+    const rows: DeskKpiRow[] = [];
+    for (let page = 0; page < DESK_ROW_PAGES; page++) {
+      const { data, error } = await this.db
+        .from('inquiries')
+        .select('id, status, received_at, contacted_at, caller_name, caller_phone, source_id')
+        .eq('agency_id', agencyId)
+        .is('import_job_id', null)
+        .or(`received_at.gte.${since},status.eq.new`)
+        .order('received_at', { ascending: false })
+        .order('id')
+        .range(page * DESK_ROW_PAGE, (page + 1) * DESK_ROW_PAGE - 1);
+      if (error) throw new DomainError('errors.loadFailed', `Failed to load the desk figures: ${error.message}`);
+      rows.push(...((data ?? []) as DeskKpiRow[]));
+      if ((data ?? []).length < DESK_ROW_PAGE) break;
+    }
+    return rows;
+  }
 
   /**
    * Open (`active`/`nurture`) buyer and tenant deals that have a requirement, newest first: the

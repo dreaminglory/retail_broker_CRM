@@ -30,6 +30,7 @@ import type { CallerMatchGroup } from './types';
 import type { Locale } from '@/i18n/config';
 import { MatchingService } from '../matching/service';
 import { callerSource, findCallerContact } from './caller-contact';
+import { deskKpis, deskWindowStart, type DeskKpis } from './desk-kpis';
 
 /** Most of a caller's deals the inquiry panel shows matches for, and matches per deal (rule 1). */
 export const CALLER_MATCH_DEALS = 2;
@@ -77,6 +78,15 @@ export class InquiryService {
       const author = profile ? profileToAuthor(profile) : row.performed_by ? fallbackAuthor(row.performed_by) : null;
       return { ...row, author };
     });
+  }
+
+  /**
+   * The inquiry desk's four figures (FR-INQ-18, FR-INQ-19, AD-069): agency-wide, imports left
+   * out, never following the list's filters (rule 4).
+   */
+  async getDeskKpis(agencyId: string, timezone: string, now: Date = new Date()): Promise<DeskKpis> {
+    const rows = await this.repo.findDeskKpiRows(agencyId, deskWindowStart(now, timezone).toISOString());
+    return deskKpis(rows, now, timezone);
   }
 
   /**
