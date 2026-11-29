@@ -60,7 +60,7 @@ describeServices('Exceptions: snoozes against the local stack', () => {
 
   it('a snooze moves the stale deal to Отложени with who, until when and why; Today still shows it; "Върни сега" brings it back (AC-9)', async () => {
     const service = new ExceptionSnoozeService(manager.db);
-    const atRiskBefore = await brokerAtRisk();
+    expect(await brokerAtRisk()).toContain(dealId);
     expect((await exceptionsAt(new Date())).snoozed).toEqual([]);
 
     const dayAfterTomorrow = addDaysToKey(agencyDateKey(TZ), 2);
@@ -72,9 +72,9 @@ describeServices('Exceptions: snoozes against the local stack', () => {
     expect(new Date(snoozed!.snoozedUntil).getTime()).toBeGreaterThan(Date.now() + DAY);
     expect(snoozed!.snoozedByName).not.toBe('');
 
-    // A snooze touches only Exceptions: the broker's Today lists the same deals as before.
-    expect(await brokerAtRisk()).toEqual(atRiskBefore);
-    expect(atRiskBefore).toContain(dealId);
+    // A snooze touches only Exceptions: the deal is still on its owner's Today. (Other suites
+    // change the broker's other deals meanwhile, so only this one is compared.)
+    expect(await brokerAtRisk()).toContain(dealId);
 
     // Past its date, it is back by itself.
     const afterDate = new Date(new Date(snoozed!.snoozedUntil).getTime() + 1000);

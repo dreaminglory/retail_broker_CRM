@@ -236,8 +236,8 @@ collapsed "Отложени (N)" list at its foot: deal, who, until when, reason
 **Estimated scope:** S
 
 ## Checkpoint: snooze
-- [ ] AC-9, AC-10; a snoozed deal is still on its owner's Today
-- [ ] typecheck, lint, test, test:db, test:services green
+- [x] AC-9, AC-10; a snoozed deal is still on its owner's Today
+- [x] typecheck, lint, test, test:db, test:services green (the last full service run all green; earlier runs had one load timeout each in a matching suite, passing alone)
 - [ ] `/review`
 
 ## Phase 5: Exceptions view and settings
