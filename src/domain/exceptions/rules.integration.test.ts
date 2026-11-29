@@ -109,9 +109,11 @@ describeServices('Exceptions: saved rules against the local stack', () => {
     const { data, view } = await load();
 
     expect(data.atRiskOpportunities).toEqual([]);
-    expect(view.sections.map((s) => s.rule)).not.toContain('deal_no_next_action');
-    expect(view.sections[0].rule).toBe('deal_stale');
-    expect(view.sections.at(-1)?.rule).toBe('unassigned_inquiry');
+    const order = view.sections.map((s) => s.rule);
+    expect(order).not.toContain('deal_no_next_action');
+    // Another suite may leave a critical "Owner deactivated" card meanwhile, so compare positions.
+    expect(order.indexOf('deal_stale')).toBeLessThan(order.indexOf('overdue_tasks'));
+    expect(order.at(-1)).toBe('unassigned_inquiry');
   });
 
   it('a broker reads the rules but cannot save them', async () => {

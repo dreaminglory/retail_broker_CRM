@@ -187,8 +187,8 @@ pill, tone and rule line ("Правило: непоето над 15 мин") wit
 **Estimated scope:** M
 
 ## Checkpoint: rule engine
-- [ ] Exceptions unchanged for an agency with no saved rules, except the 15-minute inquiry rule
-- [ ] typecheck, lint, test, test:db, test:services green
+- [x] Exceptions unchanged for an agency with no saved rules, except the 15-minute inquiry rule
+- [x] typecheck, lint, test, test:db, test:services green (two full service runs each had one 5 s timeout in an import/matching suite, a different test each time; each passes alone)
 
 ## Phase 4: Snooze
 
