@@ -13,7 +13,7 @@ import type { Inquiry } from "@/domain/inquiries/types";
 import { getAgencySettings } from "@/domain/agencies/settings";
 import { agencyDateKey, parseAgencyDay, weekWindow } from "@/lib/time/agency-day";
 import { OpportunityRepository } from "@/domain/opportunities/repository";
-import { resolveRules } from "@/domain/exceptions/rules";
+import { ExceptionRulesRepository } from "@/domain/exceptions/rules-repository";
 import { pickMostImportant, type MostImportant } from "@/domain/tasks/most-important";
 
 export type TodayScope = "mine" | "agency";
@@ -80,14 +80,18 @@ export async function loadTodayScreenData(
   if (scope === "mine" && selected === today) {
     const candidates = [...tasks.overdue, ...tasks.dueToday];
     const dealIds = candidates.map((task) => task.opportunity_id).filter((id): id is string => !!id);
+    const [dealTemperature, rules] = await Promise.all([
+      dealIds.length ? new OpportunityRepository(supabase).findTemperatures(dealIds, agencyId) : {},
+      new ExceptionRulesRepository(supabase).resolve(agencyId),
+    ]);
     mostImportant = pickMostImportant({
       userId,
       newInquiries,
       overdue: tasks.overdue,
       dueToday: tasks.dueToday,
-      dealTemperature: dealIds.length ? await new OpportunityRepository(supabase).findTemperatures(dealIds, agencyId) : {},
-      // Task 7 reads the agency's saved rules; until then, the default (AD-070).
-      thresholdMinutes: resolveRules([]).unassigned_inquiry.threshold,
+      dealTemperature,
+      // The agency's "Unassigned inquiry" rule, saved or default (AD-070).
+      thresholdMinutes: rules.unassigned_inquiry.threshold,
       now: new Date(),
     });
   }

@@ -33,8 +33,8 @@ export default async function ExceptionsPage() {
   }
 
   // Fetch all exception data for the dashboard
-  const data = await getExceptionDataAction();
-  if (!data) {
+  const loaded = await getExceptionDataAction();
+  if (!loaded) {
     const t = await getTranslations("ExceptionsPage");
     return <div className="p-6">{t("loadFailed")}</div>;
   }
@@ -44,7 +44,7 @@ export default async function ExceptionsPage() {
   // A fresh `now` per render: relative times match between the server and hydration.
   return (
     <FreshNowProvider now={new Date().toISOString()}>
-      <ExceptionsPageClient data={data} brokers={brokers} />
+      <ExceptionsPageClient data={loaded.data} view={loaded.view} brokers={brokers} />
     </FreshNowProvider>
   );
 }

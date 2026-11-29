@@ -11,7 +11,9 @@ SELECT tables_are(
           -- requirements (AD-059)
           'requirements', 'requirement_locations',
           -- smart lists (AD-062)
-          'smart_lists'],
+          'smart_lists',
+          -- work views (AD-070)
+          'exception_rules'],
     'All expected tables should exist'
 );
 

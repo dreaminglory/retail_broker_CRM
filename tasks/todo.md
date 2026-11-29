@@ -173,14 +173,14 @@ pill, tone and rule line ("Правило: непоето над 15 мин") wit
 `110-work-views.sql` section 1.
 
 **Acceptance criteria:**
-- [ ] With no rows, Exceptions matches the old sections except unassigned inquiries under 15 min (service test on the seed)
-- [ ] A saved row (via SQL in tests) for `deal_stale` = 3 moves a 4-day-old deal from At risk to Stale; `deal_no_next_action` off hides that section; `unassigned_inquiry` = 60 hides a 20-minute-old inquiry (AC-6, data side)
-- [ ] RLS: member reads, owner/manager write, broker and Beta refused, `anon` refused; `owner_deactivated` can't be disabled (pgTAP, AC-7)
+- [x] With no rows, Exceptions matches the old sections except unassigned inquiries under 15 min (service test on the seed)
+- [x] A saved row (via SQL in tests) for `deal_stale` = 3 moves a 4-day-old deal from At risk to Stale; `deal_no_next_action` off hides that section; `unassigned_inquiry` = 60 hides a 20-minute-old inquiry (AC-6, data side)
+- [x] RLS: member reads, owner/manager write, broker and Beta refused, `anon` refused; `owner_deactivated` can't be disabled (pgTAP, AC-7)
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db` (110 section 1)
-- [ ] `npx vitest run src/domain/exceptions`; `npm run test:services`
-- [ ] Browser: `/exceptions` in `bg` and `en` shows severity pills and rule lines, against `exceptions.png`
+- [x] `npx supabase db reset`, `npm run test:db` (110 section 1)
+- [x] `npx vitest run src/domain/exceptions`; `npm run test:services`
+- [x] Browser: `/exceptions` in `bg` and `en` shows severity pills and rule lines, against `exceptions.png`
 
 **Dependencies:** Task 3
 **Files likely touched:** new migration, `supabase/tests/database/110-work-views.sql`, `src/domain/exceptions/{rules,repository,view,rules-repository}.ts` (+ tests), `src/app/(dashboard)/exceptions/{actions,exceptions-page-client}.tsx`, `messages/*.json`, `docs/domain-model.md`

@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 87th migration
-(`20261128000012_bulk_update_review_fixes.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 88th migration
+(`20261129000001_exception_rules.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -63,8 +63,11 @@ flowchart LR
   subgraph S[Smart lists]
     smart_lists
   end
+  subgraph X[Exception rules]
+    exception_rules
+  end
 
-  T -->|agency_id on every row| I & P & H & M & N & R & Q & S
+  T -->|agency_id on every row| I & P & H & M & N & R & Q & S & X
   opportunities -->|buyer or tenant search| requirements
   requirement_locations -->|settlement, area| areas
   contacts -->|party of| property_parties
@@ -695,6 +698,35 @@ erDiagram
   can never differ from its list. The filter's `sort` is dropped first: a count never needs it. Bad input raises i18n keys (`smartLists.errors.invalidLists`,
   `invalidEntity`, `tooManyLists` for more than 100 lists), never SQL text.
 
+### 2.11 Exception rules
+
+`spec/work-views.md`, AD-070. **Built** (module `work-views`, Task 7): the table and the rules
+driving Exceptions; the settings screen comes in Task 12.
+
+```mermaid
+erDiagram
+  agencies ||--o{ exception_rules : has
+  exception_rules {
+    uuid agency_id PK "with rule_key"
+    text rule_key PK "unassigned_inquiry | deal_no_next_action | deal_stale | overdue_tasks | owner_deactivated"
+    boolean enabled "owner_deactivated always true"
+    int threshold "minutes or days per rule, 0 when none"
+    text severity "critical | attention | info"
+    uuid updated_by "the saver, auth.uid()"
+    timestamptz updated_at
+  }
+```
+
+- **A missing row is the rule's default**, defined once in `src/domain/exceptions/rules.ts`
+  (`RULE_DEFINITIONS`, `resolveRules`): Unassigned inquiry 15 min critical (0–1,440); Deal
+  without next step, no threshold, attention; Stale deal 7 days attention (1–90); Overdue tasks
+  0 days attention (0–30); Owner deactivated, no threshold, critical, always on. No seed, nothing
+  in `create_agency_with_owner`. Rows are written when an owner or manager saves the settings.
+- **Access:** members read their agency's rows (the inquiry desk target and Today's card read
+  the inquiry threshold); owners and managers insert and update, in their own name
+  (`updated_by = auth.uid()`); no DELETE (a rule is switched off with `enabled = false`). Not
+  audited: the screen shows the last `updated_by` / `updated_at`.
+
 ---
 
 ## 3. Lifecycles
@@ -894,16 +926,24 @@ see their own.
 
 The ranges are half-open and contiguous (`getTodayWindows`), so a task is in one section only.
 
-**Exceptions** (`/exceptions`, owner/manager only):
+**Exceptions** (`/exceptions`, owner/manager only). Each section is a rule (§2.11, AD-070): a
+rule that is off skips its query and hides its card; thresholds narrow the rows in the query
+(`exceptionWindows`); severity sets the card's pill and tone and the order (critical, attention,
+info, then the order below) in the pure `buildExceptionsView`. Each card states its rule
+("Правило: непоето над 15 мин") and links to `/settings/rules#<rule_key>`.
 
-| Section | Definition |
+| Section (rule) | Definition |
 |---|---|
-| Unassigned inquiries | `status = 'new'` and `assigned_to` null |
+| Unassigned inquiries (`unassigned_inquiry`) | `status = 'new'`, `assigned_to` null and `received_at` older than the threshold (default 15 min; 0 = every one) |
 | Owner deactivated | `active` deals, `new`/`contacted` inquiries and `active` properties whose `assigned_to` has a `deactivated` membership in the agency, plus their `pending` tasks that no listed row takes along (on nothing, a contact, a closed record, or a record someone else owns), each with a Reassign (active members only); the header counts all their `pending` tasks. Null (one query) when nobody is deactivated or nothing is left (AD-068, FR-TEM-10) |
-| Overdue tasks by broker | count of `pending` tasks with `due_at < now`, most overdue first |
-| At risk | `active` opportunities with `next_action_at` null, updated within 7 days |
-| Stale | same, but not updated for 7+ days |
-| Workload | active opportunities and pending tasks per broker |
+| Overdue tasks by broker (`overdue_tasks`) | count of `pending` tasks with `due_at` more than the threshold in days before now (default 0: past due), most overdue first |
+| At risk (`deal_no_next_action`) | `active` opportunities with `next_action_at` null, updated since the stale bound (all of them when Stale is off) |
+| Stale (`deal_stale`) | same, but not updated since agency midnight N days back (default 7) |
+| Workload | active opportunities and pending tasks per broker; information, not a rule, always last |
+
+The Owner deactivated row above is the `owner_deactivated` rule, which can't be switched off.
+Since the 15-minute default, Exceptions shows fewer unassigned inquiries than the digest and the
+built-in "Unassigned inquiries" list, which count every one (an agency can set 0).
 
 **Daily digest** (`src/domain/notifications`): the recipient's own Overdue, Due today and New
 inquiries, as on Today. Owners and managers also get two agency counts, as on Exceptions:
@@ -998,6 +1038,7 @@ The "Enforced by" column tells you which layer to change and test.
 | S1 | A personal smart list is seen and changed by its creator only, a manager included; only owners and managers can insert or update to `shared = true`; a shared list is changed or deleted by owners and managers only; only the creator can unshare (AD-062) | RLS policies on `smart_lists` (`WITH CHECK` on update: `shared OR created_by = auth.uid()`) + `090-smart-lists.sql`, `095-smart-list-review-fixes.sql`; `requireRole()` in the share actions and `canEditList` / `shareState` in `SmartListService` |
 | S2 | A smart list's `agency_id`, `created_by` and `entity` never change; `entity` is `opportunity` or `inquiry`; the name is 1–60 characters and unique per member ignoring case | trigger `smart_lists_immutable`, `CHECK`s, unique index `uq_smart_lists_member_name` + `090-smart-lists.sql` |
 | S3 | A member holds at most 50 smart lists, at most 5 of them opportunity lists with `has_new_matches` | triggers `smart_lists_limit` (`smartLists.errors.limit`) and `smart_lists_match_limit` (`smartLists.errors.matchListLimit`) + `090-smart-lists.sql`, `095-smart-list-review-fixes.sql` |
+| X1 | Exception rules: one row per agency and rule key, read by members, written by owners and managers in their own name, never deleted; thresholds within each rule's range, `owner_deactivated` always enabled; a missing row is the default from `rules.ts`, and an out-of-range or unknown value read back falls back to it (AD-070) | PK, `CHECK`s and RLS on `exception_rules` + `110-work-views.sql` §1; `resolveRules` + `rules.test.ts`, `rules.integration.test.ts` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |

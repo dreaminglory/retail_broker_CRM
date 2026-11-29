@@ -2,6 +2,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { adminClient, createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
 import { getTodayWindows, todayBucket } from '@/lib/time/agency-day';
 import { ExceptionsRepository } from '../exceptions/repository';
+import { resolveRules } from '../exceptions/rules';
+// The digest and the built-in lists count every unassigned inquiry; Exceptions does at a 0-minute
+// "Unassigned inquiry" threshold (its default is 15, spec work-views decision 2).
+const EVERY_UNASSIGNED_INQUIRY = resolveRules([{ rule_key: 'unassigned_inquiry', enabled: true, threshold: 0, severity: 'critical', updated_by: null, updated_at: null }]);
 import { OpportunityService } from '../opportunities/service';
 import { TaskService } from '../tasks/service';
 import { findBuiltInList, scopedFilter } from './built-in';
@@ -213,7 +217,7 @@ describeServices('SmartListService against the local stack', () => {
     it('unassigned-inquiries and no-next-action equal the Exceptions page (manager on agency)', async () => {
       const { today: exceptions, lists } = await betweenStableReads(
         async () => {
-          const data = await new ExceptionsRepository(manager.db).getDashboardData(manager.agencyId, TZ);
+          const data = await new ExceptionsRepository(manager.db).getDashboardData(manager.agencyId, TZ, EVERY_UNASSIGNED_INQUIRY);
           return {
             unassignedInquiries: data.unassignedInquiries.map((i) => i.id).sort(),
             stale: data.staleOpportunities.map((o) => o.id),

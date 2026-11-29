@@ -1628,7 +1628,7 @@
     },
     "stale": {
       "title": "Stale Opportunities",
-      "description": "> 7 days since last activity",
+      "description": "Active deals with no next step and no recent change",
       "empty": "No stale opportunities.",
       "updated": "Updated {date}",
       "broker": "Broker: {name}",
@@ -1644,7 +1644,22 @@
         "pendingTasks": "Pending Tasks"
       }
     },
-    "loadFailed": "The exception data couldn't be loaded."
+    "loadFailed": "The exception data couldn't be loaded.",
+    "severity": {
+      "critical": "Critical",
+      "attention": "Attention",
+      "info": "Info"
+    },
+    "changeRule": "Change the rule",
+    "ruleLine": {
+      "unassigned_inquiry": "Rule: unassigned for over {minutes} min",
+      "unassigned_inquiryNow": "Rule: every unassigned inquiry, at once",
+      "deal_no_next_action": "Rule: every active deal has a next step",
+      "deal_stale": "Rule: no change for over {days, plural, one {# day} other {# days}}",
+      "overdue_tasks": "Rule: overdue by more than {days, plural, one {# day} other {# days}}",
+      "overdue_tasksNow": "Rule: every task past its due date",
+      "owner_deactivated": "Rule: a deactivated member's work goes to an active one (always on)"
+    }
   },
   "ListPager": {
     "label": "Pagination",

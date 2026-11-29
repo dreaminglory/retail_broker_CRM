@@ -3,6 +3,46 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ProfileRepository } from '@/domain/profiles/repository';
 import type { Profile } from '@/domain/profiles/types';
 import { getStaleThreshold } from '@/lib/time/agency-day';
+import type { ResolvedRules } from './rules';
+
+const MINUTE_MS = 60_000;
+const DAY_MS = 86_400_000;
+
+/**
+ * The rules' thresholds as time bounds, so each section narrows in its query (plan answer 1).
+ * Null skips the section's query: the rule is off. Stale counts agency days (as before); the
+ * inquiry and task thresholds count elapsed time.
+ */
+export function exceptionWindows(rules: ResolvedRules, timezone: string, now: Date) {
+  const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  return {
+    inquiriesReceivedBefore: rules.unassigned_inquiry.enabled ? before(rules.unassigned_inquiry.threshold * MINUTE_MS) : null,
+    tasksDueBefore: rules.overdue_tasks.enabled ? before(rules.overdue_tasks.threshold * DAY_MS) : null,
+    // getStaleThreshold returns an offset ISO string; normalised to UTC like the other bounds.
+    staleBefore: rules.deal_stale.enabled ? new Date(getStaleThreshold(timezone, rules.deal_stale.threshold, now)).toISOString() : null,
+  };
+}
+
+/**
+ * Active deals with no next action, split between "Deal without next step" and "Stale deal" by
+ * the stale threshold. With "Stale deal" off all of them are without a next step; with
+ * "Deal without next step" off only the stale ones show (spec work-views, rule settings table).
+ */
+export function splitDealsByRules<T extends { updated_at: string }>(
+  deals: readonly T[],
+  rules: ResolvedRules,
+  timezone: string,
+  now: Date,
+): { atRisk: T[]; stale: T[] } {
+  const { staleBefore } = exceptionWindows(rules, timezone, now);
+  const atRisk: T[] = [];
+  const stale: T[] = [];
+  for (const deal of deals) {
+    if (staleBefore !== null && new Date(deal.updated_at).getTime() < new Date(staleBefore).getTime()) stale.push(deal);
+    else if (rules.deal_no_next_action.enabled) atRisk.push(deal);
+  }
+  return { atRisk, stale };
+}
 
 export interface UnassignedInquiry {
   id: string;
@@ -123,32 +163,51 @@ export class ExceptionsRepository {
     this.profileRepo = new ProfileRepository(db);
   }
 
-  async getDashboardData(agencyId: string, timezone: string = 'Europe/Sofia'): Promise<ExceptionData> {
-    // 1. Unassigned Inquiries (status = 'new', assigned_to IS NULL)
-    const { data: unassignedInquiriesData, error: err1 } = await this.db
-      .from('inquiries')
-      .select('id, caller_name, subject, received_at, source_description')
-      .eq('agency_id', agencyId)
-      .eq('status', 'new')
-      .is('assigned_to', null)
-      .order('received_at', { ascending: true });
-    
-    if (err1) throw new DomainError('errors.loadFailed', `Failed to fetch unassigned inquiries: ${err1.message}`);
+  /**
+   * The Exceptions sections under the agency's rules (AD-070): a rule that is off skips its
+   * query, thresholds narrow the rows. Severity and order are the view's (`buildExceptionsView`).
+   * "Owner deactivated" is always on; Workload is information, not a rule.
+   */
+  async getDashboardData(
+    agencyId: string,
+    timezone: string,
+    rules: ResolvedRules,
+    now: Date = new Date(),
+  ): Promise<ExceptionData> {
+    const windows = exceptionWindows(rules, timezone, now);
 
-    // 2. Overdue Tasks (grouped by broker)
-    const { data: overdueTasksData, error: err2 } = await this.db
-      .from('tasks')
-      .select('id, title, due_at, assigned_to')
-      .eq('agency_id', agencyId)
-      .eq('status', 'pending')
-      .lt('due_at', new Date().toISOString())
-      .not('assigned_to', 'is', null)
-      .order('due_at', { ascending: true });
-      
-    if (err2) throw new DomainError('errors.loadFailed', `Failed to fetch overdue tasks: ${err2.message}`);
+    // 1. Unassigned inquiries (status = 'new', assigned_to IS NULL) waiting over the threshold.
+    let unassignedInquiriesData: UnassignedInquiry[] = [];
+    if (windows.inquiriesReceivedBefore !== null) {
+      const { data, error: err1 } = await this.db
+        .from('inquiries')
+        .select('id, caller_name, subject, received_at, source_description')
+        .eq('agency_id', agencyId)
+        .eq('status', 'new')
+        .is('assigned_to', null)
+        .lt('received_at', windows.inquiriesReceivedBefore)
+        .order('received_at', { ascending: true });
+      if (err1) throw new DomainError('errors.loadFailed', `Failed to fetch unassigned inquiries: ${err1.message}`);
+      unassignedInquiriesData = data ?? [];
+    }
+
+    // 2. Overdue tasks over the threshold, grouped by broker.
+    let overdueTasksData: { id: string; title: string; due_at: string; assigned_to: string | null }[] = [];
+    if (windows.tasksDueBefore !== null) {
+      const { data, error: err2 } = await this.db
+        .from('tasks')
+        .select('id, title, due_at, assigned_to')
+        .eq('agency_id', agencyId)
+        .eq('status', 'pending')
+        .lt('due_at', windows.tasksDueBefore)
+        .not('assigned_to', 'is', null)
+        .order('due_at', { ascending: true });
+      if (err2) throw new DomainError('errors.loadFailed', `Failed to fetch overdue tasks: ${err2.message}`);
+      overdueTasksData = data ?? [];
+    }
 
     const brokerTasksMap = new Map<string, OverdueTasksByBroker>();
-    for (const task of (overdueTasksData || [])) {
+    for (const task of overdueTasksData) {
       const brokerId = task.assigned_to!;
       if (!brokerTasksMap.has(brokerId)) {
         brokerTasksMap.set(brokerId, {
@@ -166,47 +225,39 @@ export class ExceptionsRepository {
     }
     const overdueTasksByBroker = Array.from(brokerTasksMap.values());
 
-    // 3 & 4. Active Opportunities (At Risk and Stale)
-    // Fetch active opportunities with no pending tasks (next_action_at IS NULL)
-    const { data: oppsData, error: err3 } = await this.db
-      .from('opportunities')
-      .select('id, title, updated_at, created_at, assigned_to, stages!inner(name)')
-      .eq('agency_id', agencyId)
-      .eq('status', 'active')
-      .is('next_action_at', null);
-
-    if (err3) throw new DomainError('errors.loadFailed', `Failed to fetch active opportunities without next actions: ${err3.message}`);
-
-    const atRiskOpportunities: AtRiskOpportunity[] = [];
-    const staleOpportunities: StaleOpportunity[] = [];
-
-    const staleThreshold = getStaleThreshold(timezone, 7);
-
-    for (const opp of (oppsData || [])) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const stageName = (opp.stages as any)?.name ?? 'Unknown';
-      const oppDate = opp.updated_at; // Comparing ISO strings directly
-
-      if (oppDate < staleThreshold) {
-        staleOpportunities.push({
-          id: opp.id,
-          title: opp.title,
-          stage_name: stageName,
-          updated_at: opp.updated_at,
-          assigned_to: opp.assigned_to,
-          assigned_to_name: null, // resolved below in profiles batch lookup
-        });
-      } else {
-        atRiskOpportunities.push({
-          id: opp.id,
-          title: opp.title,
-          stage_name: stageName,
-          created_at: opp.created_at,
-          assigned_to: opp.assigned_to,
-          assigned_to_name: null, // resolved below in profiles batch lookup
-        });
-      }
+    // 3 & 4. Active deals with no next action (next_action_at IS NULL), split by the stale rule.
+    type DealRow = { id: string; title: string; updated_at: string; created_at: string; assigned_to: string | null; stages: unknown };
+    let oppsData: DealRow[] = [];
+    if (rules.deal_no_next_action.enabled || rules.deal_stale.enabled) {
+      const { data, error: err3 } = await this.db
+        .from('opportunities')
+        .select('id, title, updated_at, created_at, assigned_to, stages!inner(name)')
+        .eq('agency_id', agencyId)
+        .eq('status', 'active')
+        .is('next_action_at', null);
+      if (err3) throw new DomainError('errors.loadFailed', `Failed to fetch active opportunities without next actions: ${err3.message}`);
+      oppsData = (data ?? []) as DealRow[];
     }
+
+    const split = splitDealsByRules(oppsData, rules, timezone, now);
+    const stageName = (opp: DealRow) => (opp.stages as { name?: string } | null)?.name ?? 'Unknown';
+    // Names are resolved below in the profiles batch lookup.
+    const atRiskOpportunities: AtRiskOpportunity[] = split.atRisk.map((opp) => ({
+      id: opp.id,
+      title: opp.title,
+      stage_name: stageName(opp),
+      created_at: opp.created_at,
+      assigned_to: opp.assigned_to,
+      assigned_to_name: null,
+    }));
+    const staleOpportunities: StaleOpportunity[] = split.stale.map((opp) => ({
+      id: opp.id,
+      title: opp.title,
+      stage_name: stageName(opp),
+      updated_at: opp.updated_at,
+      assigned_to: opp.assigned_to,
+      assigned_to_name: null,
+    }));
 
     // Sort
     atRiskOpportunities.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
@@ -269,7 +320,7 @@ export class ExceptionsRepository {
     }
 
     return {
-      unassignedInquiries: unassignedInquiriesData || [],
+      unassignedInquiries: unassignedInquiriesData,
       overdueTasksByBroker: overdueTasksByBroker.map((b) => ({
         ...b,
         broker_name: resolveName(b.broker_id, profilesMap) ?? b.broker_id,

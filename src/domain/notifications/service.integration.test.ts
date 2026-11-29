@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ExceptionsRepository } from '@/domain/exceptions/repository';
+import { resolveRules } from '@/domain/exceptions/rules';
+// The digest and the built-in lists count every unassigned inquiry; Exceptions does at a 0-minute
+// "Unassigned inquiry" threshold (its default is 15, spec work-views decision 2).
+const EVERY_UNASSIGNED_INQUIRY = resolveRules([{ rule_key: 'unassigned_inquiry', enabled: true, threshold: 0, severity: 'critical', updated_by: null, updated_at: null }]);
 import { ProfileRepository } from '@/domain/profiles/repository';
 import { adminClient, createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
 import type { MailMessage, MailResult, Mailer } from './mailer';
@@ -308,7 +312,7 @@ describeServices('NotificationService daily digest against the local stack', () 
       const { mailer, sent } = fakeMailer();
       await run(mailer, agencyId);
 
-      const exceptions = await new ExceptionsRepository(admin).getDashboardData(agencyId, TIMEZONE);
+      const exceptions = await new ExceptionsRepository(admin).getDashboardData(agencyId, TIMEZONE, EVERY_UNASSIGNED_INQUIRY);
       const overdue = exceptions.overdueTasksByBroker.reduce((sum, broker) => sum + broker.overdue_count, 0);
       expect(exceptions.unassignedInquiries).toHaveLength(2);
       expect(overdue).toBe(3);

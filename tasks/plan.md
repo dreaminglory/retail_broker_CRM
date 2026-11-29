@@ -109,7 +109,7 @@ it touches only Today files.
 - [ ] AC-3…AC-5; Today's sections, scope switch and inline post-call prompt unchanged; DoD; `/review`
 
 ### Phase 3: Rule engine
-- [ ] Task 7: `exception_rules` and rules driving Exceptions (FR-MGR-07, data side)
+- [x] Task 7: `exception_rules` and rules driving Exceptions (FR-MGR-07, data side)
 
 ### Checkpoint: rule engine
 - [ ] Exceptions with no saved rows shows what it showed before, except unassigned inquiries

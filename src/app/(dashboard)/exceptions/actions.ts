@@ -3,6 +3,8 @@
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { ExceptionsRepository } from "@/domain/exceptions/repository";
 import type { ExceptionData } from "@/domain/exceptions/repository";
+import { ExceptionRulesRepository } from "@/domain/exceptions/rules-repository";
+import { buildExceptionsView, type ExceptionsView } from "@/domain/exceptions/view";
 
 import { getAgencySettings } from "@/domain/agencies/settings";
 import { revalidatePath } from "next/cache";
@@ -13,7 +15,7 @@ import { PropertyService } from "@/domain/properties/service";
 import { TaskService } from "@/domain/tasks/service";
 
 /** Gets all exception data for the dashboard. Requires manager/owner role. */
-export async function getExceptionDataAction(): Promise<ExceptionData | null> {
+export async function getExceptionDataAction(): Promise<{ data: ExceptionData; view: ExceptionsView } | null> {
   const supabase = await createSupabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
@@ -29,9 +31,13 @@ export async function getExceptionDataAction(): Promise<ExceptionData | null> {
     return null; // Unauthorized
   }
 
-  const settings = await getAgencySettings(membership.agency_id);
-  const repo = new ExceptionsRepository(supabase);
-  return repo.getDashboardData(membership.agency_id, settings.timezone);
+  // The agency's rules (AD-070) decide what each section holds and how it shows.
+  const [settings, rules] = await Promise.all([
+    getAgencySettings(membership.agency_id),
+    new ExceptionRulesRepository(supabase).resolve(membership.agency_id),
+  ]);
+  const data = await new ExceptionsRepository(supabase).getDashboardData(membership.agency_id, settings.timezone, rules);
+  return { data, view: buildExceptionsView(data, rules) };
 }
 
 const reassignSchema = z.object({ id: z.string().uuid(), assignedTo: z.string().uuid() });

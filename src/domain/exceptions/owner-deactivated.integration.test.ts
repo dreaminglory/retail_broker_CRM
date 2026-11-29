@@ -5,6 +5,7 @@ import { OpportunityService } from '@/domain/opportunities/service';
 import { PropertyService } from '@/domain/properties/service';
 import { TaskService } from '@/domain/tasks/service';
 import { ExceptionsRepository } from './repository';
+import { resolveRules } from './rules';
 
 /**
  * "Owner deactivated" on Exceptions (spec data-history rule 12, FR-TEM-10). The suite makes its
@@ -72,7 +73,7 @@ describeServices('Exceptions: owner deactivated against the local stack', () => 
   });
 
   it('lists their open deal, inquiry, property and a task on nothing, with their name, and counts their pending tasks', async () => {
-    const data = await new ExceptionsRepository(manager.db).getDashboardData(manager.agencyId);
+    const data = await new ExceptionsRepository(manager.db).getDashboardData(manager.agencyId, 'Europe/Sofia', resolveRules([]));
     const section = data.ownerDeactivated!;
     const mine = section.items.filter((item) => item.owner_id === leaverId);
 
@@ -86,7 +87,7 @@ describeServices('Exceptions: owner deactivated against the local stack', () => 
   it('skips the section in an agency with no deactivated member', async () => {
     const beta = await signInAs('manager@beta.bg');
 
-    expect((await new ExceptionsRepository(beta.db).getDashboardData(beta.agencyId)).ownerDeactivated).toBeNull();
+    expect((await new ExceptionsRepository(beta.db).getDashboardData(beta.agencyId, 'Europe/Sofia', resolveRules([]))).ownerDeactivated).toBeNull();
   });
 
   it('refuses to reassign to someone who is not an active member', async () => {
@@ -123,7 +124,7 @@ describeServices('Exceptions: owner deactivated against the local stack', () => 
       .eq('opportunity_id', dealId);
     expect(tasks!.map((task) => task.assigned_to)).toEqual([manager.userId, manager.userId]);
 
-    const data = await new ExceptionsRepository(manager.db).getDashboardData(manager.agencyId);
+    const data = await new ExceptionsRepository(manager.db).getDashboardData(manager.agencyId, 'Europe/Sofia', resolveRules([]));
     expect(data.ownerDeactivated!.items.some((item) => item.id === dealId)).toBe(false);
   });
 });

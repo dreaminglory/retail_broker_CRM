@@ -7,8 +7,8 @@ export const DEFAULT_AGENCY_TIMEZONE = 'Europe/Sofia';
  * Returns the exact time `days` ago at the start of the day in the given timezone.
  * Used for stale queries.
  */
-export function getStaleThreshold(timezone: string, days: number = 7) {
-  const tzDate = new TZDate(new Date(), timezone);
+export function getStaleThreshold(timezone: string, days: number = 7, now: Date = new Date()) {
+  const tzDate = new TZDate(now, timezone);
   const targetDay = subDays(tzDate, days);
   return startOfDay(targetDay).toISOString();
 }
