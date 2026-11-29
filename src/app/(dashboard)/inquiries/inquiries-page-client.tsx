@@ -17,6 +17,7 @@ import { ListPager } from "@/components/ui/list-pager";
 import { InquiryRows } from "@/components/domain/inquiries/inquiry-rows";
 import { InquiryPanel } from "@/components/domain/inquiries/inquiry-panel";
 import type { TimelineAudit } from "@/domain/timeline/types";
+import type { CallerMatchGroup } from "@/domain/inquiries/types";
 import { useInquiryActions } from "@/components/domain/inquiries/inquiry-actions";
 import { cn } from "@/lib/utils";
 import { createInquiryAction, searchInquiriesQuickAction } from "./actions";
@@ -47,6 +48,8 @@ interface InquiriesPageClientProps {
   selected: Inquiry | null;
   /** The selected inquiry's history, newest first (FR-AUD-07). */
   history: TimelineAudit[];
+  /** The selected inquiry's caller matches (FR-INQ-20). */
+  callerMatches: CallerMatchGroup[];
   pageInfo: PageInfo;
   leadSources: LeadSource[];
   stages: Stage[];
@@ -69,6 +72,7 @@ export function InquiriesPageClient({
   inquiries,
   selected,
   history,
+  callerMatches,
   pageInfo,
   leadSources,
   stages,
@@ -306,6 +310,7 @@ export function InquiriesPageClient({
               timeZone={timeZone}
               handlers={handlers}
               history={history}
+              callerMatches={callerMatches}
             />
           </div>
         )}

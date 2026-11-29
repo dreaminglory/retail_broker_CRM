@@ -1,4 +1,5 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Locale } from "@/i18n/config";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { InquiryService } from "@/domain/inquiries/service";
 import { LeadSourceRepository } from "@/domain/lead-sources/repository";
@@ -89,9 +90,12 @@ export default async function InquiriesPage({
   // pending retry) that the single lookup doesn't.
   const selected = (byId && inquiries.find((i) => i.id === byId.id)) ?? byId;
   const withSelected = selected && !inquiries.some((i) => i.id === selected.id) ? [...inquiries, selected] : inquiries;
-  const [{ inactiveAssigneeNames, joinedDeals }, history] = await Promise.all([
+  // The caller's matches load for the selected inquiry only (AD-069, plan answer 2).
+  const locale = (await getLocale()) as Locale;
+  const [{ inactiveAssigneeNames, joinedDeals }, history, callerMatches] = await Promise.all([
     loadInquiryRowContext(supabase, agencyId, withSelected, brokers),
     selected ? new InquiryService(supabase).getHistory(selected.id, agencyId) : [],
+    selected ? new InquiryService(supabase).findCallerMatches(selected, agencyId, locale) : [],
   ]);
 
   // A fresh `now` per render: relative times match between the server and hydration.
@@ -102,6 +106,7 @@ export default async function InquiriesPage({
           inquiries={inquiries}
           selected={selected}
           history={history}
+          callerMatches={callerMatches}
           pageInfo={paged.info}
           leadSources={leadSources}
           stages={stages}

@@ -45,14 +45,14 @@ area, type, m², price, the price-vs-budget note and the score pill, linking to 
 "Всички" to the deal's matches. Hidden when there is nothing (rule 2); none for a dismissed one.
 
 **Acceptance criteria:**
-- [ ] The seeded inquiry from the known buyer shows the same top properties, in the same order, as the deal's "Подходящи имоти" (AC-1)
-- [ ] Unknown caller, a phone on two contacts, a contact with no open requirement deal, and a dismissed inquiry show no section
-- [ ] No Beta property appears for an Alpha inquiry (service suite)
+- [x] The seeded inquiry from the known buyer shows the same top properties, in the same order, as the deal's "Подходящи имоти" (AC-1)
+- [x] Unknown caller, a phone on two contacts, a contact with no open requirement deal, and a dismissed inquiry show no section
+- [x] No Beta property appears for an Alpha inquiry (service suite)
 
 **Verification:**
-- [ ] `npx vitest run src/domain/inquiries` (pure: contact resolution outcomes, price-vs-budget note)
-- [ ] `npm run test:services` (`findCallerMatches` agency filter, 0/1/2 contacts)
-- [ ] Browser: `/inquiries?id=<seeded>` in `bg` and `en`, 1280 and 390 px, against `inquiries.png`
+- [x] `npx vitest run src/domain/inquiries` (pure: contact resolution outcomes, price-vs-budget note)
+- [x] `npm run test:services` (`findCallerMatches` agency filter, 0/1/2 contacts)
+- [x] Browser: `/inquiries?id=<seeded>` in `bg` and `en`, 1280 and 390 px, against `inquiries.png`
 
 **Dependencies:** Task 1
 **Files likely touched:** `src/domain/inquiries/caller-contact.ts` (+ test), `src/domain/inquiries/service.ts`, `src/app/(dashboard)/inquiries/page.tsx`, `inquiries-page-client.tsx`, `src/components/domain/inquiries/{caller-matches,inquiry-panel}.tsx`, `messages/*.json`

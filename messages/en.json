@@ -1166,6 +1166,16 @@
     "joinNeedsCallBack": "Enter a title and a valid date and time for the call back, or switch it off."
   },
   "InquiryCard": {
+    "matches": {
+      "title": "Matching properties · {count}",
+      "property": "Property {code}",
+      "score": "{score}%",
+      "withinBudget": "within budget",
+      "overBudget": "{percent}% over budget",
+      "underBudget": "{percent}% under budget",
+      "all": "All",
+      "allFor": "All matching properties for {title}"
+    },
     "importedBadge": "Imported",
     "unknownCaller": "Unknown caller",
     "markContacted": "Mark contacted",

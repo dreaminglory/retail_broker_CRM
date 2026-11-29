@@ -1166,6 +1166,16 @@
     "joinNeedsCallBack": "Въведете заглавие и валидни дата и час за обратното обаждане или го изключете."
   },
   "InquiryCard": {
+    "matches": {
+      "title": "Подходящи имоти · {count}",
+      "property": "Имот {code}",
+      "score": "{score}%",
+      "withinBudget": "в бюджета",
+      "overBudget": "{percent}% над бюджета",
+      "underBudget": "{percent}% под бюджета",
+      "all": "Всички",
+      "allFor": "Всички подходящи имоти за {title}"
+    },
     "importedBadge": "Внесено",
     "unknownCaller": "Неизвестен обаждащ се",
     "markContacted": "Отбележи като свързан",

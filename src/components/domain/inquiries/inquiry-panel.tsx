@@ -13,6 +13,8 @@ import type { ActiveBroker } from "@/domain/members/types";
 import type { TimelineAudit } from "@/domain/timeline/types";
 import type { InquiryHandlers } from "./inquiry-actions";
 import { InquiryHistory } from "./inquiry-history";
+import { CallerMatches } from "./caller-matches";
+import type { CallerMatchGroup } from "@/domain/inquiries/types";
 
 /**
  * The selected inquiry (inquiries.png's right panel; below 1024 px the page shows it alone): the
@@ -28,7 +30,10 @@ export function InquiryPanel({
   timeZone,
   handlers,
   history,
+  callerMatches,
 }: {
+  /** The known caller's matching properties (FR-INQ-20); the section hides when empty. */
+  callerMatches: CallerMatchGroup[];
   /** The inquiry's audit rows, newest first; the History section hides when empty. */
   history: TimelineAudit[];
   inquiry: Inquiry;
@@ -80,6 +85,8 @@ export function InquiryPanel({
           </blockquote>
         </div>
       )}
+
+      <CallerMatches groups={callerMatches} />
 
       <InquiryHistory entries={history} />
 

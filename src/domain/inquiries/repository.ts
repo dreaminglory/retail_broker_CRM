@@ -24,6 +24,28 @@ type JoinableRow = Omit<JoinableOpportunity, 'stage_name' | 'owner_name'> & {
   stages: { name: string } | { name: string }[] | null;
 };
 
+/** A deal the caller's matches come from, with its requirement's budget. */
+export type CallerDealRow = {
+  id: string;
+  title: string;
+  type: 'buyer' | 'tenant';
+  created_at: string;
+  budget_min: number | null;
+  budget_max: number | null;
+};
+
+type Budget = { budget_min: number | string | null; budget_max: number | string | null };
+type CallerDealQueryRow = Omit<CallerDealRow, 'budget_min' | 'budget_max'> & { requirements: Budget | Budget[] | null };
+
+function toCallerDeals(rows: unknown[]): CallerDealRow[] {
+  const num = (value: number | string | null) => (value == null ? null : Number(value));
+  return (rows as CallerDealQueryRow[]).flatMap(({ requirements, ...deal }) => {
+    const requirement = Array.isArray(requirements) ? requirements[0] : requirements;
+    if (!requirement) return [];
+    return [{ ...deal, budget_min: num(requirement.budget_min), budget_max: num(requirement.budget_max) }];
+  });
+}
+
 export interface InquiryListOptions {
   status?: 'new' | 'contacted' | 'converted' | 'dismissed' | 'all';
   assignedTo?: string;
@@ -34,6 +56,62 @@ export interface InquiryListOptions {
 
 export class InquiryRepository {
   constructor(private readonly db: SupabaseClient) {}
+
+  /**
+   * Open (`active`/`nurture`) buyer and tenant deals that have a requirement, newest first: the
+   * contact's (as primary contact or participant) or the one given deal. Feeds the inquiry
+   * panel's matches (FR-INQ-20, plan answer 2).
+   */
+  async findCallerDeals(
+    agencyId: string,
+    by: { contactId: string } | { opportunityId: string },
+    limit: number,
+  ): Promise<CallerDealRow[]> {
+    const columns = 'id, title, type, created_at, requirements!inner(budget_min, budget_max)';
+    const deals = () =>
+      this.db
+        .from('opportunities')
+        .select(columns)
+        .eq('agency_id', agencyId)
+        .in('status', ['active', 'nurture'])
+        .in('type', ['buyer', 'tenant']);
+
+    if ('opportunityId' in by) {
+      const { data, error } = await deals().eq('id', by.opportunityId);
+      if (error) throw new DomainError('errors.loadFailed', `Failed to load the caller's deal: ${error.message}`);
+      return toCallerDeals(data ?? []);
+    }
+
+    const [primary, participating] = await Promise.all([
+      deals()
+        .eq('primary_contact_id', by.contactId)
+        .order('created_at', { ascending: false })
+        .limit(limit),
+      this.db
+        .from('opportunity_participants')
+        .select(`opportunities!inner(${columns})`)
+        .eq('agency_id', agencyId)
+        .eq('contact_id', by.contactId)
+        .in('opportunities.status', ['active', 'nurture'])
+        .in('opportunities.type', ['buyer', 'tenant'])
+        .limit(JOINABLE_LIMIT),
+    ]);
+    if (primary.error) throw new DomainError('errors.loadFailed', `Failed to load the caller's deals: ${primary.error.message}`);
+    if (participating.error) {
+      throw new DomainError('errors.loadFailed', `Failed to load the caller's participations: ${participating.error.message}`);
+    }
+
+    const byId = new Map<string, CallerDealRow>();
+    for (const row of toCallerDeals(primary.data ?? [])) byId.set(row.id, row);
+    const linked = (participating.data ?? []).flatMap((link) => {
+      const deal = (link as { opportunities: unknown }).opportunities;
+      return Array.isArray(deal) ? deal : deal ? [deal] : [];
+    });
+    for (const row of toCallerDeals(linked)) byId.set(row.id, row);
+    return [...byId.values()]
+      .sort((x, y) => y.created_at.localeCompare(x.created_at) || y.id.localeCompare(x.id))
+      .slice(0, limit);
+  }
 
   /**
    * The contact's open deals (active or nurture), as primary contact or participant, newest
