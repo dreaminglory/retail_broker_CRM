@@ -321,11 +321,11 @@ and the tiles; as manager, set the stale threshold on `/settings/rules`, snooze 
 Exceptions, see it under Отложени and on the broker's Today, "Върни сега". BG and EN, 1280 and 390 px.
 
 **Acceptance criteria:**
-- [ ] The spec passes in all four projects; the existing E2E suites stay green
-- [ ] The test restores any rule it changed (no cross-test leaks)
+- [x] The spec passes in all four projects; the existing E2E suites stay green (164 passed)
+- [x] The test restores any rule it changed (no cross-test leaks)
 
 **Verification:**
-- [ ] `npm run test:e2e`
+- [x] `npm run test:e2e`
 
 **Dependencies:** Tasks 2–12
 **Files likely touched:** `e2e/work-views.spec.ts`, `e2e/fixtures.ts`
