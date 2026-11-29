@@ -96,12 +96,12 @@ cards only; 0-count tabs disabled; scrollable row at 390 px. Summary line parts 
 pure `countByType` / `filterByType`.
 
 **Acceptance criteria:**
-- [ ] With 2 calls and 1 viewing on screen, Обаждания shows 2 and filters to them; Без следваща стъпка and the inquiries don't change (AC-4)
-- [ ] `meeting`, `email`, `other` appear under Всички only; an unknown `?type` falls back to Всички
-- [ ] Summary line reads as in `today.png`, BG and EN plurals
+- [x] With 2 calls and 1 viewing on screen, Обаждания shows 2 and filters to them; Без следваща стъпка and the inquiries don't change (AC-4)
+- [x] `meeting`, `email`, `other` appear under Всички only; an unknown `?type` falls back to Всички
+- [x] Summary line reads as in `today.png`, BG and EN plurals
 
 **Verification:**
-- [ ] `npx vitest run src/app/(dashboard)/today src/components/domain/today`
+- [x] `npx vitest run src/app/(dashboard)/today src/components/domain/today`
 - [ ] Browser: `/today` and `/today?type=call` in `bg` and `en`, 1280 and 390 px; Agency scope too
 
 **Dependencies:** Task 1

@@ -718,10 +718,19 @@
     "title": "Today",
     "hasWorkSubtitle": "You have {count} item(s) that need attention",
     "allCaughtUpSubtitle": "All caught up — no pending work right now!",
-    "overdueCount": "{count} overdue",
-    "newInquiriesCount": "{count} new inquiry",
-    "dueTodayCount": "{count} due today",
-    "atRiskCount": "{count} at risk",
+    "summary": {
+      "tasks": "{count, plural, one {# task} other {# tasks}}",
+      "late": "{count} late",
+      "viewings": "{count, plural, one {# viewing} other {# viewings}}",
+      "noNextStep": "{count, plural, one {# deal without a next step} other {# deals without a next step}}"
+    },
+    "typeTabs": {
+      "label": "Task type",
+      "all": "All",
+      "call": "Calls",
+      "viewing": "Viewings",
+      "follow_up": "Follow-ups"
+    },
     "sections": {
       "overdue": "Overdue",
       "newInquiries": "New Inquiries",

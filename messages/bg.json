@@ -718,10 +718,19 @@
     "title": "Днес",
     "hasWorkSubtitle": "Имате {count} задача(и) за внимание",
     "allCaughtUpSubtitle": "Всичко е приключено – няма чакащи задачи!",
-    "overdueCount": "{count} просрочени",
-    "newInquiriesCount": "{count} нови запитвания",
-    "dueTodayCount": "{count} за днес",
-    "atRiskCount": "{count} в риск",
+    "summary": {
+      "tasks": "{count, plural, one {# задача} other {# задачи}}",
+      "late": "{count, plural, one {# закъсняла} other {# закъснели}}",
+      "viewings": "{count, plural, one {# оглед} other {# огледа}}",
+      "noNextStep": "{count, plural, one {# сделка без следваща стъпка} other {# сделки без следваща стъпка}}"
+    },
+    "typeTabs": {
+      "label": "Вид задача",
+      "all": "Всички",
+      "call": "Обаждания",
+      "viewing": "Огледи",
+      "follow_up": "Последващи"
+    },
     "sections": {
       "overdue": "Просрочени",
       "newInquiries": "Нови запитвания",

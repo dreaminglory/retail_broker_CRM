@@ -31,12 +31,16 @@ import type { AtRiskOpportunity } from "@/domain/tasks/repository";
 import type { CompleteTaskWithNextInput } from "@/domain/tasks/types";
 import type { ActionResult } from "@/lib/actions";
 import type { TodayScope } from "./today-data";
+import { TaskTypeTabs } from "@/components/domain/today/task-type-tabs";
+import { countByType, filterByType, todaySummary, type TaskTypeTab } from "./task-type-filter";
 
 interface TodayPageClientProps {
   scope: TodayScope;
   timeZone: string;
   /** Owners and managers can switch between their own work and the agency's (AD-044). */
   canSwitchScope: boolean;
+  /** `?type=`: filters the task cards of Закъсняло and the day (spec work-views rule 10). */
+  typeTab: TaskTypeTab;
   overdue: Task[];
   dueToday: Task[];
   upcoming: Task[];
@@ -59,8 +63,9 @@ export function TodayPageClient({
   scope,
   timeZone,
   canSwitchScope,
-  overdue,
-  dueToday,
+  typeTab,
+  overdue: allOverdue,
+  dueToday: allDueToday,
   upcoming,
   atRisk,
   newInquiries,
@@ -94,18 +99,29 @@ export function TodayPageClient({
     </li>
   );
 
+  // The tabs count and filter the task cards on screen, not Без следваща стъпка, the inquiries or
+  // the side column (spec work-views rules 10 and 11).
+  const typeCounts = countByType([...allOverdue, ...allDueToday]);
+  const overdue = filterByType(allOverdue, typeTab);
+  const dueToday = filterByType(allDueToday, typeTab);
+
   // A call on any task shown here opens its prompt under the row, not as a sheet (spec ui-bright).
   useClaimPostCallTasks([...overdue, ...dueToday, ...upcoming].map((task) => task.id));
 
-  const totalItems = overdue.length + dueToday.length + newInquiries.length;
+  const totalItems = allOverdue.length + allDueToday.length + newInquiries.length;
   const hasWork = totalItems > 0 || atRisk.length > 0 || upcoming.length > 0;
   const hasSide = newInquiries.length > 0 || upcoming.length > 0;
 
+  // "7 задачи · 2 закъснели · 2 огледа · 3 сделки без следваща стъпка", zeros left out (rule 8).
+  const counts = todaySummary({ overdue: allOverdue, dueToday: allDueToday, atRisk });
   const summary = [
-    overdue.length > 0 && { text: t("overdueCount", { count: overdue.length }), tone: "text-overdue font-semibold" },
-    dueToday.length > 0 && { text: t("dueTodayCount", { count: dueToday.length }), tone: "text-ink" },
-    newInquiries.length > 0 && { text: t("newInquiriesCount", { count: newInquiries.length }), tone: "text-primary" },
-    atRisk.length > 0 && { text: t("atRiskCount", { count: atRisk.length }), tone: "text-at-risk-ink font-semibold" },
+    counts.tasks > 0 && { text: t("summary.tasks", { count: counts.tasks }), tone: "text-ink font-semibold" },
+    counts.late > 0 && { text: t("summary.late", { count: counts.late }), tone: "text-overdue font-semibold" },
+    counts.viewings > 0 && { text: t("summary.viewings", { count: counts.viewings }), tone: "text-muted-foreground" },
+    counts.noNextStep > 0 && {
+      text: t("summary.noNextStep", { count: counts.noNextStep }),
+      tone: "text-at-risk-ink font-semibold",
+    },
   ].filter((part): part is { text: string; tone: string } => !!part);
 
   return (
@@ -136,29 +152,32 @@ export function TodayPageClient({
               )}
             </p>
           </div>
-          {canSwitchScope && (
-            <div
-              role="group"
-              aria-label={t("scope.label")}
-              className="inline-flex rounded-lg border border-border bg-surface p-1 text-body"
-            >
-              {(["mine", "agency"] as const).map((option) => (
-                <Link
-                  key={option}
-                  href={option === "agency" ? "/today?scope=agency" : "/today"}
-                  aria-current={scope === option ? "page" : undefined}
-                  className={cn(
-                    "rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                    scope === option
-                      ? "bg-accent font-semibold text-primary"
-                      : "text-muted-foreground hover:text-ink"
-                  )}
-                >
-                  {t(`scope.${option}`)}
-                </Link>
-              ))}
-            </div>
-          )}
+          <div className="flex max-w-full flex-wrap items-center gap-2">
+            {typeCounts.all > 0 && <TaskTypeTabs active={typeTab} counts={typeCounts} />}
+            {canSwitchScope && (
+              <div
+                role="group"
+                aria-label={t("scope.label")}
+                className="inline-flex rounded-lg border border-border bg-surface p-1 text-body"
+              >
+                {(["mine", "agency"] as const).map((option) => (
+                  <Link
+                    key={option}
+                    href={option === "agency" ? "/today?scope=agency" : "/today"}
+                    aria-current={scope === option ? "page" : undefined}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      scope === option
+                        ? "bg-accent font-semibold text-primary"
+                        : "text-muted-foreground hover:text-ink"
+                    )}
+                  >
+                    {t(`scope.${option}`)}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {hasWork ? (

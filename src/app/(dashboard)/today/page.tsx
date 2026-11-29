@@ -7,6 +7,7 @@ import { FreshNowProvider } from "@/lib/i18n/fresh-now-provider";
 import { TodayPageClient } from "./today-page-client";
 import { canSwitchTodayScope, loadTodayScreenData } from "./today-data";
 import { completeTaskAction } from "../opportunities/[id]/tasks/actions";
+import { parseTaskTypeTab } from "./task-type-filter";
 
 export async function generateMetadata() {
   const t = await getTranslations("Metadata");
@@ -16,9 +17,9 @@ export async function generateMetadata() {
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ scope?: string }>;
+  searchParams: Promise<{ scope?: string; type?: string }>;
 }) {
-  const { scope } = await searchParams;
+  const { scope, type } = await searchParams;
 
   // Only a missing session or membership means "sign in"; any other failure
   // reaches the error boundary.
@@ -43,6 +44,7 @@ export default async function TodayPage({
       <TodayPageClient
         {...data}
         canSwitchScope={canSwitchTodayScope(role)}
+        typeTab={parseTaskTypeTab(type)}
         stages={stages}
         brokers={brokers}
         completeAction={completeTaskAction}
