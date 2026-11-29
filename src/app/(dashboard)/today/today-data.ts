@@ -12,6 +12,9 @@ import { InquiryService } from "@/domain/inquiries/service";
 import type { Inquiry } from "@/domain/inquiries/types";
 import { getAgencySettings } from "@/domain/agencies/settings";
 import { agencyDateKey, parseAgencyDay, weekWindow } from "@/lib/time/agency-day";
+import { OpportunityRepository } from "@/domain/opportunities/repository";
+import { resolveRules } from "@/domain/exceptions/rules";
+import { pickMostImportant, type MostImportant } from "@/domain/tasks/most-important";
 
 export type TodayScope = "mine" | "agency";
 
@@ -34,6 +37,8 @@ export type TodayScreenData = {
   };
   /** The tasks of a future day picked on the strip, in place of Днес; null on today. */
   dayTasks: Task[] | null;
+  /** "Най-важно сега" (rule 7): mine, on today only; null in Agency scope or when nothing waits. */
+  mostImportant: MostImportant<Inquiry, Task> | null;
 };
 
 /** Owners and managers can switch Today to the whole agency (AD-044). */
@@ -70,6 +75,23 @@ export async function loadTodayScreenData(
     selected === today ? null : taskService.listDay(agencyId, selected, assignedTo),
   ]);
 
+  // A personal aid: not in Agency scope, not on a picked future day.
+  let mostImportant: MostImportant<Inquiry, Task> | null = null;
+  if (scope === "mine" && selected === today) {
+    const candidates = [...tasks.overdue, ...tasks.dueToday];
+    const dealIds = candidates.map((task) => task.opportunity_id).filter((id): id is string => !!id);
+    mostImportant = pickMostImportant({
+      userId,
+      newInquiries,
+      overdue: tasks.overdue,
+      dueToday: tasks.dueToday,
+      dealTemperature: dealIds.length ? await new OpportunityRepository(supabase).findTemperatures(dealIds, agencyId) : {},
+      // Task 7 reads the agency's saved rules; until then, the default (AD-070).
+      thresholdMinutes: resolveRules([]).unassigned_inquiry.threshold,
+      now: new Date(),
+    });
+  }
+
   return {
     scope,
     timeZone: timezone,
@@ -78,5 +100,6 @@ export async function loadTodayScreenData(
     newInquiries,
     week: { today, selected, days: counts, prev, next },
     dayTasks,
+    mostImportant,
   };
 }

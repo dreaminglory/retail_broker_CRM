@@ -13,6 +13,7 @@ import type {
   UpdateOpportunityInput,
   CloseOpportunityInput,
   AddParticipantInput,
+  Temperature,
 } from './types';
 
 /** Ids per agency-check query (findIdsInAgency). */
@@ -38,6 +39,22 @@ export class OpportunityRepository {
         .in('id', ids.slice(start, start + ID_CHECK_CHUNK));
       if (error) throw new DomainError('errors.loadFailed', error.message);
       found.push(...(data ?? []).map((row: { id: string }) => row.id));
+    }
+    return found;
+  }
+
+  /** Temperature by deal id for those of these that are the agency's ("Най-важно сега" ties). */
+  async findTemperatures(ids: string[], agencyId: string): Promise<Record<string, Temperature | null>> {
+    const unique = [...new Set(ids)];
+    const found: Record<string, Temperature | null> = {};
+    for (let start = 0; start < unique.length; start += ID_CHECK_CHUNK) {
+      const { data, error } = await this.db
+        .from('opportunities')
+        .select('id, temperature')
+        .eq('agency_id', agencyId)
+        .in('id', unique.slice(start, start + ID_CHECK_CHUNK));
+      if (error) throw new DomainError('errors.loadFailed', error.message);
+      for (const row of (data ?? []) as { id: string; temperature: Temperature | null }[]) found[row.id] = row.temperature;
     }
     return found;
   }

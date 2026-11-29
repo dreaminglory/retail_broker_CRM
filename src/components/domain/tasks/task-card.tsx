@@ -36,6 +36,11 @@ export function taskCallTarget(task: Task, unknownName: string): Omit<PostCallTa
   };
 }
 
+/** The deal title a Today query joins onto a task, when it does. */
+export function taskOpportunityTitle(task: Task): string | undefined {
+  return "opportunity_title" in task ? (task as unknown as Record<string, string>).opportunity_title : undefined;
+}
+
 interface TaskCardProps {
   task: Task;
   /** The agency's timezone: "today" and the times shown are agency time. */
@@ -82,7 +87,7 @@ export function TaskCard({
   const typeConfig = task.task_type ? TASK_TYPE_CONFIG[task.task_type] : null;
   const TypeIcon = typeConfig?.icon ?? CalendarCheck;
 
-  const resolvedOppTitle = opportunityTitle || ("opportunity_title" in task ? (task as unknown as Record<string, string>).opportunity_title : undefined);
+  const resolvedOppTitle = opportunityTitle || taskOpportunityTitle(task);
   const resolvedAssignee =
     assigneeName ?? ("assignee_name" in task ? (task as unknown as Record<string, string>).assignee_name : undefined);
   const callPhone = task.task_type === "call" && pending ? task.call_phone : null;

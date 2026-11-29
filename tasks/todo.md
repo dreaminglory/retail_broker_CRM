@@ -102,7 +102,7 @@ pure `countByType` / `filterByType`.
 
 **Verification:**
 - [x] `npx vitest run src/app/(dashboard)/today src/components/domain/today`
-- [ ] Browser: `/today` and `/today?type=call` in `bg` and `en`, 1280 and 390 px; Agency scope too
+- [x] Browser: `/today` and `/today?type=call` in `bg` and `en`, 1280 and 390 px; Agency scope too
 
 **Dependencies:** Task 1
 **Files likely touched:** `src/components/domain/today/task-type-tabs.tsx` (+ test), `src/app/(dashboard)/today/{page,today-page-client}.tsx`, `messages/*.json`
@@ -126,7 +126,7 @@ selected day.
 **Verification:**
 - [x] `npx vitest run src/lib/time src/components/domain/today`
 - [x] `npm run test:services` (`listWeek` mine vs agency, agency filter)
-- [ ] Browser: `/today`, then a day ahead, in `bg` and `en`, 1280 and 390 px, against `today.png`
+- [x] Browser: `/today`, then a day ahead, in `bg` and `en`, 1280 and 390 px, against `today.png`
 
 **Dependencies:** Task 4
 **Files likely touched:** `src/lib/time/agency-day.ts` (+ test), `src/domain/tasks/{service,repository}.ts`, `src/app/(dashboard)/today/{today-data,page,today-page-client}.tsx`, `src/components/domain/today/week-strip.tsx`, `messages/*.json`
@@ -142,12 +142,12 @@ task's own row action (call → phone-loop links and the inline prompt; inquiry 
 open the task). Hidden in Agency scope and when null; hidden on a future selected day.
 
 **Acceptance criteria:**
-- [ ] Removing each in turn picks: waiting inquiry, most overdue task, next task today, no card (AC-5)
-- [ ] Ties follow rule 7; an inquiry under the threshold is not picked
-- [ ] Calling from the card opens the same post-call prompt and logs the same call as the row
+- [x] Removing each in turn picks: waiting inquiry, most overdue task, next task today, no card (AC-5)
+- [x] Ties follow rule 7; an inquiry under the threshold is not picked
+- [ ] Calling from the card opens the same post-call prompt and logs the same call as the row — same ContactLinks + taskCallTarget as the row, so the prompt opens under that row; not exercised in the browser yet
 
 **Verification:**
-- [ ] `npx vitest run src/domain/tasks/most-important.test.ts`
+- [x] `npx vitest run src/domain/tasks/most-important.test.ts`
 - [ ] Browser: `/today` as broker in `bg` and `en`, 1280 and 390 px, against `today.png`; complete the card's item and see the next one
 
 **Dependencies:** Tasks 3 (threshold), 5

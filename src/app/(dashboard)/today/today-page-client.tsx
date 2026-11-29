@@ -33,6 +33,7 @@ import type { ActionResult } from "@/lib/actions";
 import type { TodayScope, TodayScreenData } from "./today-data";
 import { TaskTypeTabs } from "@/components/domain/today/task-type-tabs";
 import { dayKeyToDate, WeekStrip } from "@/components/domain/today/week-strip";
+import { MostImportantCard } from "@/components/domain/today/most-important-card";
 import { countByType, filterByType, todaySummary, type TaskTypeTab } from "./task-type-filter";
 
 interface TodayPageClientProps {
@@ -49,6 +50,7 @@ interface TodayPageClientProps {
   newInquiries: Inquiry[];
   week: TodayScreenData["week"];
   dayTasks: Task[] | null;
+  mostImportant: TodayScreenData["mostImportant"];
   stages: Stage[];
   brokers: ActiveBroker[];
   completeAction: (
@@ -74,6 +76,7 @@ export function TodayPageClient({
   newInquiries,
   week,
   dayTasks,
+  mostImportant,
   stages,
   brokers,
   completeAction,
@@ -198,6 +201,7 @@ export function TodayPageClient({
           <div className={cn("grid items-start gap-6", hasSide && "lg:grid-cols-[minmax(0,1fr)_20rem]")}>
             <div className="min-w-0 space-y-6">
               <WeekStrip week={week} />
+              {mostImportant && <MostImportantCard pick={mostImportant} timeZone={timeZone} />}
               {overdue.length > 0 && (
                 <Section
                   icon={<AlertTriangle className="size-4 text-overdue" />}
