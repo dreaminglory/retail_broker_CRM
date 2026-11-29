@@ -101,9 +101,9 @@ it touches only Today files.
 - [ ] AC-1, AC-2 (target at its default); DoD 1, 3; `/review`
 
 ### Phase 2: Today
-- [ ] Task 4: Task-type tabs and the summary line (FR-TOD-07)
-- [ ] Task 5: Week strip (FR-TOD-06)
-- [ ] Task 6: "Най-важно сега" card (FR-TOD-08)
+- [x] Task 4: Task-type tabs and the summary line (FR-TOD-07)
+- [x] Task 5: Week strip (FR-TOD-06)
+- [x] Task 6: "Най-важно сега" card (FR-TOD-08)
 
 ### Checkpoint: Today
 - [ ] AC-3…AC-5; Today's sections, scope switch and inline post-call prompt unchanged; DoD; `/review`

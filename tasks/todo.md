@@ -144,11 +144,11 @@ open the task). Hidden in Agency scope and when null; hidden on a future selecte
 **Acceptance criteria:**
 - [x] Removing each in turn picks: waiting inquiry, most overdue task, next task today, no card (AC-5)
 - [x] Ties follow rule 7; an inquiry under the threshold is not picked
-- [ ] Calling from the card opens the same post-call prompt and logs the same call as the row — same ContactLinks + taskCallTarget as the row, so the prompt opens under that row; not exercised in the browser yet
+- [x] Calling from the card opens the same post-call prompt and logs the same call as the row (browser: the prompt opens under the task's row; saving logs the call, completes the task and the card clears)
 
 **Verification:**
 - [x] `npx vitest run src/domain/tasks/most-important.test.ts`
-- [ ] Browser: `/today` as broker in `bg` and `en`, 1280 and 390 px, against `today.png`; complete the card's item and see the next one
+- [x] Browser: `/today` as broker in `bg` and `en`, 1280 and 390 px, against `today.png`; complete the card's item and see the next one
 
 **Dependencies:** Tasks 3 (threshold), 5
 **Files likely touched:** `src/domain/tasks/most-important.ts` (+ test), `src/app/(dashboard)/today/{today-data,today-page-client}.tsx`, `src/components/domain/today/most-important-card.tsx`, `messages/*.json`
