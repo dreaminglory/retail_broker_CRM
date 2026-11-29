@@ -345,7 +345,7 @@ sweep for hardcoded strings and both locales at both widths.
 - [x] AC-11: no hardcoded strings (`npm run lint`, keys match in bg and en), all four screens checked in `bg` and `en` (browser and E2E)
 
 **Verification:**
-- [ ] typecheck, lint, test, test:db, test:services, test:e2e all green in this session (all green except test:db: 094's "due later today" seed task had passed its time; needs `npx supabase db reset`, then `npm run test:db`)
+- [x] typecheck, lint, test, test:db, test:services, test:e2e all green in this session (test:db after a fresh `npx supabase db reset`)
 
 **Dependencies:** Task 13
 **Files likely touched:** `docs/domain-model.md`, `docs/BRD.md`, `tasks/plan.md`
