@@ -146,8 +146,28 @@ it touches only Today files.
 | Snooze RPC and TS disagree on default severity | Low | Both deal rules default to `attention`; a Vitest test pins it; pgTAP covers the no-row case |
 | Snooze hides neglect (A2) | Med | Snooze is read only by the Exceptions view model; tests assert Today, the deal list and the digest ignore it; the Отложени tile and list always show |
 | Caller matches add latency to every inquiry selection | Low | Only when an inquiry is selected and resolves to one contact; at most 2 match calls (p95 ~150 ms each, AD-060) |
-| Exceptions overview passes the 1 s budget | Med | Thresholds narrow in SQL; disabled rules skip queries; measured on `scripts/seed-volume.ts` in Task 14 |
+| Exceptions overview passes the 1 s budget | Med | Thresholds narrow in SQL; disabled rules skip queries; measured in Task 14 (below) |
 | Removing the rules placeholder breaks the ui-bright tests | Low | Task 12 updates `settings-placeholders.test.tsx` and `e2e/reports-placeholder.spec.ts` (portals stays a placeholder) |
+
+## Scale check (Task 14, AC-12)
+
+`scripts/work-views/scale.sql` (2026-11-30, local stack): the FR-LST-08 volume of
+`scripts/smart-lists/scale.sql` (2,000 properties with listings, 2,000 buyer/tenant deals with
+requirements, 5,000 inquiries, tasks) plus a phone contact per deal, in a scratch agency, rolled
+back. It times the queries each screen makes, as the scratch manager with RLS on, 20 runs.
+`seed-volume.ts` was not used: it has no inquiries, properties or requirements.
+
+| Screen | median | p95 | max | rows |
+|---|---|---|---|---|
+| Exceptions: rules, snoozes and every section's query | 3.6 ms | 5.7 ms | 6.2 ms | 1,403 |
+| Inquiries: the desk figures' rows | 2.1 ms | 2.6 ms | 2.9 ms | 2,952 |
+| Inquiries: a known caller's lookup, deals and top 3 matches | 38.3 ms | 126.2 ms | 178.3 ms | 3 |
+| Today (Mine): week strip, Overdue and Due today, At risk, rules | 2.2 ms | 3.3 ms | 3.3 ms | 1,150 |
+
+Well inside the 300 ms / 1 s budgets. These are database times only: PostgREST and rendering
+come on top. The largest transfer is the desk figures' ~3,000 rows, read in pages of 1,000 (three
+round trips), and Exceptions' ~1,400 rows before the view counts them; neither was timed over
+HTTP at this volume. No miss to raise.
 
 ## Open questions
 

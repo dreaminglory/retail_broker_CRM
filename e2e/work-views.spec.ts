@@ -61,7 +61,7 @@ test('Today: the week strip, the Calls tab and "Най-важно сега" (AC-
   }
 });
 
-test('Inquiries: a known buyer\'s inquiry shows matching properties, above the desk tiles (AC-1, AC-2)', async ({ page, m, signInAs }, testInfo) => {
+test('Inquiries: a known buyer\'s inquiry shows matching properties, above the desk tiles (AC-1, AC-2)', async ({ page, signInAs }, testInfo) => {
   const [inquiry] = await serviceRest<Row[]>('inquiries', {
     method: 'POST',
     body: {

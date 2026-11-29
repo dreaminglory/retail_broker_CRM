@@ -702,8 +702,9 @@ erDiagram
 
 ### 2.11 Exception rules and snoozes
 
-`spec/work-views.md`, AD-070, AD-071. **Built** (module `work-views`, Tasks 7–8): the rules
-driving Exceptions and snoozing a deal item; the settings screen comes in Task 12.
+`spec/work-views.md`, AD-070, AD-071. **Built** (module `work-views`): the rules driving
+Exceptions, their settings screen (`/settings/rules`, which upserts all five rows at once with
+`saveExceptionRulesAction`, `exceptionRulesSchema` checking each range) and snoozing a deal item.
 
 ```mermaid
 erDiagram
@@ -947,12 +948,42 @@ see their own.
 
 The ranges are half-open and contiguous (`getTodayWindows`), so a task is in one section only.
 
+Planning aids (module `work-views`, AD-069), computed on read, nothing stored:
+
+- **Week strip** (`?day=`): seven agency days from today with dots for my pending tasks
+  (`TaskService.listWeek`, `bucketByAgencyDay`); a future day replaces Due today with that
+  day's tasks, Overdue and At risk stay. A past or malformed day falls back to today.
+- **Task-type tabs** (`?type=call|viewing|follow_up`): count and filter the task cards on screen
+  (Overdue and Due today, or the selected day); `meeting`, `email` and `other` only under All.
+- **"Най-важно сега"** (`pickMostImportant`): one item, in this order: a `new` inquiry waiting
+  over the `unassigned_inquiry` threshold, the most overdue task, the next task today; within
+  each the earliest wins, then a hot deal, then the id. Mine scope and today only.
+
+**Inquiry desk** (`/inquiries`, `deskKpis`): over the agency, not the list's filter, imports
+(`import_job_id`) left out: new today (and still `new`), the median minutes to first reply over
+30 agency days (non-null `contacted_at` only), waiting `new` over 1 hour with the longest waiter,
+and conversion over 30 days. The target is the `unassigned_inquiry` threshold. The selected
+inquiry's panel shows matching properties when its caller resolves (`callerSource`,
+`findCallerContact`): a converted inquiry's deal, else the linked contact, else the one active
+contact with the exact phone or email (none when two match); then up to two of their open buyer
+or tenant deals with a requirement, three matches each (`MatchingService.forOpportunity`).
+Dismissed inquiries show none.
+
 **Exceptions** (`/exceptions`, owner/manager only). Each section is a rule (§2.11, AD-070): a
 rule that is off skips its query and hides its card; thresholds narrow the rows in the query
 (`exceptionWindows`); severity sets the card's pill and tone and the order (critical, attention,
 info, then the order below) in the pure `buildExceptionsView`, which also moves snoozed deal rows
 (§2.11) out of the count into the section's "Отложени" list. Each card states its rule
 ("Правило: непоето над 15 мин") and links to `/settings/rules#<rule_key>`.
+
+The view also counts **open rows**: a deal, an inquiry, a property, a task left by a deactivated
+member, or one broker's overdue count; snoozed deals and Workload are not counted. From them come
+the tiles (critical, open across N rules, snoozed until the latest date, the oldest dated row),
+the chips per kind (owner-deactivated rows under their own kind) and the by-broker panel (most
+first, "Без отговорник" last for unassigned inquiries and ownerless deals). Filters, all in the
+URL: `?mine=1` keeps my rows (no unassigned inquiries) and narrows everything, the panel too;
+`?broker=<id>|none` narrows the sections, tiles and chips (an id not in the panel shows all);
+`?kind=` narrows the sections only.
 
 | Section (rule) | Definition |
 |---|---|

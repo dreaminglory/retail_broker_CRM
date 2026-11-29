@@ -340,12 +340,12 @@ measure Today, Inquiries (with a selected known caller) and Exceptions on
 sweep for hardcoded strings and both locales at both widths.
 
 **Acceptance criteria:**
-- [ ] Domain model and BRD match what was built
-- [ ] AC-12 measured and written down; any miss raised before Close
-- [ ] AC-11: no hardcoded strings (`npm run lint`), all four screens checked in `bg` and `en`
+- [x] Domain model and BRD match what was built
+- [x] AC-12 measured and written down (plan, "Scale check"); no miss
+- [x] AC-11: no hardcoded strings (`npm run lint`, keys match in bg and en), all four screens checked in `bg` and `en` (browser and E2E)
 
 **Verification:**
-- [ ] typecheck, lint, test, test:db, test:services, test:e2e all green in this session
+- [ ] typecheck, lint, test, test:db, test:services, test:e2e all green in this session (all green except test:db: 094's "due later today" seed task had passed its time; needs `npx supabase db reset`, then `npm run test:db`)
 
 **Dependencies:** Task 13
 **Files likely touched:** `docs/domain-model.md`, `docs/BRD.md`, `tasks/plan.md`
