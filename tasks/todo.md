@@ -353,4 +353,4 @@ sweep for hardcoded strings and both locales at both widths.
 
 ## Checkpoint: complete
 - [x] AC-1…AC-12; full DoD
-- [ ] `/review`, then Close per `AGENTS.md` workflow step 6
+- [x] Close per `AGENTS.md` workflow step 6 (2026-11-30, at the founder's request; `/review` of Phases 1–2 and the founder look before Phase 2 not ticked)
