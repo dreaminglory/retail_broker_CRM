@@ -2505,11 +2505,11 @@
   },
   "SettingsRules": {
     "title": "Rules and exceptions",
-    "description": "When something counts as an exception and who gets to know.",
+    "description": "When something counts as an exception, and how much it matters.",
     "after": "after",
+    "atOnce": "At once",
     "units": {
-      "days": "days",
-      "hours": "hours",
+      "days": "{count, plural, one {day} other {days}}",
       "minutes": "min"
     },
     "severity": {
@@ -2518,41 +2518,39 @@
       "attention": "Attention",
       "info": "Info"
     },
-    "enabled": "Rule on",
+    "enabled": "Rule is on",
     "threshold": "Threshold",
-    "newRule": "+ New rule",
+    "range": "Enter a whole number from {min} to {max}.",
+    "alwaysOn": "Always on",
     "cancel": "Cancel",
     "save": "Save changes",
-    "items": {
-      "r1": {
-        "title": "Contract-less deposit",
-        "desc": "A deal with a deposit taken but no preliminary contract attached.",
-        "owner": "Owner and manager"
+    "saved": "Rules saved",
+    "lastChange": "Last change: {name} · {time}",
+    "neverChanged": "The rules are at their defaults.",
+    "errors": {
+      "threshold": "A threshold is out of range.",
+      "alwaysOn": "“Owner deactivated” is always on."
+    },
+    "rules": {
+      "unassigned_inquiry": {
+        "name": "Unassigned inquiry",
+        "desc": "A new inquiry nobody has taken."
       },
-      "r2": {
-        "title": "Price differs from the portal",
-        "desc": "The price on the portal does not match the CRM.",
-        "owner": "Owner and manager"
+      "deal_no_next_action": {
+        "name": "Deal without next step",
+        "desc": "An active deal with nothing scheduled."
       },
-      "r3": {
-        "title": "Deal without a next step",
-        "desc": "An active deal with no open task.",
-        "owner": "Owner"
+      "deal_stale": {
+        "name": "Stale deal",
+        "desc": "A deal with no next step and no change for some days."
       },
-      "r4": {
-        "title": "Property without an owner",
-        "desc": "An active property with no broker assigned.",
-        "owner": "Manager"
+      "overdue_tasks": {
+        "name": "Overdue tasks",
+        "desc": "A broker with a task past its due date."
       },
-      "r5": {
-        "title": "Unanswered inquiry",
-        "desc": "A new inquiry nobody has taken.",
-        "owner": "Everyone free"
-      },
-      "r6": {
-        "title": "Property without photos",
-        "desc": "An active property with fewer than 5 photos.",
-        "owner": "Owner"
+      "owner_deactivated": {
+        "name": "Owner deactivated",
+        "desc": "Open work assigned to a member who can no longer sign in."
       }
     }
   },

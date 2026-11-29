@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { addDaysToKey, agencyDayRange } from '@/lib/time/agency-day';
+import { RULE_DEFINITIONS, RULE_KEYS, SEVERITIES } from './rules';
 
 /** The rules a deal item can be snoozed on (AD-071); the others never are. */
 export const SNOOZABLE_RULES = ['deal_no_next_action', 'deal_stale'] as const;
@@ -62,3 +63,35 @@ export function snoozePresets(today: string): { tomorrow: string; inThreeDays: s
     max: addDaysToKey(today, MAX_SNOOZE_DAYS),
   };
 }
+
+const ruleSettingSchema = z.object({
+  key: z.enum(RULE_KEYS),
+  enabled: z.boolean(),
+  threshold: z.number(),
+  severity: z.enum(SEVERITIES),
+});
+
+/**
+ * The rule settings form (spec rule 19, AD-070): all five rules at once, each once. A threshold
+ * stays in its rule's range (the table's CHECKs); "Owner deactivated" can't be switched off.
+ * Comes out in the table's order.
+ */
+export const exceptionRulesSchema = z
+  .array(ruleSettingSchema)
+  .length(RULE_KEYS.length)
+  .superRefine((rules, ctx) => {
+    const keys = new Set(rules.map((rule) => rule.key));
+    if (keys.size !== RULE_KEYS.length) ctx.addIssue({ code: 'custom', message: 'errors.validation' });
+    rules.forEach((rule, index) => {
+      const { min, max, canDisable } = RULE_DEFINITIONS[rule.key];
+      if (!Number.isInteger(rule.threshold) || rule.threshold < min || rule.threshold > max) {
+        ctx.addIssue({ code: 'custom', message: 'SettingsRules.errors.threshold', params: { index } });
+      }
+      if (!canDisable && !rule.enabled) {
+        ctx.addIssue({ code: 'custom', message: 'SettingsRules.errors.alwaysOn', params: { index } });
+      }
+    });
+  })
+  .transform((rules) => [...rules].sort((a, b) => RULE_KEYS.indexOf(a.key) - RULE_KEYS.indexOf(b.key)));
+
+export type ExceptionRulesInput = z.infer<typeof exceptionRulesSchema>;

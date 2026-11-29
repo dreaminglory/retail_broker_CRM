@@ -294,14 +294,14 @@ Remove the Скоро flag from the nav entry and the sample `SettingsRules.item
 `settings-placeholders.test.tsx` and `e2e/reports-placeholder.spec.ts` (portals stays).
 
 **Acceptance criteria:**
-- [ ] As manager, saving "Stale deal" = 3 and "Deal without next step" off changes Exceptions as in AC-6; the inquiry target follows `unassigned_inquiry` (AC-2 second half)
-- [ ] A broker is redirected to `/settings`; the action refuses a broker and out-of-range values (AC-7)
-- [ ] The nav shows no Скоро on Правила; the last change shows name and time
+- [x] As manager, saving "Stale deal" = 3 and "Deal without next step" off changes Exceptions as in AC-6; the inquiry target follows `unassigned_inquiry` (AC-2 second half)
+- [x] A broker is redirected to `/settings`; the action refuses a broker and out-of-range values (AC-7)
+- [x] The nav shows no Скоро on Правила; the last change shows name and time
 
 **Verification:**
-- [ ] `npx vitest run src/domain/exceptions src/app/(dashboard)/settings`
-- [ ] `npm run test:services` (action role and validation)
-- [ ] Browser: `/settings/rules` in `bg` and `en`, 1280 and 390 px, against `settings-rules.png`
+- [x] `npx vitest run src/domain/exceptions src/app/(dashboard)/settings`
+- [x] `npm run test:services` (action role and validation)
+- [x] Browser: `/settings/rules` in `bg` and `en`, 1280 and 390 px, against `settings-rules.png`
 
 **Dependencies:** Task 7
 **Files likely touched:** `src/app/(dashboard)/settings/rules/{page,rules-form,actions}.tsx|ts` (+ test), `rules-preview.tsx` (deleted), `settings-sidebar.tsx`, `settings-placeholders.test.tsx`, `e2e/reports-placeholder.spec.ts`, `src/domain/exceptions/validation.ts`, `messages/*.json`

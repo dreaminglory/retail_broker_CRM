@@ -117,6 +117,36 @@ describeServices('Exceptions: saved rules against the local stack', () => {
     expect(order.at(-1)).toBe('unassigned_inquiry');
   });
 
+  it('saveAll writes the five rows in the saver’s name; lastChange names them (spec rule 19)', async () => {
+    const repo = new ExceptionRulesRepository(manager.db);
+    const rules = RULE_KEYS.map((key) => ({ key, enabled: key !== 'deal_no_next_action', threshold: key === 'deal_stale' ? 3 : key === 'unassigned_inquiry' ? 30 : 0, severity: 'attention' as const }));
+    await repo.saveAll(manager.agencyId, manager.userId, rules);
+
+    const rows = await repo.findAll(manager.agencyId);
+    expect(rows).toHaveLength(5);
+    expect(rows.every((row) => row.updated_by === manager.userId)).toBe(true);
+    const resolved = await repo.resolve(manager.agencyId);
+    expect(resolved.deal_stale.threshold).toBe(3);
+    expect(resolved.deal_no_next_action.enabled).toBe(false);
+    expect(resolved.unassigned_inquiry.threshold).toBe(30);
+
+    const last = await repo.lastChange(manager.agencyId);
+    expect(last?.by).toBe(manager.userId);
+    expect(last?.name).toBeTruthy();
+    expect(new Date(last!.at).getTime()).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  it('lastChange is null while every rule is at its default', async () => {
+    expect(await new ExceptionRulesRepository(manager.db).lastChange(manager.agencyId)).toBeNull();
+  });
+
+  it('saveAll as a broker is refused', async () => {
+    const broker = await signInAs('broker@alpha.bg');
+    const rules = RULE_KEYS.map((key) => ({ key, enabled: true, threshold: key === 'deal_stale' ? 7 : 0, severity: 'attention' as const }));
+    await expect(new ExceptionRulesRepository(broker.db).saveAll(broker.agencyId, broker.userId, rules)).rejects.toMatchObject({ code: 'errors.saveFailed' });
+    expect(await new ExceptionRulesRepository(manager.db).findAll(manager.agencyId)).toEqual([]);
+  });
+
   it('a broker reads the rules but cannot save them', async () => {
     await save([{ rule_key: 'unassigned_inquiry', threshold: 30, severity: 'critical' }]);
     const broker = await signInAs('broker@alpha.bg');

@@ -47,7 +47,7 @@ export function SettingsSidebar({ userRole }: SettingsSidebarProps) {
           { i18nKey: "leadSources", href: "/settings/lead-sources", icon: Radio },
           { i18nKey: "pipelineStages", href: "/settings/stages", icon: SettingsIcon },
           { i18nKey: "areas", href: "/settings/areas", icon: MapPin },
-          { i18nKey: "rules", href: "/settings/rules", icon: ShieldAlert, comingSoon: true },
+          { i18nKey: "rules", href: "/settings/rules", icon: ShieldAlert },
         ],
       },
       {
