@@ -19,7 +19,7 @@ import { PropertyService } from "@/domain/properties/service";
 import { TaskService } from "@/domain/tasks/service";
 
 /** Gets all exception data for the dashboard. Requires manager/owner role. */
-export async function getExceptionDataAction(): Promise<{ data: ExceptionData; view: ExceptionsView } | null> {
+export async function getExceptionDataAction(): Promise<{ data: ExceptionData; view: ExceptionsView; today: string } | null> {
   const supabase = await createSupabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
@@ -44,7 +44,7 @@ export async function getExceptionDataAction(): Promise<{ data: ExceptionData; v
     new ExceptionSnoozeService(supabase).listActive(membership.agency_id, now),
   ]);
   const data = await new ExceptionsRepository(supabase).getDashboardData(membership.agency_id, settings.timezone, rules, now);
-  return { data, view: buildExceptionsView(data, rules, snoozes, now) };
+  return { data, view: buildExceptionsView(data, rules, snoozes, now), today: agencyDateKey(settings.timezone, now) };
 }
 
 const reassignSchema = z.object({ id: z.string().uuid(), assignedTo: z.string().uuid() });

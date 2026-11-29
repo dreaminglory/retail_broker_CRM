@@ -31,6 +31,7 @@ import type { ExceptionSectionView, ExceptionsView } from "@/domain/exceptions/v
 import type { ActiveBroker } from "@/domain/members/types";
 import { reassignInquiryAction } from "../inquiries/actions";
 import { reassignDealAction, reassignPropertyAction, reassignTaskAction } from "./actions";
+import { SnoozeButton, SnoozedList } from "@/components/domain/exceptions/snooze-dialog";
 
 type LinkKind = NonNullable<OwnerDeactivatedTaskLink>["kind"];
 
@@ -87,6 +88,8 @@ function ReassignOwnerSelect({ item, brokers }: { item: OwnerDeactivatedItem; br
 interface ExceptionsPageClientProps {
   data: ExceptionData;
   view: ExceptionsView;
+  /** The agency's today, for the snooze dialog's dates. */
+  today: string;
   brokers: ActiveBroker[];
 }
 
@@ -137,11 +140,19 @@ function useRuleLine() {
   };
 }
 
-export function ExceptionsPageClient({ data, view, brokers }: ExceptionsPageClientProps) {
+export function ExceptionsPageClient({ data, view, today, brokers }: ExceptionsPageClientProps) {
   const t = useTranslations("ExceptionsPage");
   const formatLoc = useFormatter();
   const ago = useRelativeTime();
   const ruleLine = useRuleLine();
+
+  // Snoozed deal rows sit in their section's "Отложени" list, not among its rows (AD-071); the
+  // clock shows only on a non-critical deal card.
+  const sectionOf = (rule: RuleKey) => view.sections.find((s) => s.rule === rule);
+  const snoozedIds = new Set(view.sections.flatMap((s) => s.snoozed.map((item) => item.opportunityId)));
+  const atRisk = data.atRiskOpportunities.filter((opp) => !snoozedIds.has(opp.id));
+  const stale = data.staleOpportunities.filter((opp) => !snoozedIds.has(opp.id));
+  const canSnooze = (rule: "deal_no_next_action" | "deal_stale") => sectionOf(rule)?.severity !== "critical";
 
   // One card per rule in force; the view has dropped the rules that are off and set the order.
   const card: Record<RuleKey, { icon: React.ReactNode; title: string; description: string; body: React.ReactNode }> = {
@@ -232,7 +243,7 @@ export function ExceptionsPageClient({ data, view, brokers }: ExceptionsPageClie
       title: t('atRisk.title'),
       description: t('atRisk.description'),
       body:
-        data.atRiskOpportunities.length === 0 ? (
+        atRisk.length === 0 ? (
           <p className="py-4 text-center text-body text-muted-foreground">{t('atRisk.empty')}</p>
         ) : (
           <div className="overflow-x-auto">
@@ -243,10 +254,11 @@ export function ExceptionsPageClient({ data, view, brokers }: ExceptionsPageClie
                   <TableHead>{t('atRisk.columns.stage')}</TableHead>
                   <TableHead>{t('atRisk.columns.broker')}</TableHead>
                   <TableHead className="text-right">{t('atRisk.columns.created')}</TableHead>
+                  {canSnooze("deal_no_next_action") && <TableHead className="w-10"><span className="sr-only">{t('snooze.button')}</span></TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.atRiskOpportunities.map((opp) => (
+                {atRisk.map((opp) => (
                   <TableRow key={opp.id}>
                     <TableCell className="font-medium">
                       <Link href={`/opportunities/${opp.id}`} className="hover:underline">
@@ -260,6 +272,11 @@ export function ExceptionsPageClient({ data, view, brokers }: ExceptionsPageClie
                     <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">
                       {formatLoc.dateTime(new Date(opp.created_at), { month: "short", day: "numeric" })}
                     </TableCell>
+                    {canSnooze("deal_no_next_action") && (
+                      <TableCell className="w-10 text-right">
+                        <SnoozeButton opportunityId={opp.id} ruleKey="deal_no_next_action" title={opp.title} today={today} />
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
@@ -272,11 +289,11 @@ export function ExceptionsPageClient({ data, view, brokers }: ExceptionsPageClie
       title: t('stale.title'),
       description: t('stale.description'),
       body:
-        data.staleOpportunities.length === 0 ? (
+        stale.length === 0 ? (
           <p className="py-4 text-center text-body text-muted-foreground">{t('stale.empty')}</p>
         ) : (
           <div className="space-y-3">
-            {data.staleOpportunities.map((opp) => (
+            {stale.map((opp) => (
               <div key={opp.id} className="flex flex-col gap-1 border-b border-border pb-3 text-body last:border-0 last:pb-0">
                 <div className="flex justify-between items-start">
                   <Link href={`/opportunities/${opp.id}`} className="font-medium hover:underline truncate mr-2">
@@ -288,7 +305,8 @@ export function ExceptionsPageClient({ data, view, brokers }: ExceptionsPageClie
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className="font-normal text-[10px]">{opp.stage_name}</Badge>
-                  <span className="text-xs text-muted-foreground">{t('stale.broker', { name: opp.assigned_to_name || t('stale.none') })}</span>
+                  <span className="min-w-0 flex-1 text-xs text-muted-foreground">{t('stale.broker', { name: opp.assigned_to_name || t('stale.none') })}</span>
+                  {canSnooze("deal_stale") && <SnoozeButton opportunityId={opp.id} ruleKey="deal_stale" title={opp.title} today={today} />}
                 </div>
               </div>
             ))}
@@ -319,6 +337,7 @@ export function ExceptionsPageClient({ data, view, brokers }: ExceptionsPageClie
             rule={{ key: section.rule, line: ruleLine(section) }}
           >
             {card[section.rule].body}
+            <SnoozedList items={section.snoozed} />
           </ExceptionSection>
         ))}
 

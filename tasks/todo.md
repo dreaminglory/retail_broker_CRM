@@ -223,13 +223,13 @@ midnight of the chosen date. Actions `snoozeExceptionAction`, `endSnoozeAction` 
 collapsed "Отложени (N)" list at its foot: deal, who, until when, reason, "Върни сега".
 
 **Acceptance criteria:**
-- [ ] Snoozing a stale deal moves it to Отложени with my name, date and reason; it is still on the owner's Today (AC-9, UI)
-- [ ] "Върни сега" returns it; errors show as a toast
-- [ ] No clock on critical cards, inquiry, task or owner-deactivated rows
+- [x] Snoozing a stale deal moves it to Отложени with my name, date and reason; it is still on the owner's Today (AC-9, UI)
+- [x] "Върни сега" returns it; errors show as a toast
+- [x] No clock on critical cards, inquiry, task or owner-deactivated rows
 
 **Verification:**
-- [ ] `npx vitest run src/components/domain/exceptions`
-- [ ] Browser: snooze and return as manager in `bg` and `en`, 1280 and 390 px; then the broker's Today
+- [x] `npx vitest run src/components/domain/exceptions`
+- [x] Browser: snooze and return as manager in `bg` and `en`, 1280 and 390 px; then the broker's Today
 
 **Dependencies:** Task 8
 **Files likely touched:** `src/components/domain/exceptions/snooze-dialog.tsx` (+ test), `src/app/(dashboard)/exceptions/exceptions-page-client.tsx`, `messages/*.json`

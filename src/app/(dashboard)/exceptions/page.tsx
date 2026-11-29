@@ -44,7 +44,7 @@ export default async function ExceptionsPage() {
   // A fresh `now` per render: relative times match between the server and hydration.
   return (
     <FreshNowProvider now={new Date().toISOString()}>
-      <ExceptionsPageClient data={loaded.data} view={loaded.view} brokers={brokers} />
+      <ExceptionsPageClient data={loaded.data} view={loaded.view} today={loaded.today} brokers={brokers} />
     </FreshNowProvider>
   );
 }

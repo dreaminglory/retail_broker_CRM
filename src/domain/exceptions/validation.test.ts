@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SNOOZE_DAYS, snoozeDateError, snoozeSchema, snoozeUntil } from './validation';
+import { MAX_SNOOZE_DAYS, snoozeDateError, snoozePresets, snoozeSchema, snoozeUntil } from './validation';
 
 const DEAL = '11111111-1111-4111-8111-111111111111';
 
@@ -46,5 +46,22 @@ describe('snoozeUntil: the agency midnight that starts the chosen date', () => {
 
   it('in Sofia summer time (UTC+3), across the March change', () => {
     expect(snoozeUntil('2027-03-29', 'Europe/Sofia')).toBe('2027-03-28T21:00:00.000Z');
+  });
+});
+
+describe('snoozePresets: Утре · След 3 дни · Следващия понеделник (rule 17)', () => {
+  it('from a Sunday', () => {
+    expect(snoozePresets('2026-11-29')).toEqual({ tomorrow: '2026-11-30', inThreeDays: '2026-12-02', nextMonday: '2026-11-30', min: '2026-11-30', max: '2026-12-30' });
+  });
+
+  it('from a Monday, next Monday is a week on', () => {
+    expect(snoozePresets('2026-11-30').nextMonday).toBe('2026-12-07');
+  });
+
+  it('every preset is a date the action accepts', () => {
+    for (const today of ['2026-11-27', '2026-11-28', '2026-12-31', '2027-02-26']) {
+      const p = snoozePresets(today);
+      for (const date of [p.tomorrow, p.inThreeDays, p.nextMonday, p.min, p.max]) expect(snoozeDateError(date, today)).toBeNull();
+    }
   });
 });

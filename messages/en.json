@@ -1652,6 +1652,26 @@
     },
     "changeRule": "Change the rule",
     "snooze": {
+      "button": "Snooze",
+      "title": "Snooze until",
+      "description": "“{title}” comes back on the morning of the chosen day.",
+      "presets": {
+        "tomorrow": "Tomorrow",
+        "inThreeDays": "In 3 days",
+        "nextMonday": "Next Monday",
+        "pick": "Date"
+      },
+      "when": "When",
+      "date": "Date",
+      "reason": "Reason (optional)",
+      "reasonPlaceholder": "E.g. waiting for the bank to approve",
+      "save": "Snooze",
+      "cancel": "Cancel",
+      "saved": "Snoozed until {date}",
+      "list": "Snoozed ({count})",
+      "by": "{name} · until {date}",
+      "restore": "Return now",
+      "restored": "Back on the list",
       "errors": {
         "rule": "Only a deal can be snoozed.",
         "until": "Pick a date from tomorrow up to 31 days ahead.",

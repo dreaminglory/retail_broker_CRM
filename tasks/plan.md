@@ -117,7 +117,7 @@ it touches only Today files.
 
 ### Phase 4: Snooze
 - [x] Task 8: Snooze RPC, service and actions (FR-MGR-08)
-- [ ] Task 9: Snooze dialog and the "Отложени" list
+- [x] Task 9: Snooze dialog and the "Отложени" list
 
 ### Checkpoint: snooze
 - [ ] AC-9, AC-10; the snoozed deal is still on its owner's Today; DoD; `/review`

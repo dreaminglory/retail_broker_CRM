@@ -38,3 +38,20 @@ export function snoozeDateError(date: string, today: string): string | null {
 export function snoozeUntil(date: string, timezone: string): string {
   return new Date(agencyDayRange(date, timezone).from).toISOString();
 }
+
+/**
+ * The dialog's choices from the agency's today (spec rule 17): tomorrow, in three days, the next
+ * Monday after today, and the range a picked date may take.
+ */
+export function snoozePresets(today: string): { tomorrow: string; inThreeDays: string; nextMonday: string; min: string; max: string } {
+  const [y, m, d] = today.split('-').map(Number);
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0 = Sunday
+  const toMonday = ((8 - weekday) % 7) || 7;
+  return {
+    tomorrow: addDaysToKey(today, 1),
+    inThreeDays: addDaysToKey(today, 3),
+    nextMonday: addDaysToKey(today, toMonday),
+    min: addDaysToKey(today, 1),
+    max: addDaysToKey(today, MAX_SNOOZE_DAYS),
+  };
+}
