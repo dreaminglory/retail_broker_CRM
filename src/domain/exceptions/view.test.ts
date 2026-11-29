@@ -237,3 +237,69 @@ describe('buildExceptionsView: tiles, chips and "Само моите" (spec rule
     expect(view.tiles).toMatchObject({ critical: 0, open: 0, openRules: 0, oldest: null });
   });
 });
+
+describe('buildExceptionsView: the by-broker panel (spec rule 16)', () => {
+  const NOW = new Date('2026-11-29T10:00:00Z');
+  const owned = (id: string, assigned_to: string | null, name: string | null) => ({
+    ...deal(id), assigned_to, assigned_to_name: name, created_at: '2026-11-20T09:00:00Z', updated_at: '2026-11-20T09:00:00Z',
+  });
+  const fixture = () =>
+    data({
+      unassignedInquiries: [{ id: 'i1', caller_name: 'Иван', subject: null, received_at: '2026-11-29T09:00:00Z', source_description: null }],
+      overdueTasksByBroker: [{ broker_id: 'b2', broker_name: 'Бойко', overdue_count: 3, most_overdue_task: null }],
+      atRiskOpportunities: [owned('d1', 'b1', 'Анна'), owned('d4', null, null)],
+      staleOpportunities: [owned('d2', 'b1', 'Анна'), owned('d3', 'b2', 'Бойко')],
+      ownerDeactivated: { items: [{ kind: 'property', id: 'p1', label: '#1', owner_id: 'gone', owner_name: 'Гошо' }], pendingTasks: 0 },
+    });
+
+  it('one row per member with open items, most first; deactivated labelled; "Без отговорник" last', () => {
+    const { byBroker } = buildExceptionsView(fixture(), resolveRules([]), [], NOW);
+
+    expect(byBroker).toEqual([
+      { id: 'b1', name: 'Анна', deactivated: false, count: 2 },
+      { id: 'b2', name: 'Бойко', deactivated: false, count: 2 },
+      { id: 'gone', name: 'Гошо', deactivated: true, count: 1 },
+      { id: 'none', name: null, deactivated: false, count: 2 },
+    ]);
+  });
+
+  it('?broker= narrows the page, tiles and chips to exactly that member\'s rows (AC-8)', () => {
+    const view = buildExceptionsView(fixture(), resolveRules([]), [], NOW, { broker: 'b2' });
+
+    expect(view.chips).toEqual({ all: 2, deal: 1, inquiry: 0, task: 1, property: 0 });
+    expect(view.tiles.open).toBe(2);
+    expect(view.data.staleOpportunities.map((d) => d.id)).toEqual(['d3']);
+    expect(view.byBroker).toHaveLength(4);
+  });
+
+  it('"Без отговорник" counts unassigned inquiries and deals with no owner', () => {
+    const view = buildExceptionsView(fixture(), resolveRules([]), [], NOW, { broker: 'none' });
+
+    expect(view.chips).toMatchObject({ all: 2, inquiry: 1, deal: 1 });
+    expect(view.data.unassignedInquiries.map((i) => i.id)).toEqual(['i1']);
+    expect(view.data.atRiskOpportunities.map((d) => d.id)).toEqual(['d4']);
+  });
+
+  it('an unknown ?broker shows all', () => {
+    const view = buildExceptionsView(fixture(), resolveRules([]), [], NOW, { broker: 'nobody' });
+
+    expect(view.chips.all).toBe(7);
+    expect(view.broker).toBeNull();
+  });
+
+  it('the panel follows "Само моите"', () => {
+    const { byBroker } = buildExceptionsView(fixture(), resolveRules([]), [], NOW, { mine: true, userId: 'b1' });
+
+    expect(byBroker).toEqual([{ id: 'b1', name: 'Анна', deactivated: false, count: 2 }]);
+  });
+
+  it('leaves snoozed deals out of the counts', () => {
+    const snooze: ActiveSnooze = {
+      id: 's1', opportunityId: 'd2', ruleKey: 'deal_stale', snoozedBy: 'm', snoozedByName: 'M',
+      snoozedUntil: '2026-12-04T22:00:00Z', reason: null, createdAt: '2026-11-28T09:00:00Z',
+    };
+    const { byBroker } = buildExceptionsView(fixture(), resolveRules([]), [snooze], NOW);
+
+    expect(byBroker.find((b) => b.id === 'b1')?.count).toBe(1);
+  });
+});

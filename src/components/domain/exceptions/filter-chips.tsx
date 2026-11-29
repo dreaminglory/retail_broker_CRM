@@ -7,10 +7,11 @@ import { EXCEPTION_KINDS, type ExceptionKind, type ExceptionsView } from "@/doma
 export type KindFilter = "all" | ExceptionKind;
 
 /** The Exceptions URL for a set of filters; the defaults stay out of it. */
-export function exceptionsHref({ kind, mine }: { kind: KindFilter; mine: boolean }): string {
+export function exceptionsHref({ kind, mine, broker = null }: { kind: KindFilter; mine: boolean; broker?: string | null }): string {
   const params = new URLSearchParams();
   if (kind !== "all") params.set("kind", kind);
   if (mine) params.set("mine", "1");
+  if (broker) params.set("broker", broker);
   const query = params.toString();
   return query ? `/exceptions?${query}` : "/exceptions";
 }
@@ -19,7 +20,18 @@ export function exceptionsHref({ kind, mine }: { kind: KindFilter; mine: boolean
  * Всички · Сделки · Запитвания · Задачи · Имоти with counts (spec rule 14, `exceptions.png`): a
  * zero chip is hidden unless selected; "Само моите" (rule 15) at the end as a link-checkbox.
  */
-export function FilterChips({ chips, kind, mine }: { chips: ExceptionsView["chips"]; kind: KindFilter; mine: boolean }) {
+export function FilterChips({
+  chips,
+  kind,
+  mine,
+  broker = null,
+}: {
+  chips: ExceptionsView["chips"];
+  kind: KindFilter;
+  mine: boolean;
+  /** The by-broker row in force: the chips keep it. */
+  broker?: string | null;
+}) {
   const t = useTranslations("ExceptionsPage.filters");
   const shown = (["all", ...EXCEPTION_KINDS] as const).filter((k) => k === "all" || k === kind || chips[k] > 0);
 
@@ -32,7 +44,7 @@ export function FilterChips({ chips, kind, mine }: { chips: ExceptionsView["chip
             return (
               <li key={k}>
                 <Link
-                  href={exceptionsHref({ kind: k, mine })}
+                  href={exceptionsHref({ kind: k, mine, broker })}
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-4 py-1.5 text-body transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -48,7 +60,7 @@ export function FilterChips({ chips, kind, mine }: { chips: ExceptionsView["chip
         </ul>
       </nav>
       <Link
-        href={exceptionsHref({ kind, mine: !mine })}
+        href={exceptionsHref({ kind, mine: !mine, broker })}
         role="checkbox"
         aria-checked={mine}
         className="inline-flex items-center gap-2 rounded-md text-body text-ink focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"

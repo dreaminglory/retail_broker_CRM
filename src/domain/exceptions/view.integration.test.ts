@@ -36,7 +36,6 @@ describeServices('Exceptions: tiles and filters against the local stack', () => 
   /** The default rules by hand: new unassigned over 15 min, brokers with a task over 1 day late, active deals with no next action. */
   async function handCount(owner?: string) {
     const now = Date.now();
-    const scope = <T extends { eq: (c: string, v: string) => T }>(q: T) => (owner ? q.eq('assigned_to', owner) : q);
     const inquiries = owner
       ? 0
       : (
@@ -44,16 +43,14 @@ describeServices('Exceptions: tiles and filters against the local stack', () => 
             .eq('agency_id', manager.agencyId).eq('status', 'new').is('assigned_to', null)
             .lt('received_at', new Date(now - 15 * MINUTE).toISOString())
         ).count ?? 0;
-    const { data: late } = await scope(
-      admin.from('tasks').select('assigned_to').eq('agency_id', manager.agencyId).eq('status', 'pending')
-        .not('assigned_to', 'is', null).lt('due_at', new Date(now - DAY).toISOString()),
-    );
-    const { count: deals } = await scope(
-      admin.from('opportunities').select('id', { count: 'exact', head: true })
-        .eq('agency_id', manager.agencyId).eq('status', 'active').is('next_action_at', null),
-    );
+    const { data: lateAll } = await admin.from('tasks').select('assigned_to').eq('agency_id', manager.agencyId).eq('status', 'pending')
+      .not('assigned_to', 'is', null).lt('due_at', new Date(now - DAY).toISOString());
+    const late = (lateAll ?? []).filter((t) => !owner || t.assigned_to === owner);
+    const { data: dealsAll } = await admin.from('opportunities').select('assigned_to')
+      .eq('agency_id', manager.agencyId).eq('status', 'active').is('next_action_at', null);
+    const deals = (dealsAll ?? []).filter((d) => !owner || d.assigned_to === owner).length;
     const { data: gone } = await admin.from('agency_memberships').select('user_id').eq('agency_id', manager.agencyId).eq('status', 'deactivated');
-    return { inquiries, brokers: new Set((late ?? []).map((t) => t.assigned_to)).size, deals: deals ?? 0, deactivated: (gone ?? []).length };
+    return { inquiries, brokers: new Set(late.map((t) => t.assigned_to)).size, deals, deactivated: (gone ?? []).length };
   }
 
   beforeAll(async () => {
@@ -105,6 +102,16 @@ describeServices('Exceptions: tiles and filters against the local stack', () => 
     expect(v.data.unassignedInquiries).toEqual([]);
     expect([...v.data.atRiskOpportunities, ...v.data.staleOpportunities].map((d) => d.id)).toContain(mineId);
     expect(v.sections.flatMap((s) => s.snoozed)).toEqual([]);
+  });
+
+  it('selecting a by-broker row shows exactly that row\'s count (AC-8)', async () => {
+    const all = await view();
+    for (const row of all.byBroker) {
+      const one = await view({ broker: row.id });
+      expect(one.chips.all).toBe(row.count);
+      expect(one.broker).toBe(row.id);
+    }
+    expect(all.byBroker.reduce((sum, row) => sum + row.count, 0)).toBe(all.chips.all);
   });
 
   it('?kind=deal keeps only deal sections; the chips stay whole', async () => {

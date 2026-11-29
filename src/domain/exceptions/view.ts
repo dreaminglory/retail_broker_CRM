@@ -27,7 +27,15 @@ export type ExceptionFilters = {
   /** "Само моите": only the rows whose responsible member is `userId`. */
   mine?: boolean;
   userId?: string;
+  /** The by-broker panel's row: a member's id, or `none` for "Без отговорник" (spec rule 16). */
+  broker?: string | null;
 };
+
+/** `?broker=none`: the rows with no responsible member. */
+export const NO_OWNER = 'none';
+
+/** One by-broker panel row (spec rule 16); `name` null is "Без отговорник". */
+export type BrokerRow = { id: string; name: string | null; deactivated: boolean; count: number };
 
 /** The four tiles (spec rule 13): open rows after "Само моите", snoozed rows apart. */
 export type ExceptionTiles = {
@@ -50,8 +58,12 @@ export type ExceptionsView = {
   /** The rows to render: the repository's data after the filters. */
   data: ExceptionData;
   tiles: ExceptionTiles;
-  /** Open rows per kind after "Само моите"; `all` is their sum (spec rule 14). */
+  /** Open rows per kind after "Само моите" and the broker; `all` is their sum (spec rule 14). */
   chips: Record<'all' | ExceptionKind, number>;
+  /** Members with open rows after "Само моите", most first, "Без отговорник" last. */
+  byBroker: BrokerRow[];
+  /** The selected panel row, or null when none (or an unknown one) is selected. */
+  broker: string | null;
 };
 
 /** The order Exceptions had before rules existed; severity sorts first. */
@@ -113,7 +125,15 @@ function filterByKind(data: ExceptionData, kind: ExceptionKind): ExceptionData {
   };
 }
 
-export type OpenRow = { kind: ExceptionKind; owner: string | null; label: string | null; since: string | null };
+export type OpenRow = {
+  kind: ExceptionKind;
+  owner: string | null;
+  ownerName: string | null;
+  /** The owner is a deactivated member (owner-deactivated rows). */
+  ownerGone?: boolean;
+  label: string | null;
+  since: string | null;
+};
 
 /**
  * Every open row (spec rule 13): a deal, an inquiry, a property, a task, or one broker's overdue
@@ -121,22 +141,46 @@ export type OpenRow = { kind: ExceptionKind; owner: string | null; label: string
  */
 export function openRows(data: ExceptionData, snoozedIds: ReadonlySet<string>): OpenRow[] {
   return [
-    ...data.unassignedInquiries.map((i) => ({ kind: 'inquiry' as const, owner: null, label: i.caller_name, since: i.received_at })),
-    ...(data.ownerDeactivated?.items ?? []).map((i) => ({ kind: i.kind, owner: i.owner_id, label: i.label, since: null })),
+    ...data.unassignedInquiries.map((i) => ({
+      kind: 'inquiry' as const, owner: null, ownerName: null, label: i.caller_name, since: i.received_at,
+    })),
+    ...(data.ownerDeactivated?.items ?? []).map((i) => ({
+      kind: i.kind, owner: i.owner_id, ownerName: i.owner_name, ownerGone: true, label: i.label, since: null,
+    })),
     ...data.overdueTasksByBroker.map((b) => ({
       kind: 'task' as const,
       owner: b.broker_id,
+      ownerName: b.broker_name,
       label: b.broker_name,
       since: b.most_overdue_task?.due_at ?? null,
     })),
     ...data.atRiskOpportunities
       .filter((d) => !snoozedIds.has(d.id))
-      .map((d) => ({ kind: 'deal' as const, owner: d.assigned_to, label: d.title, since: d.created_at })),
+      .map((d) => ({ kind: 'deal' as const, owner: d.assigned_to, ownerName: d.assigned_to_name, label: d.title, since: d.created_at })),
     ...data.staleOpportunities
       .filter((d) => !snoozedIds.has(d.id))
-      .map((d) => ({ kind: 'deal' as const, owner: d.assigned_to, label: d.title, since: d.updated_at })),
+      .map((d) => ({ kind: 'deal' as const, owner: d.assigned_to, ownerName: d.assigned_to_name, label: d.title, since: d.updated_at })),
   ];
 }
+
+/** The by-broker panel (spec rule 16): members with rows, most first (ties by name), no owner last. */
+function brokerRows(rows: readonly OpenRow[]): BrokerRow[] {
+  const byId = new Map<string, BrokerRow>();
+  for (const row of rows) {
+    const id = row.owner ?? NO_OWNER;
+    const entry = byId.get(id) ?? { id, name: row.owner ? row.ownerName : null, deactivated: false, count: 0 };
+    entry.count++;
+    if (row.ownerGone) entry.deactivated = true;
+    if (entry.name === null && row.owner) entry.name = row.ownerName;
+    byId.set(id, entry);
+  }
+  const members = [...byId.values()].filter((b) => b.id !== NO_OWNER);
+  members.sort((a, b) => b.count - a.count || (a.name ?? '').localeCompare(b.name ?? ''));
+  const none = byId.get(NO_OWNER);
+  return none ? [...members, none] : members;
+}
+
+const ownerKey = (owner: string | null) => owner ?? NO_OWNER;
 
 /** A section's open rows; "Overdue tasks" is one row per broker, not its task count. */
 function rowCount(section: ExceptionSectionView, data: ExceptionData): number {
@@ -173,20 +217,28 @@ export function buildExceptionsView(
   now: Date = new Date(),
   filters: ExceptionFilters = {},
 ): ExceptionsView {
+  const snoozedIn = (sections: readonly ExceptionSectionView[]) => new Set(sections.flatMap((s) => s.snoozed.map((x) => x.opportunityId)));
+
+  // "Само моите" first: the panel follows it (rule 15).
   const mine = filters.mine && filters.userId ? filters.userId : null;
-  const base = mine ? filterByOwner(data, (owner) => owner === mine) : data;
+  const ownData = mine ? filterByOwner(data, (owner) => owner === mine) : data;
+  const byBroker = brokerRows(openRows(ownData, snoozedIn(buildSections(ownData, rules, snoozes, now))));
+
+  // Then the panel's row; one that is not in the panel shows all.
+  const broker = filters.broker && byBroker.some((b) => b.id === filters.broker) ? filters.broker : null;
+  const base = broker ? filterByOwner(ownData, (owner) => ownerKey(owner) === broker) : ownData;
   const all = buildSections(base, rules, snoozes, now);
-  const rows = openRows(base, new Set(all.flatMap((s) => s.snoozed.map((x) => x.opportunityId))));
+  const rows = openRows(base, snoozedIn(all));
   const tiles = tilesFor(base, all, rows, now);
   const chips = { all: rows.length, deal: 0, inquiry: 0, task: 0, property: 0 };
   for (const row of rows) chips[row.kind]++;
 
   const kind = filters.kind ?? null;
-  if (kind === null) return { sections: all, data: base, tiles, chips };
+  if (kind === null) return { sections: all, data: base, tiles, chips, byBroker, broker };
   const shown = filterByKind(base, kind);
   // Owner deactivated has no kind of its own: it stays while it holds a row of this kind.
   const sections = buildSections(shown, rules, snoozes, now).filter((s) => (RULE_KIND[s.rule] ?? kind) === kind);
-  return { sections, data: shown, tiles, chips };
+  return { sections, data: shown, tiles, chips, byBroker, broker };
 }
 
 function buildSections(

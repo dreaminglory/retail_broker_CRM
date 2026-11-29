@@ -19,11 +19,11 @@ import { PropertyService } from "@/domain/properties/service";
 import { TaskService } from "@/domain/tasks/service";
 
 /**
- * The Exceptions page under its filters (`?kind=`, `?mine=1`, spec rules 14, 15): `view.data`
+ * The Exceptions page under its filters (`?kind=`, `?mine=1`, `?broker=`, spec rules 14-16): `view.data`
  * holds the rows to show, `data` the whole agency's. Requires manager/owner role.
  */
 export async function getExceptionDataAction(
-  filters: Pick<ExceptionFilters, "kind" | "mine"> = {},
+  filters: Pick<ExceptionFilters, "kind" | "mine" | "broker"> = {},
 ): Promise<{ data: ExceptionData; view: ExceptionsView; today: string } | null> {
   const supabase = await createSupabaseServer();
   const { data: { user } } = await supabase.auth.getUser();

@@ -1652,6 +1652,16 @@
     },
     "changeRule": "Change the rule",
     "rulesLink": "Rules",
+    "byBroker": {
+      "title": "By broker",
+      "empty": "No open items.",
+      "noOwner": "No owner",
+      "deactivated": "deactivated"
+    },
+    "howItWorks": {
+      "title": "How it works",
+      "body": "Each rule has a threshold and a severity, set under Rules. Exceptions are worked out on every load. Critical ones come first and can't be snoozed. A snoozed deal comes back by itself on the chosen day and stays on the broker's Today."
+    },
     "filters": {
       "label": "Exception kind",
       "empty": "No exceptions match this filter.",

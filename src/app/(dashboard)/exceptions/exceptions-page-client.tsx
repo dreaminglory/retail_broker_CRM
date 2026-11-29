@@ -35,6 +35,7 @@ import { reassignDealAction, reassignPropertyAction, reassignTaskAction } from "
 import { SnoozeButton, SnoozedList } from "@/components/domain/exceptions/snooze-dialog";
 import { FilterChips, type KindFilter } from "@/components/domain/exceptions/filter-chips";
 import { KpiTiles } from "@/components/domain/exceptions/kpi-tiles";
+import { ByBrokerPanel, HowItWorks } from "@/components/domain/exceptions/by-broker-panel";
 
 type LinkKind = NonNullable<OwnerDeactivatedTaskLink>["kind"];
 
@@ -340,10 +341,11 @@ export function ExceptionsPageClient({ view, today, brokers, kind, mine }: Excep
       </div>
 
       <KpiTiles tiles={view.tiles} />
-      <FilterChips chips={view.chips} kind={kind} mine={mine} />
+      <FilterChips chips={view.chips} kind={kind} mine={mine} broker={view.broker} />
 
-      {/* exceptions.png: each rule a collapsible card with its severity pill and rule line. */}
-      <div className="space-y-4">
+      {/* exceptions.png: the rule cards, with the by-broker panel on the right (below at 390 px). */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="min-w-0 space-y-4">
         {view.sections.map((section) => (
           <ExceptionSection
             key={section.rule}
@@ -364,7 +366,7 @@ export function ExceptionsPageClient({ view, today, brokers, kind, mine }: Excep
         )}
 
         {/* Workload: information, not a rule; last, and only on the unfiltered page. */}
-        {kind === "all" && !mine && (
+        {kind === "all" && !mine && view.broker === null && (
         <ExceptionSection
           icon={<BarChart className="size-5" />}
           title={t('workload.title')}
@@ -397,6 +399,11 @@ export function ExceptionsPageClient({ view, today, brokers, kind, mine }: Excep
             )}
           </ExceptionSection>
         )}
+      </div>
+      <div className="space-y-4">
+        <ByBrokerPanel rows={view.byBroker} selected={view.broker} kind={kind} mine={mine} />
+        <HowItWorks />
+      </div>
       </div>
     </div>
   );

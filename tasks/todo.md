@@ -271,13 +271,13 @@ px), rows link to `?broker=<id>`, again to clear; a short "Как работи" 
 snooze) under it.
 
 **Acceptance criteria:**
-- [ ] Selecting a broker shows exactly their count of items (AC-8)
-- [ ] "Без отговорник" counts unassigned inquiries and deals with no owner; the panel follows "Само моите"
-- [ ] An unknown `?broker` shows all
+- [x] Selecting a broker shows exactly their count of items (AC-8)
+- [x] "Без отговорник" counts unassigned inquiries and deals with no owner; the panel follows "Само моите"
+- [x] An unknown `?broker` shows all
 
 **Verification:**
-- [ ] `npx vitest run src/domain/exceptions/view.test.ts`
-- [ ] Browser: `/exceptions?broker=<id>` in `bg` and `en`, 1280 and 390 px
+- [x] `npx vitest run src/domain/exceptions/view.test.ts`
+- [x] Browser: `/exceptions?broker=<id>` in `bg` and `en`, 1280 and 390 px
 
 **Dependencies:** Task 10
 **Files likely touched:** `src/domain/exceptions/view.ts` (+ test), `src/components/domain/exceptions/by-broker-panel.tsx`, `exceptions-page-client.tsx`, `messages/*.json`

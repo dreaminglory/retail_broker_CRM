@@ -16,12 +16,14 @@ export async function generateMetadata() {
 export default async function ExceptionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string; mine?: string }>;
+  searchParams: Promise<{ kind?: string; mine?: string; broker?: string }>;
 }) {
   const params = await searchParams;
   // An unknown `?kind` shows all (spec rule 14); "Само моите" is `?mine=1` (rule 15).
   const kind = parseChoice(params.kind, [...EXCEPTION_KINDS, "all"] as const, "all");
   const mine = params.mine === "1";
+  // A by-broker row (rule 16); the view ignores one that is not in the panel.
+  const broker = typeof params.broker === "string" && params.broker.length <= 64 ? params.broker : null;
   const supabase = await createSupabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -43,7 +45,7 @@ export default async function ExceptionsPage({
   }
 
   // Fetch all exception data for the dashboard
-  const loaded = await getExceptionDataAction({ kind: kind === "all" ? null : kind, mine });
+  const loaded = await getExceptionDataAction({ kind: kind === "all" ? null : kind, mine, broker });
   if (!loaded) {
     const t = await getTranslations("ExceptionsPage");
     return <div className="p-6">{t("loadFailed")}</div>;
