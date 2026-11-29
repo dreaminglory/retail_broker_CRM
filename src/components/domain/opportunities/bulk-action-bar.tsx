@@ -45,14 +45,15 @@ export function BulkActionBar({
   /** Active members: the only owners a deal can get (rule 13). */
   brokers: ActiveBroker[];
   /**
-   * The agency's open stages: closing stays the close dialog's job. The RPC would take a terminal
-   * stage and leave the deal active (rule 18).
+   * The agency's open stages: closing stays the close dialog's job, and the RPC refuses a
+   * terminal stage (errors.bulk.stage_terminal, rule 18).
    */
   stages: Stage[];
   onClear: () => void;
 }) {
   const t = useTranslations("OpportunitiesPage.bulk");
   const tTypes = useTranslations("TaskCompleteDialog");
+  const tErrors = useTranslations("errors");
   const getStageName = useStageTranslation();
   const router = useRouter();
   const [action, setAction] = useState<BulkAction | null>(null);
@@ -99,6 +100,9 @@ export function BulkActionBar({
       setDueAt("");
       onClear();
       router.refresh();
+    } catch {
+      // The action never throws; this is the call itself failing (network, server down).
+      toast.error(tErrors("unexpected"));
     } finally {
       setPending(false);
     }
