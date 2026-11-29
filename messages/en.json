@@ -1651,6 +1651,31 @@
       "info": "Info"
     },
     "changeRule": "Change the rule",
+    "rulesLink": "Rules",
+    "filters": {
+      "label": "Exception kind",
+      "empty": "No exceptions match this filter.",
+      "all": "All",
+      "deal": "Deals",
+      "inquiry": "Inquiries",
+      "task": "Tasks",
+      "property": "Properties",
+      "mine": "Only mine"
+    },
+    "tiles": {
+      "label": "Summary",
+      "critical": "Critical",
+      "criticalSub": "need action now",
+      "open": "Open",
+      "openSub": "{count, plural, =0 {no rules broken} one {across # rule} other {across # rules}}",
+      "snoozed": "Snoozed",
+      "snoozedSub": "until {date} at the latest",
+      "snoozedNone": "none snoozed",
+      "oldest": "Oldest",
+      "days": "{count, plural, =0 {under a day} one {# day} other {# days}}",
+      "oldestNone": "nothing open",
+      "unknownCaller": "Unknown caller"
+    },
     "snooze": {
       "button": "Snooze",
       "title": "Snooze until",

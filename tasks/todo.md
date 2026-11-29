@@ -251,13 +251,13 @@ task, property; owner-deactivated rows by their kind; Workload not counted) and 
 "Само моите".
 
 **Acceptance criteria:**
-- [ ] Всички equals the sum of the chips; zero chips hidden except Всички (AC-8)
-- [ ] "Само моите" as a manager who owns one stale deal shows 1 and no unassigned inquiries
-- [ ] Tile numbers match a hand count on the seed, snoozed items in Отложени only
+- [x] Всички equals the sum of the chips; zero chips hidden except Всички (AC-8)
+- [x] "Само моите" as a manager who owns one stale deal shows 1 and no unassigned inquiries
+- [x] Tile numbers match a hand count on the seed, snoozed items in Отложени only
 
 **Verification:**
-- [ ] `npx vitest run src/domain/exceptions/view.test.ts src/components/domain/exceptions`
-- [ ] Browser: `/exceptions`, `?kind=deal`, `?mine=1` in `bg` and `en`, 1280 and 390 px, against `exceptions.png`
+- [x] `npx vitest run src/domain/exceptions/view.test.ts src/components/domain/exceptions`
+- [x] Browser: `/exceptions`, `?kind=deal`, `?mine=1` in `bg` and `en`, 1280 and 390 px, against `exceptions.png`
 
 **Dependencies:** Tasks 7, 8
 **Files likely touched:** `src/domain/exceptions/view.ts` (+ test), `src/app/(dashboard)/exceptions/{page,exceptions-page-client}.tsx`, `src/components/domain/exceptions/{kpi-tiles,filter-chips}.tsx`, `messages/*.json`

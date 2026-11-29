@@ -138,3 +138,102 @@ describe('buildExceptionsView: snoozed deal items (spec rules 17, 18, AD-071)', 
     expect(view.sections.flatMap((s) => s.snoozed)).toEqual([]);
   });
 });
+
+describe('buildExceptionsView: tiles, chips and "Само моите" (spec rules 13-15)', () => {
+  const NOW = new Date('2026-11-29T10:00:00Z');
+  const owned = (id: string, assigned_to: string | null, at: string) => ({ ...deal(id), assigned_to, created_at: at, updated_at: at });
+  const fixture = () =>
+    data({
+      unassignedInquiries: [{ id: 'i1', caller_name: 'Иван', subject: null, received_at: '2026-11-29T09:00:00Z', source_description: null }],
+      overdueTasksByBroker: [
+        { broker_id: 'me', broker_name: 'Аз', overdue_count: 4, most_overdue_task: { id: 't1', title: 'T1', due_at: '2026-11-20T09:00:00Z' } },
+        { broker_id: 'b2', broker_name: 'B2', overdue_count: 1, most_overdue_task: { id: 't2', title: 'T2', due_at: '2026-11-27T09:00:00Z' } },
+      ],
+      atRiskOpportunities: [owned('d1', 'b2', '2026-11-25T09:00:00Z')],
+      staleOpportunities: [owned('d2', 'me', '2026-11-10T09:00:00Z'), owned('d3', null, '2026-11-15T09:00:00Z')],
+      ownerDeactivated: {
+        items: [
+          { kind: 'property', id: 'p1', label: '#1', owner_id: 'gone', owner_name: 'G' },
+          { kind: 'deal', id: 'd9', label: 'D9', owner_id: 'gone', owner_name: 'G' },
+        ],
+        pendingTasks: 0,
+      },
+    });
+  const snooze: ActiveSnooze = {
+    id: 's1', opportunityId: 'd3', ruleKey: 'deal_stale', snoozedBy: 'me', snoozedByName: 'Аз',
+    snoozedUntil: '2026-12-04T22:00:00Z', reason: null, createdAt: '2026-11-28T09:00:00Z',
+  };
+
+  it('counts each row once: a broker\'s overdue count is one task item; snoozed deals only in Отложени (rule 13)', () => {
+    const view = buildExceptionsView(fixture(), resolveRules([]), [snooze], NOW);
+
+    // Rows: i1 · p1, d9 · me, b2 · d1 · d2 (d3 snoozed). Critical: unassigned + owner deactivated.
+    expect(view.tiles).toEqual({
+      critical: 3,
+      open: 7,
+      openRules: 5,
+      snoozed: 1,
+      snoozedLatest: '2026-12-04T22:00:00Z',
+      oldest: { kind: 'deal', label: 'd2', days: 19 },
+    });
+  });
+
+  it('Всички equals the sum of the chips; owner-deactivated rows count under their own kind (rule 14)', () => {
+    const { chips } = buildExceptionsView(fixture(), resolveRules([]), [snooze], NOW);
+
+    expect(chips).toEqual({ all: 7, deal: 3, inquiry: 1, task: 2, property: 1 });
+    expect(chips.deal + chips.inquiry + chips.task + chips.property).toBe(chips.all);
+  });
+
+  it('?kind=deal keeps the deal sections and the owner-deactivated deal rows only; tiles and chips stay whole', () => {
+    const view = buildExceptionsView(fixture(), resolveRules([]), [snooze], NOW, { kind: 'deal' });
+
+    expect(view.sections.map((s) => [s.rule, s.count])).toEqual([
+      ['owner_deactivated', 1],
+      ['deal_no_next_action', 1],
+      ['deal_stale', 1],
+    ]);
+    expect(view.data.ownerDeactivated?.items.map((i) => i.id)).toEqual(['d9']);
+    expect(view.data.unassignedInquiries).toEqual([]);
+    expect(view.chips.all).toBe(7);
+    expect(view.tiles.open).toBe(7);
+  });
+
+  it('?kind=inquiry with no inquiry left in owner-deactivated drops that section', () => {
+    const view = buildExceptionsView(fixture(), resolveRules([]), [], NOW, { kind: 'inquiry' });
+    expect(view.sections.map((s) => s.rule)).toEqual(['unassigned_inquiry']);
+  });
+
+  it('"Само моите" keeps my deals and my overdue count, no unassigned inquiries; tiles and chips follow (rule 15)', () => {
+    const view = buildExceptionsView(fixture(), resolveRules([]), [snooze], NOW, { mine: true, userId: 'me' });
+
+    expect(view.chips).toEqual({ all: 2, deal: 1, inquiry: 0, task: 1, property: 0 });
+    expect(view.tiles).toMatchObject({ critical: 0, open: 2, openRules: 2, snoozed: 0, snoozedLatest: null });
+    expect(view.sections.map((s) => [s.rule, s.count])).toEqual([
+      ['unassigned_inquiry', 0],
+      ['overdue_tasks', 4],
+      ['deal_no_next_action', 0],
+      ['deal_stale', 1],
+    ]);
+    expect(view.data.overdueTasksByBroker.map((b) => b.broker_id)).toEqual(['me']);
+  });
+
+  it('a manager who owns one stale deal sees 1 under "Само моите"', () => {
+    const only = data({
+      overdueTasksByBroker: [],
+      atRiskOpportunities: [],
+      staleOpportunities: [owned('d2', 'me', '2026-11-10T09:00:00Z'), owned('d5', 'b2', '2026-11-10T09:00:00Z')],
+    });
+    const view = buildExceptionsView(only, resolveRules([]), [], NOW, { mine: true, userId: 'me' });
+
+    expect(view.tiles.open).toBe(1);
+    expect(view.data.unassignedInquiries).toEqual([]);
+  });
+
+  it('with nothing open, the oldest tile is empty', () => {
+    const empty = data({ unassignedInquiries: [], overdueTasksByBroker: [], atRiskOpportunities: [], staleOpportunities: [] });
+    const view = buildExceptionsView(empty, resolveRules([]), [], NOW);
+
+    expect(view.tiles).toMatchObject({ critical: 0, open: 0, openRules: 0, oldest: null });
+  });
+});

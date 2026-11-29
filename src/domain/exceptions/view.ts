@@ -17,18 +17,60 @@ export type ExceptionSectionView = {
   snoozed: SnoozedItem[];
 };
 
+/** What an Exceptions row is about: the chips (spec rule 14). */
+export const EXCEPTION_KINDS = ['deal', 'inquiry', 'task', 'property'] as const;
+export type ExceptionKind = (typeof EXCEPTION_KINDS)[number];
+
+/** `?kind=`, `?mine=1` (spec rules 14, 15). */
+export type ExceptionFilters = {
+  kind?: ExceptionKind | null;
+  /** "Само моите": only the rows whose responsible member is `userId`. */
+  mine?: boolean;
+  userId?: string;
+};
+
+/** The four tiles (spec rule 13): open rows after "Само моите", snoozed rows apart. */
+export type ExceptionTiles = {
+  /** Rows in critical sections. */
+  critical: number;
+  /** All open rows. */
+  open: number;
+  /** Rules with at least one open row ("по N правила"). */
+  openRules: number;
+  /** Snoozed deal rows, and the latest moment one comes back. */
+  snoozed: number;
+  snoozedLatest: string | null;
+  /** The oldest open row with a date (owner-deactivated rows have none); label null = nameless caller. */
+  oldest: { kind: ExceptionKind; label: string | null; days: number } | null;
+};
+
 export type ExceptionsView = {
   /** Enabled rules, critical first, then attention, then info; ties keep today's order. */
   sections: ExceptionSectionView[];
+  /** The rows to render: the repository's data after the filters. */
+  data: ExceptionData;
+  tiles: ExceptionTiles;
+  /** Open rows per kind after "Само моите"; `all` is their sum (spec rule 14). */
+  chips: Record<'all' | ExceptionKind, number>;
 };
 
 /** The order Exceptions had before rules existed; severity sorts first. */
 const BASE_ORDER: readonly RuleKey[] = ['unassigned_inquiry', 'owner_deactivated', 'overdue_tasks', 'deal_no_next_action', 'deal_stale'];
 
+/** The kind of each rule's rows; owner-deactivated rows carry their own. */
+const RULE_KIND: Partial<Record<RuleKey, ExceptionKind>> = {
+  unassigned_inquiry: 'inquiry',
+  overdue_tasks: 'task',
+  deal_no_next_action: 'deal',
+  deal_stale: 'deal',
+};
+
 const DEAL_ROWS: Partial<Record<RuleKey, (data: ExceptionData) => { id: string; title: string }[]>> = {
   deal_no_next_action: (data) => data.atRiskOpportunities,
   deal_stale: (data) => data.staleOpportunities,
 };
+
+const DAY_MS = 86_400_000;
 
 function countFor(rule: RuleKey, data: ExceptionData): number | null {
   switch (rule) {
@@ -46,19 +88,113 @@ function countFor(rule: RuleKey, data: ExceptionData): number | null {
   }
 }
 
+/** Keeps the rows whose responsible member passes `keep`; an unassigned inquiry has none (null). */
+export function filterByOwner(data: ExceptionData, keep: (owner: string | null) => boolean): ExceptionData {
+  const items = data.ownerDeactivated?.items.filter((item) => keep(item.owner_id)) ?? [];
+  return {
+    ...data,
+    unassignedInquiries: data.unassignedInquiries.filter(() => keep(null)),
+    overdueTasksByBroker: data.overdueTasksByBroker.filter((b) => keep(b.broker_id)),
+    atRiskOpportunities: data.atRiskOpportunities.filter((d) => keep(d.assigned_to)),
+    staleOpportunities: data.staleOpportunities.filter((d) => keep(d.assigned_to)),
+    ownerDeactivated: data.ownerDeactivated && items.length > 0 ? { ...data.ownerDeactivated, items } : null,
+  };
+}
+
+function filterByKind(data: ExceptionData, kind: ExceptionKind): ExceptionData {
+  const items = data.ownerDeactivated?.items.filter((item) => item.kind === kind) ?? [];
+  return {
+    ...data,
+    unassignedInquiries: kind === 'inquiry' ? data.unassignedInquiries : [],
+    overdueTasksByBroker: kind === 'task' ? data.overdueTasksByBroker : [],
+    atRiskOpportunities: kind === 'deal' ? data.atRiskOpportunities : [],
+    staleOpportunities: kind === 'deal' ? data.staleOpportunities : [],
+    ownerDeactivated: data.ownerDeactivated && items.length > 0 ? { ...data.ownerDeactivated, items } : null,
+  };
+}
+
+export type OpenRow = { kind: ExceptionKind; owner: string | null; label: string | null; since: string | null };
+
+/**
+ * Every open row (spec rule 13): a deal, an inquiry, a property, a task, or one broker's overdue
+ * count; snoozed deals left out. `since` is when it went wrong, null when not known.
+ */
+export function openRows(data: ExceptionData, snoozedIds: ReadonlySet<string>): OpenRow[] {
+  return [
+    ...data.unassignedInquiries.map((i) => ({ kind: 'inquiry' as const, owner: null, label: i.caller_name, since: i.received_at })),
+    ...(data.ownerDeactivated?.items ?? []).map((i) => ({ kind: i.kind, owner: i.owner_id, label: i.label, since: null })),
+    ...data.overdueTasksByBroker.map((b) => ({
+      kind: 'task' as const,
+      owner: b.broker_id,
+      label: b.broker_name,
+      since: b.most_overdue_task?.due_at ?? null,
+    })),
+    ...data.atRiskOpportunities
+      .filter((d) => !snoozedIds.has(d.id))
+      .map((d) => ({ kind: 'deal' as const, owner: d.assigned_to, label: d.title, since: d.created_at })),
+    ...data.staleOpportunities
+      .filter((d) => !snoozedIds.has(d.id))
+      .map((d) => ({ kind: 'deal' as const, owner: d.assigned_to, label: d.title, since: d.updated_at })),
+  ];
+}
+
+/** A section's open rows; "Overdue tasks" is one row per broker, not its task count. */
+function rowCount(section: ExceptionSectionView, data: ExceptionData): number {
+  return section.rule === 'overdue_tasks' ? data.overdueTasksByBroker.length : section.count;
+}
+
+function tilesFor(data: ExceptionData, sections: readonly ExceptionSectionView[], rows: readonly OpenRow[], now: Date): ExceptionTiles {
+  const snoozed = sections.flatMap((s) => s.snoozed);
+  const oldest = rows.filter((row) => row.since).sort((a, b) => a.since!.localeCompare(b.since!))[0];
+  return {
+    critical: sections.filter((s) => s.severity === 'critical').reduce((sum, s) => sum + rowCount(s, data), 0),
+    open: rows.length,
+    openRules: sections.filter((s) => rowCount(s, data) > 0).length,
+    snoozed: snoozed.length,
+    snoozedLatest: snoozed.reduce<string | null>((latest, s) => (latest === null || s.snoozedUntil > latest ? s.snoozedUntil : latest), null),
+    oldest: oldest
+      ? { kind: oldest.kind, label: oldest.label, days: Math.max(0, Math.floor((now.getTime() - new Date(oldest.since!).getTime()) / DAY_MS)) }
+      : null,
+  };
+}
+
 /**
  * The Exceptions view model (plan answer 1): the repository has already applied the thresholds;
  * this drops the rules that are off, orders the rest by severity and moves snoozed deal rows into
  * their section's "Отложени" list. A snooze is per deal (one open at a time), so it applies to
  * whichever deal section holds the deal now; it lapses at `snoozedUntil` and never applies on a
- * critical rule (AD-071). Pure, so it is tested without a database.
+ * critical rule (AD-071). "Само моите" narrows everything; the kind chip narrows the sections
+ * only, so the tiles and the chips' own counts stay whole. Pure, so it is tested without a database.
  */
 export function buildExceptionsView(
   data: ExceptionData,
   rules: ResolvedRules,
   snoozes: readonly ActiveSnooze[] = [],
   now: Date = new Date(),
+  filters: ExceptionFilters = {},
 ): ExceptionsView {
+  const mine = filters.mine && filters.userId ? filters.userId : null;
+  const base = mine ? filterByOwner(data, (owner) => owner === mine) : data;
+  const all = buildSections(base, rules, snoozes, now);
+  const rows = openRows(base, new Set(all.flatMap((s) => s.snoozed.map((x) => x.opportunityId))));
+  const tiles = tilesFor(base, all, rows, now);
+  const chips = { all: rows.length, deal: 0, inquiry: 0, task: 0, property: 0 };
+  for (const row of rows) chips[row.kind]++;
+
+  const kind = filters.kind ?? null;
+  if (kind === null) return { sections: all, data: base, tiles, chips };
+  const shown = filterByKind(base, kind);
+  // Owner deactivated has no kind of its own: it stays while it holds a row of this kind.
+  const sections = buildSections(shown, rules, snoozes, now).filter((s) => (RULE_KIND[s.rule] ?? kind) === kind);
+  return { sections, data: shown, tiles, chips };
+}
+
+function buildSections(
+  data: ExceptionData,
+  rules: ResolvedRules,
+  snoozes: readonly ActiveSnooze[],
+  now: Date,
+): ExceptionSectionView[] {
   const rank = (severity: Severity) => SEVERITIES.indexOf(severity);
   const inForce = new Map(
     snoozes.filter((s) => new Date(s.snoozedUntil).getTime() > now.getTime()).map((s) => [s.opportunityId, s]),
@@ -89,5 +225,5 @@ export function buildExceptionsView(
   });
   // Array.prototype.sort is stable: equal severities keep BASE_ORDER.
   sections.sort((a, b) => rank(a.severity) - rank(b.severity));
-  return { sections };
+  return sections;
 }

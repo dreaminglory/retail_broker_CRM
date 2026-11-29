@@ -5,13 +5,23 @@ import { MemberRepository } from "@/domain/members/repository";
 import { getExceptionDataAction } from "./actions";
 import { ExceptionsPageClient } from "./exceptions-page-client";
 import { FreshNowProvider } from "@/lib/i18n/fresh-now-provider";
+import { EXCEPTION_KINDS } from "@/domain/exceptions/view";
+import { parseChoice } from "@/lib/url-state";
 
 export async function generateMetadata() {
   const t = await getTranslations("Metadata");
   return { title: t("exceptions") };
 }
 
-export default async function ExceptionsPage() {
+export default async function ExceptionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ kind?: string; mine?: string }>;
+}) {
+  const params = await searchParams;
+  // An unknown `?kind` shows all (spec rule 14); "Само моите" is `?mine=1` (rule 15).
+  const kind = parseChoice(params.kind, [...EXCEPTION_KINDS, "all"] as const, "all");
+  const mine = params.mine === "1";
   const supabase = await createSupabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -33,7 +43,7 @@ export default async function ExceptionsPage() {
   }
 
   // Fetch all exception data for the dashboard
-  const loaded = await getExceptionDataAction();
+  const loaded = await getExceptionDataAction({ kind: kind === "all" ? null : kind, mine });
   if (!loaded) {
     const t = await getTranslations("ExceptionsPage");
     return <div className="p-6">{t("loadFailed")}</div>;
@@ -44,7 +54,7 @@ export default async function ExceptionsPage() {
   // A fresh `now` per render: relative times match between the server and hydration.
   return (
     <FreshNowProvider now={new Date().toISOString()}>
-      <ExceptionsPageClient data={loaded.data} view={loaded.view} today={loaded.today} brokers={brokers} />
+      <ExceptionsPageClient view={loaded.view} today={loaded.today} brokers={brokers} kind={kind} mine={mine} />
     </FreshNowProvider>
   );
 }

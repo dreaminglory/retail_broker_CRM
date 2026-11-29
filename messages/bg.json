@@ -1651,6 +1651,31 @@
       "info": "Инфо"
     },
     "changeRule": "Промени правилото",
+    "rulesLink": "Правила",
+    "filters": {
+      "label": "Вид изключение",
+      "empty": "Няма изключения по този филтър.",
+      "all": "Всички",
+      "deal": "Сделки",
+      "inquiry": "Запитвания",
+      "task": "Задачи",
+      "property": "Имоти",
+      "mine": "Само моите"
+    },
+    "tiles": {
+      "label": "Обобщение",
+      "critical": "Критични",
+      "criticalSub": "чакат действие веднага",
+      "open": "Отворени",
+      "openSub": "{count, plural, =0 {няма нарушени правила} one {по # правило} other {по # правила}}",
+      "snoozed": "Отложени",
+      "snoozedSub": "до най-късно {date}",
+      "snoozedNone": "няма отложени",
+      "oldest": "Най-старо",
+      "days": "{count, plural, =0 {под ден} one {# ден} other {# дни}}",
+      "oldestNone": "няма отворени",
+      "unknownCaller": "Неизвестен обаждащ се"
+    },
     "snooze": {
       "button": "Отложи",
       "title": "Отложи до",

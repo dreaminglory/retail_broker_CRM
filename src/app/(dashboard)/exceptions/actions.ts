@@ -4,7 +4,7 @@ import { createSupabaseServer } from "@/lib/supabase/server";
 import { ExceptionsRepository } from "@/domain/exceptions/repository";
 import type { ExceptionData } from "@/domain/exceptions/repository";
 import { ExceptionRulesRepository } from "@/domain/exceptions/rules-repository";
-import { buildExceptionsView, type ExceptionsView } from "@/domain/exceptions/view";
+import { buildExceptionsView, type ExceptionFilters, type ExceptionsView } from "@/domain/exceptions/view";
 import { ExceptionSnoozeService } from "@/domain/exceptions/snooze-service";
 import { snoozeDateError, snoozeSchema } from "@/domain/exceptions/validation";
 import { agencyDateKey } from "@/lib/time/agency-day";
@@ -18,8 +18,13 @@ import { OpportunityService } from "@/domain/opportunities/service";
 import { PropertyService } from "@/domain/properties/service";
 import { TaskService } from "@/domain/tasks/service";
 
-/** Gets all exception data for the dashboard. Requires manager/owner role. */
-export async function getExceptionDataAction(): Promise<{ data: ExceptionData; view: ExceptionsView; today: string } | null> {
+/**
+ * The Exceptions page under its filters (`?kind=`, `?mine=1`, spec rules 14, 15): `view.data`
+ * holds the rows to show, `data` the whole agency's. Requires manager/owner role.
+ */
+export async function getExceptionDataAction(
+  filters: Pick<ExceptionFilters, "kind" | "mine"> = {},
+): Promise<{ data: ExceptionData; view: ExceptionsView; today: string } | null> {
   const supabase = await createSupabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
@@ -44,7 +49,8 @@ export async function getExceptionDataAction(): Promise<{ data: ExceptionData; v
     new ExceptionSnoozeService(supabase).listActive(membership.agency_id, now),
   ]);
   const data = await new ExceptionsRepository(supabase).getDashboardData(membership.agency_id, settings.timezone, rules, now);
-  return { data, view: buildExceptionsView(data, rules, snoozes, now), today: agencyDateKey(settings.timezone, now) };
+  const view = buildExceptionsView(data, rules, snoozes, now, { ...filters, userId: user.id });
+  return { data, view, today: agencyDateKey(settings.timezone, now) };
 }
 
 const reassignSchema = z.object({ id: z.string().uuid(), assignedTo: z.string().uuid() });

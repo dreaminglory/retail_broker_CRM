@@ -13,6 +13,7 @@ import {
   UserPlus,
   ChevronDown,
   UserX,
+  SlidersHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -25,13 +26,15 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { BrokerSelect } from "@/components/domain/members/broker-select";
-import type { ExceptionData, OwnerDeactivatedItem, OwnerDeactivatedTaskLink } from "@/domain/exceptions/repository";
+import type { OwnerDeactivatedItem, OwnerDeactivatedTaskLink } from "@/domain/exceptions/repository";
 import type { RuleKey, Severity } from "@/domain/exceptions/rules";
 import type { ExceptionSectionView, ExceptionsView } from "@/domain/exceptions/view";
 import type { ActiveBroker } from "@/domain/members/types";
 import { reassignInquiryAction } from "../inquiries/actions";
 import { reassignDealAction, reassignPropertyAction, reassignTaskAction } from "./actions";
 import { SnoozeButton, SnoozedList } from "@/components/domain/exceptions/snooze-dialog";
+import { FilterChips, type KindFilter } from "@/components/domain/exceptions/filter-chips";
+import { KpiTiles } from "@/components/domain/exceptions/kpi-tiles";
 
 type LinkKind = NonNullable<OwnerDeactivatedTaskLink>["kind"];
 
@@ -86,11 +89,13 @@ function ReassignOwnerSelect({ item, brokers }: { item: OwnerDeactivatedItem; br
 }
 
 interface ExceptionsPageClientProps {
-  data: ExceptionData;
+  /** The rows to show are `view.data`: the agency's after `?kind=` and `?mine=1`. */
   view: ExceptionsView;
   /** The agency's today, for the snooze dialog's dates. */
   today: string;
   brokers: ActiveBroker[];
+  kind: KindFilter;
+  mine: boolean;
 }
 
 function AssignInquirySelect({ inquiryId, brokers }: { inquiryId: string; brokers: ActiveBroker[] }) {
@@ -140,8 +145,9 @@ function useRuleLine() {
   };
 }
 
-export function ExceptionsPageClient({ data, view, today, brokers }: ExceptionsPageClientProps) {
+export function ExceptionsPageClient({ view, today, brokers, kind, mine }: ExceptionsPageClientProps) {
   const t = useTranslations("ExceptionsPage");
+  const data = view.data;
   const formatLoc = useFormatter();
   const ago = useRelativeTime();
   const ruleLine = useRuleLine();
@@ -316,13 +322,25 @@ export function ExceptionsPageClient({ data, view, today, brokers }: ExceptionsP
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-title text-ink">{t('title')}</h1>
-        <p className="mt-1 text-body text-muted-foreground">
-          {t('description')}
-        </p>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-title text-ink">{t('title')}</h1>
+          <p className="mt-1 text-body text-muted-foreground">
+            {t('description')}
+          </p>
+        </div>
+        <Link
+          href="/settings/rules"
+          className="inline-flex shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-4 py-2 text-body font-medium text-ink hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <SlidersHorizontal className="size-4" aria-hidden />
+          {t('rulesLink')}
+        </Link>
       </div>
+
+      <KpiTiles tiles={view.tiles} />
+      <FilterChips chips={view.chips} kind={kind} mine={mine} />
 
       {/* exceptions.png: each rule a collapsible card with its severity pill and rule line. */}
       <div className="space-y-4">
@@ -341,7 +359,12 @@ export function ExceptionsPageClient({ data, view, today, brokers }: ExceptionsP
           </ExceptionSection>
         ))}
 
-        {/* Workload: information, not a rule; always last. */}
+        {view.sections.length === 0 && (
+          <p className="rounded-lg border border-border bg-surface px-5 py-8 text-center text-body text-muted-foreground">{t('filters.empty')}</p>
+        )}
+
+        {/* Workload: information, not a rule; last, and only on the unfiltered page. */}
+        {kind === "all" && !mine && (
         <ExceptionSection
           icon={<BarChart className="size-5" />}
           title={t('workload.title')}
@@ -373,6 +396,7 @@ export function ExceptionsPageClient({ data, view, today, brokers }: ExceptionsP
               </div>
             )}
           </ExceptionSection>
+        )}
       </div>
     </div>
   );
