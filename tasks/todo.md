@@ -308,8 +308,8 @@ Remove the Скоро flag from the nav entry and the sample `SettingsRules.item
 **Estimated scope:** M
 
 ## Checkpoint: Exceptions
-- [ ] AC-6…AC-8
-- [ ] typecheck, lint, test, test:db, test:services green
+- [x] AC-6…AC-8
+- [x] typecheck, lint, test, test:services green; test:db green except 094's "due later today" seed task, which had passed its time by 23:58 (seed loaded earlier that day; no `supabase/` change in Phase 5)
 - [ ] `/review`
 
 ## Phase 6: Close
