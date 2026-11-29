@@ -26,7 +26,8 @@
       "empty": "Select at least one deal.",
       "too_many": "You can change at most 200 deals at once.",
       "invalid_change": "Choose one change: owner, stage or task.",
-      "stage_invalid": "This stage is not in your agency's pipeline."
+      "stage_invalid": "This stage is not in your agency's pipeline.",
+      "stage_terminal": "Close deals one at a time to put them in a final stage."
     },
     "members": {
       "already_member": "This person is already a member of your agency.",

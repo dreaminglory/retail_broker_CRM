@@ -162,7 +162,7 @@ open the task). Hidden in Agency scope and when null; hidden on a future selecte
 ## Phase 3: Rule engine
 
 ## Task 7: `exception_rules` and rules driving Exceptions (FR-MGR-07, data side)
-**Description:** Migration `20261129000001_exception_rules.sql`: the table per the spec (PK
+**Description:** Migration `20261129000004_exception_rules.sql`: the table per the spec (PK
 `(agency_id, rule_key)`, `CHECK`s on keys, per-key threshold ranges, severity, `enabled` true for
 `owner_deactivated`), RLS `FORCE`, `SELECT` for members, `INSERT`/`UPDATE` for owner/manager, no
 `DELETE`, grants to `authenticated` only. `ExceptionRulesRepository.findAll(agencyId)`;
@@ -193,7 +193,7 @@ pill, tone and rule line ("Правило: непоето над 15 мин") wit
 ## Phase 4: Snooze
 
 ## Task 8: Snooze RPC, service and actions (FR-MGR-08)
-**Description:** Migration `20261129000002_exception_snoozes.sql`: the table per the spec
+**Description:** Migration `20261129000005_exception_snoozes.sql`: the table per the spec
 (composite FK to `opportunities` with `CASCADE`, `CHECK`s on rule key, window and reason), RLS
 `SELECT` owner/manager, no direct writes; RPCs `snooze_exception(p_opportunity_id, p_rule_key,
 p_until, p_reason)` (role, agency, deal rule, not critical: the saved severity or the

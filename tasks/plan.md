@@ -55,8 +55,8 @@ cut order puts last, stays last.
   **AD-070** (`exception_rules`, defaults in `rules.ts`, a missing row = default) and **AD-071**
   (`exception_snoozes`, append-only, deal items only, never on a critical rule, Exceptions only)
   are written in Task 1, before any migration.
-- **One migration per slice**, as in `data-history`: `20261129000001_exception_rules.sql`
-  (Task 7) and `20261129000002_exception_snoozes.sql` (Task 8). The spec named one file; two keep
+- **One migration per slice**, as in `data-history`: `20261129000004_exception_rules.sql`
+  (Task 7) and `20261129000005_exception_snoozes.sql` (Task 8). The spec named one file; two keep
   each slice shippable. pgTAP stays in the one file the spec names, `110-work-views.sql`, grown
   per task.
 - **Defaults live in `src/domain/exceptions/rules.ts`** and nowhere else in TS. The snooze RPC

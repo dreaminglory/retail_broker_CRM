@@ -12,7 +12,7 @@ export const MAX_SNOOZE_DAYS = 31;
 /**
  * The database's limit on `snoozed_until - now`: 31 days and 1 hour, because the 31 agency days
  * up to day +31's midnight hold an extra hour across the October clock change. Mirrors the CHECK
- * and `snooze_exception` (migration 20261129000003).
+ * and `snooze_exception` (migration 20261129000006).
  */
 export const MAX_SNOOZE_WINDOW_MS = MAX_SNOOZE_DAYS * 86_400_000 + 3_600_000;
 
