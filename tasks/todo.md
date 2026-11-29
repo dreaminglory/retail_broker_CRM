@@ -310,7 +310,7 @@ Remove the Скоро flag from the nav entry and the sample `SettingsRules.item
 ## Checkpoint: Exceptions
 - [x] AC-6…AC-8
 - [x] typecheck, lint, test, test:services green; test:db green except 094's "due later today" seed task, which had passed its time by 23:58 (seed loaded earlier that day; no `supabase/` change in Phase 5)
-- [ ] `/review`
+- [x] `/review` (Phases 5–6: two Required and two Optional fixes in `f93549b`; nits left: unused `data` in the action result, missing `errors.validation` key, `kind` re-check in the action)
 
 ## Phase 6: Close
 
@@ -352,5 +352,5 @@ sweep for hardcoded strings and both locales at both widths.
 **Estimated scope:** S
 
 ## Checkpoint: complete
-- [ ] AC-1…AC-12; full DoD
+- [x] AC-1…AC-12; full DoD
 - [ ] `/review`, then Close per `AGENTS.md` workflow step 6
