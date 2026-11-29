@@ -1,5 +1,5 @@
 import { beforeAll, expect, it } from 'vitest';
-import { describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
+import { adminClient, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
 import { deskWindowStart } from './desk-kpis';
 import { InquiryRepository } from './repository';
 import { InquiryService } from './service';
@@ -29,8 +29,10 @@ describeServices('InquiryService.getDeskKpis against the local stack (FR-INQ-18,
     expect(callers).not.toContain('WV Imported');
     expect(callers).not.toContain('WV Old 40 days');
 
-    const { data: own } = await alpha.db.from('inquiries').select('id').eq('agency_id', alpha.agencyId).in('id', rows.map((row) => row.id));
-    expect(own).toHaveLength(rows.length);
+    // No row of another agency. (Asked this way round: other suites delete their own Alpha
+    // inquiries meanwhile, so re-reading the rows by id can come back shorter.)
+    const { data: foreign } = await adminClient().from('inquiries').select('id').neq('agency_id', alpha.agencyId).in('id', rows.map((row) => row.id));
+    expect(foreign).toEqual([]);
 
     const betaIds = new Set((await deskRows(beta)).map((row) => row.id));
     expect(rows.some((row) => betaIds.has(row.id))).toBe(false);
