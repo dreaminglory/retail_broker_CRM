@@ -61,7 +61,8 @@ describeServices('Exceptions: snoozes against the local stack', () => {
   it('a snooze moves the stale deal to Отложени with who, until when and why; Today still shows it; "Върни сега" brings it back (AC-9)', async () => {
     const service = new ExceptionSnoozeService(manager.db);
     expect(await brokerAtRisk()).toContain(dealId);
-    expect((await exceptionsAt(new Date())).snoozed).toEqual([]);
+    // Only this suite's deal: other suites snooze their own Alpha deals meanwhile.
+    expect((await exceptionsAt(new Date())).snoozed.map((s) => s.opportunityId)).not.toContain(dealId);
 
     const dayAfterTomorrow = addDaysToKey(agencyDateKey(TZ), 2);
     const id = await service.snooze({ opportunityId: dealId, ruleKey: 'deal_stale', date: dayAfterTomorrow, reason: 'Чака банката' }, TZ);

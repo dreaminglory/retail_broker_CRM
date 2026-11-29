@@ -303,3 +303,22 @@ describe('buildExceptionsView: the by-broker panel (spec rule 16)', () => {
     expect(byBroker.find((b) => b.id === 'b1')?.count).toBe(1);
   });
 });
+
+describe('buildExceptionsView: the oldest tile ages a deal by its last change (review fix)', () => {
+  it('an old deal that lost its next step yesterday is not the oldest item', () => {
+    const NOW = new Date('2026-11-29T10:00:00Z');
+    const view = buildExceptionsView(
+      data({
+        unassignedInquiries: [],
+        overdueTasksByBroker: [{ broker_id: 'b1', broker_name: 'B1', overdue_count: 1, most_overdue_task: { id: 't', title: 'T', due_at: '2026-11-25T10:00:00Z' } }],
+        atRiskOpportunities: [{ ...deal('old'), created_at: '2024-11-29T10:00:00Z', updated_at: '2026-11-28T10:00:00Z' }],
+        staleOpportunities: [],
+      }),
+      resolveRules([]),
+      [],
+      NOW,
+    );
+
+    expect(view.tiles.oldest).toEqual({ kind: 'task', label: 'B1', days: 4 });
+  });
+});

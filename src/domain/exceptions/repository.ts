@@ -77,6 +77,8 @@ export interface AtRiskOpportunity {
   title: string;
   stage_name: string;
   created_at: string;
+  /** The last change: how long it has gone without a next step, for the oldest tile. */
+  updated_at: string;
   assigned_to: string | null;
   assigned_to_name: string | null;
 }
@@ -247,6 +249,7 @@ export class ExceptionsRepository {
       title: opp.title,
       stage_name: stageName(opp),
       created_at: opp.created_at,
+      updated_at: opp.updated_at,
       assigned_to: opp.assigned_to,
       assigned_to_name: null,
     }));

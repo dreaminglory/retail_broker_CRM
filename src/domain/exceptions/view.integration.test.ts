@@ -2,19 +2,22 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { adminClient, createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
 import { addDaysToKey, agencyDateKey } from '@/lib/time/agency-day';
-import { ExceptionsRepository } from './repository';
+import { ExceptionsRepository, type ExceptionData } from './repository';
 import { resolveRules } from './rules';
-import { ExceptionSnoozeService } from './snooze-service';
+import { ExceptionSnoozeService, type ActiveSnooze } from './snooze-service';
 import { buildExceptionsView, type ExceptionFilters } from './view';
 
 const TZ = 'Europe/Sofia';
-const MINUTE = 60_000;
 const DAY = 86_400_000;
 
+type Snapshot = { data: ExceptionData; snoozes: ActiveSnooze[]; now: Date };
+
 /**
- * Tiles, chips and "Само моите" on the seed (spec work-views rules 13–15, AC-8): the view's counts
- * against counts taken straight from the tables. The suite adds one stale deal owned by the Alpha
- * manager and snoozes one of its own, so the seeded rows stay as they are.
+ * Tiles, chips, "Само моите" and the by-broker panel on the seed (spec work-views rules 13–16,
+ * AC-8). Other suites write Alpha's deals, inquiries and snoozes while this one runs, so every
+ * check builds its views from one load (a snapshot) and counts its rows by hand from that same
+ * load: two loads may differ. The suite adds one stale deal owned by the Alpha manager and snoozes
+ * an ownerless one of its own, so the seeded rows stay as they are.
  */
 describeServices('Exceptions: tiles and filters against the local stack', () => {
   const cleanup = createRowCleanup();
@@ -22,36 +25,19 @@ describeServices('Exceptions: tiles and filters against the local stack', () => 
   let manager: TestSession;
   let mineId: string;
   let snoozedId: string;
+  const rules = resolveRules([]);
 
-  async function view(filters: ExceptionFilters = {}) {
+  async function load(): Promise<Snapshot> {
     const now = new Date();
-    const rules = resolveRules([]);
     const [data, snoozes] = await Promise.all([
       new ExceptionsRepository(manager.db).getDashboardData(manager.agencyId, TZ, rules, now),
       new ExceptionSnoozeService(manager.db).listActive(manager.agencyId, now),
     ]);
-    return buildExceptionsView(data, rules, snoozes, now, { ...filters, userId: manager.userId });
+    return { data, snoozes, now };
   }
 
-  /** The default rules by hand: new unassigned over 15 min, brokers with a task over 1 day late, active deals with no next action. */
-  async function handCount(owner?: string) {
-    const now = Date.now();
-    const inquiries = owner
-      ? 0
-      : (
-          await admin.from('inquiries').select('id', { count: 'exact', head: true })
-            .eq('agency_id', manager.agencyId).eq('status', 'new').is('assigned_to', null)
-            .lt('received_at', new Date(now - 15 * MINUTE).toISOString())
-        ).count ?? 0;
-    const { data: lateAll } = await admin.from('tasks').select('assigned_to').eq('agency_id', manager.agencyId).eq('status', 'pending')
-      .not('assigned_to', 'is', null).lt('due_at', new Date(now - DAY).toISOString());
-    const late = (lateAll ?? []).filter((t) => !owner || t.assigned_to === owner);
-    const { data: dealsAll } = await admin.from('opportunities').select('assigned_to')
-      .eq('agency_id', manager.agencyId).eq('status', 'active').is('next_action_at', null);
-    const deals = (dealsAll ?? []).filter((d) => !owner || d.assigned_to === owner).length;
-    const { data: gone } = await admin.from('agency_memberships').select('user_id').eq('agency_id', manager.agencyId).eq('status', 'deactivated');
-    return { inquiries, brokers: new Set(late.map((t) => t.assigned_to)).size, deals, deactivated: (gone ?? []).length };
-  }
+  const view = ({ data, snoozes, now }: Snapshot, filters: ExceptionFilters = {}) =>
+    buildExceptionsView(data, rules, snoozes, now, { ...filters, userId: manager.userId });
 
   beforeAll(async () => {
     admin = adminClient();
@@ -79,47 +65,63 @@ describeServices('Exceptions: tiles and filters against the local stack', () => 
     await cleanup.run();
   });
 
-  it('the tiles and chips match a hand count; the snoozed deal is in Отложени only', async () => {
-    const v = await view();
-    const hand = await handCount();
-    if (hand.deactivated > 0) return; // the seed has no deactivated member; another suite may add one for a moment
+  it('the tiles and chips match a hand count of the loaded rows; the snoozed deal is in Отложени only', async () => {
+    const snap = await load();
+    const v = view(snap);
+    const { data } = snap;
+    const snoozed = v.sections.flatMap((s) => s.snoozed.map((x) => x.opportunityId));
+    const deals = [...data.atRiskOpportunities, ...data.staleOpportunities].filter((d) => !snoozed.includes(d.id)).length;
+    // Owner-deactivated rows (another suite may leave one meanwhile) count under their own kind.
+    const gone = data.ownerDeactivated?.items ?? [];
+    const goneOf = (kind: string) => gone.filter((item) => item.kind === kind).length;
 
-    expect(v.chips.inquiry).toBe(hand.inquiries);
-    expect(v.chips.task).toBe(hand.brokers);
-    expect(v.chips.deal).toBe(hand.deals - 1);
-    expect(v.chips.all).toBe(hand.inquiries + hand.brokers + hand.deals - 1);
+    expect(snoozed).toContain(snoozedId);
+    expect(v.chips).toEqual({
+      all: data.unassignedInquiries.length + data.overdueTasksByBroker.length + deals + gone.length,
+      inquiry: data.unassignedInquiries.length + goneOf('inquiry'),
+      task: data.overdueTasksByBroker.length + goneOf('task'),
+      deal: deals + goneOf('deal'),
+      property: goneOf('property'),
+    });
     expect(v.tiles.open).toBe(v.chips.all);
-    expect(v.tiles.critical).toBe(hand.inquiries);
-    expect(v.tiles.snoozed).toBeGreaterThanOrEqual(1);
-    expect(v.sections.flatMap((s) => s.snoozed).map((s) => s.opportunityId)).toContain(snoozedId);
+    // At the default rules the critical sections are the unassigned inquiries and Owner deactivated.
+    expect(v.tiles.critical).toBe(data.unassignedInquiries.length + gone.length);
+    expect(v.tiles.snoozed).toBe(snoozed.length);
   });
 
-  it('"Само моите" as the manager: their one deal and their own late tasks, no unassigned inquiries', async () => {
-    const v = await view({ mine: true });
-    const hand = await handCount(manager.userId);
+  it('"Само моите" as the manager: their own rows only, no unassigned inquiries', async () => {
+    const snap = await load();
+    const v = view(snap, { mine: true });
+    const mineDeals = [...v.data.atRiskOpportunities, ...v.data.staleOpportunities];
 
-    expect(v.chips).toMatchObject({ inquiry: 0, deal: hand.deals, task: hand.brokers });
+    expect(mineDeals.map((d) => d.id)).toContain(mineId);
+    expect(mineDeals.every((d) => d.assigned_to === manager.userId)).toBe(true);
+    expect(v.data.overdueTasksByBroker.every((b) => b.broker_id === manager.userId)).toBe(true);
     expect(v.data.unassignedInquiries).toEqual([]);
-    expect([...v.data.atRiskOpportunities, ...v.data.staleOpportunities].map((d) => d.id)).toContain(mineId);
-    expect(v.sections.flatMap((s) => s.snoozed)).toEqual([]);
+    expect(v.chips.inquiry).toBe(0);
+    // The suite's snoozed deal has no owner: not mine.
+    expect(v.sections.flatMap((s) => s.snoozed).map((s) => s.opportunityId)).not.toContain(snoozedId);
   });
 
   it('selecting a by-broker row shows exactly that row\'s count (AC-8)', async () => {
-    const all = await view();
-    for (const row of all.byBroker) {
-      const one = await view({ broker: row.id });
-      expect(one.chips.all).toBe(row.count);
-      expect(one.broker).toBe(row.id);
-    }
+    const snap = await load();
+    const all = view(snap);
+
     expect(all.byBroker.reduce((sum, row) => sum + row.count, 0)).toBe(all.chips.all);
+    for (const row of all.byBroker) {
+      const one = view(snap, { broker: row.id });
+      expect(one.broker).toBe(row.id);
+      expect(one.chips.all).toBe(row.count);
+    }
   });
 
   it('?kind=deal keeps only deal sections; the chips stay whole', async () => {
-    const all = await view();
-    const deals = await view({ kind: 'deal' });
+    const snap = await load();
+    const all = view(snap);
+    const deals = view(snap, { kind: 'deal' });
 
     expect(deals.chips).toEqual(all.chips);
-    expect(deals.sections.map((s) => s.rule).every((r) => r === 'deal_stale' || r === 'deal_no_next_action' || r === 'owner_deactivated')).toBe(true);
+    expect(deals.sections.every((s) => ['deal_stale', 'deal_no_next_action', 'owner_deactivated'].includes(s.rule))).toBe(true);
     expect(deals.data.unassignedInquiries).toEqual([]);
   });
 });

@@ -64,3 +64,20 @@ describe('RulesForm (spec rule 19, settings-rules.png)', () => {
     expect(text(render(<RulesForm rules={defaults} lastChange={null} />, 'bg'))).toMatch(/Правила и изключения .*Непоето запитване .*след .*мин.*Запази промените/);
   });
 });
+
+describe('switchedDraft: switching a rule off never locks the form (review fix)', () => {
+  it('puts back the saved threshold when the typed one is out of range', async () => {
+    const { switchedDraft } = await import('./rules-form');
+    const typed = { key: 'deal_stale' as const, enabled: true, threshold: '0', severity: 'attention' as const };
+
+    expect(switchedDraft(typed, false, '7')).toEqual({ ...typed, enabled: false, threshold: '7' });
+  });
+
+  it('keeps a valid typed threshold, and switching on changes nothing else', async () => {
+    const { switchedDraft } = await import('./rules-form');
+    const typed = { key: 'deal_stale' as const, enabled: true, threshold: '3', severity: 'attention' as const };
+
+    expect(switchedDraft(typed, false, '7')).toEqual({ ...typed, enabled: false });
+    expect(switchedDraft({ ...typed, enabled: false }, true, '7')).toEqual(typed);
+  });
+});

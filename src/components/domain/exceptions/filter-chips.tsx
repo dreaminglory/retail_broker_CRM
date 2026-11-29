@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Check } from "lucide-react";
@@ -14,6 +16,16 @@ export function exceptionsHref({ kind, mine, broker = null }: { kind: KindFilter
   if (broker) params.set("broker", broker);
   const query = params.toString();
   return query ? `/exceptions?${query}` : "/exceptions";
+}
+
+/**
+ * A link shown as a checkbox answers Space as a checkbox does; Enter already follows the link.
+ * Without this, Space scrolls the page.
+ */
+export function toggleOnSpace(event: { key: string; preventDefault: () => void; currentTarget: { click: () => void } }): void {
+  if (event.key !== " ") return;
+  event.preventDefault();
+  event.currentTarget.click();
 }
 
 /**
@@ -63,6 +75,7 @@ export function FilterChips({
         href={exceptionsHref({ kind, mine: !mine, broker })}
         role="checkbox"
         aria-checked={mine}
+        onKeyDown={toggleOnSpace}
         className="inline-flex items-center gap-2 rounded-md text-body text-ink focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span

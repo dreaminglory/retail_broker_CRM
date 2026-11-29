@@ -156,7 +156,8 @@ export function openRows(data: ExceptionData, snoozedIds: ReadonlySet<string>): 
     })),
     ...data.atRiskOpportunities
       .filter((d) => !snoozedIds.has(d.id))
-      .map((d) => ({ kind: 'deal' as const, owner: d.assigned_to, ownerName: d.assigned_to_name, label: d.title, since: d.created_at })),
+      // Its last change, not its creation: an old deal that lost its task yesterday is not old work.
+      .map((d) => ({ kind: 'deal' as const, owner: d.assigned_to, ownerName: d.assigned_to_name, label: d.title, since: d.updated_at })),
     ...data.staleOpportunities
       .filter((d) => !snoozedIds.has(d.id))
       .map((d) => ({ kind: 'deal' as const, owner: d.assigned_to, ownerName: d.assigned_to_name, label: d.title, since: d.updated_at })),

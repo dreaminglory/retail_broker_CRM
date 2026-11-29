@@ -12,7 +12,7 @@ import { RULE_DEFINITIONS, RULE_KEYS, SEVERITIES, type ResolvedRules, type RuleK
 import type { RulesLastChange } from "@/domain/exceptions/rules-repository";
 import { saveExceptionRulesAction } from "./actions";
 
-type Draft = { key: RuleKey; enabled: boolean; threshold: string; severity: Severity };
+export type Draft = { key: RuleKey; enabled: boolean; threshold: string; severity: Severity };
 
 const SEVERITY_TONE: Record<Severity, string> = {
   critical: "border-overdue/40 bg-overdue-soft text-overdue",
@@ -34,6 +34,16 @@ function parsedThreshold(draft: Draft): number | null {
   const { min, max } = RULE_DEFINITIONS[draft.key];
   const value = Number(draft.threshold);
   return draft.threshold.trim() !== "" && Number.isInteger(value) && value >= min && value <= max ? value : null;
+}
+
+/**
+ * A rule switched on or off. Off, its threshold field is disabled, so an out-of-range value typed
+ * before goes back to the saved one: the table needs a valid threshold even for a rule that is
+ * off, and the form would otherwise refuse to save with nothing left to correct.
+ */
+export function switchedDraft(draft: Draft, enabled: boolean, savedThreshold: string): Draft {
+  if (enabled || parsedThreshold(draft) !== null) return { ...draft, enabled };
+  return { ...draft, enabled, threshold: savedThreshold };
 }
 
 /**
@@ -87,7 +97,10 @@ export function RulesForm({ rules, lastChange }: { rules: ResolvedRules; lastCha
               <Switch
                 checked={draft.enabled}
                 disabled={!definition.canDisable || isPending}
-                onCheckedChange={(checked) => update(draft.key, { enabled: checked })}
+                onCheckedChange={(checked) => {
+                  const saved = initial.find((rule) => rule.key === draft.key)!.threshold;
+                  setDrafts((current) => current.map((d) => (d.key === draft.key ? switchedDraft(d, checked, saved) : d)));
+                }}
                 aria-label={`${t("enabled")}: ${name}`}
               />
               <div className={cn("min-w-0 flex-1 basis-56", !draft.enabled && "opacity-60")}>

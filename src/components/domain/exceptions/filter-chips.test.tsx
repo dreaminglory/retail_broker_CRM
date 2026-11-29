@@ -84,3 +84,24 @@ describe('KpiTiles (spec rule 13)', () => {
     expect(text(empty)).toMatch(/Oldest — /);
   });
 });
+
+describe('"Само моите" works from the keyboard like a checkbox (review fix)', () => {
+  const event = (key: string) => {
+    const calls: string[] = [];
+    return { calls, e: { key, preventDefault: () => calls.push('prevent'), currentTarget: { click: () => calls.push('click') } } };
+  };
+
+  it('Space toggles it instead of scrolling the page', async () => {
+    const { toggleOnSpace } = await import('./filter-chips');
+    const space = event(' ');
+    toggleOnSpace(space.e);
+    expect(space.calls).toEqual(['prevent', 'click']);
+  });
+
+  it('leaves other keys alone (Enter follows the link itself)', async () => {
+    const { toggleOnSpace } = await import('./filter-chips');
+    const enter = event('Enter');
+    toggleOnSpace(enter.e);
+    expect(enter.calls).toEqual([]);
+  });
+});
