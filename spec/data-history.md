@@ -205,8 +205,8 @@ No new table or column.
     time, agency time). Each asks to confirm with the count ("Change the owner of 23 deals?").
 17. **Result.** A `sonner` toast says what happened ("23 deals updated, 2 closed deals skipped");
     the selection clears and the list reloads. Each deal's timeline shows its own entry.
-18. **Stage and status stay separate.** Moving closed deals is skipped (rule in AD-068); moving an
-    active deal to a terminal stage doesn't close it (known gap 1 stays as it is).
+18. **Stage and status stay separate.** Moving closed deals is skipped (rule in AD-068); a terminal
+    stage is refused: closing stays the close dialog's job (module review, 20261129000001).
 
 ## Screens
 

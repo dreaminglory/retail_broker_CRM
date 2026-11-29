@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 87th migration
-(`20261128000012_bulk_update_review_fixes.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 88th migration
+(`20261129000001_bulk_and_handover_hardening.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -935,7 +935,7 @@ The "Enforced by" column tells you which layer to change and test.
 | T5 | Agency + owner membership + default seeds created atomically | RPC `create_agency_with_owner` |
 | T6 | Creating or editing stages, lead sources and areas, and merging contacts, is owner/manager only (AD-045) | RLS `current_user_role()` on `stages`, `lead_sources`, `areas`, `merge_history` + `requireRole()` in the actions + role check in RPC `merge_contacts` |
 | T7 | A pending invitation is resent only by whoever may send it (owner any, manager brokers), at most once per 5 minutes; the claim and the cooldown are one conditional `UPDATE` (AD-061) | RPC `claim_invitation_resend` + `083-invitation-resend.sql` |
-| T8 | Deactivating is owner only, never yourself, never the last active owner, only an `active` member; their open work (active deals, `new`/`contacted` inquiries, active properties, pending tasks) moves to another active member of the agency, or stays (NULL), in the same transaction; each moved deal, inquiry and property's assignment row has `reason = member_deactivated` (AD-068) | RPC `deactivate_member` (SECURITY INVOKER, so RLS also applies) + `requireRole(ctx, ['owner'])` in the action + `108-member-handover.sql` |
+| T8 | Deactivating is owner only, never yourself, never the last active owner, only an `active` member; their open work (active deals, `new`/`contacted` inquiries, active properties, pending tasks) moves to another active member of the agency, or stays (NULL), in the same transaction, under the leaver's and the receiver's member locks (advisory, so a concurrent handover or bulk change waits); each moved deal, inquiry and property's assignment row has `reason = member_deactivated` (AD-068) | RPC `deactivate_member` (SECURITY INVOKER, so RLS also applies) + `requireRole(ctx, ['owner'])` in the action + `108-member-handover.sql` |
 | C1 | Person needs a name; organization needs `company_name` | `CHECK` on `contacts` |
 | C2 | Phones E.164 (any country, BG default region, AD-041), emails lowercase | `normalizePhone()` / Zod on contact methods and inquiry callers; `callerContactMethods()` at conversion |
 | C3 | Duplicate check (phone, email, trigram name) before creating a contact, including at inquiry conversion | `duplicate-detection.ts` (service) |
@@ -955,7 +955,7 @@ The "Enforced by" column tells you which layer to change and test.
 | O3 | `next_action_at` = earliest pending task due date, recomputed when a task is added, deleted, or changes status, due date or deal (both deals) | trigger `sync_opportunity_next_action` + `106-phone-loop.sql` |
 | O4 | `active` with no `next_action_at` ⇒ at risk | derived view (section 4) |
 | O5 | A deal, inquiry or property reassigned from an owner deactivated in its agency takes that owner's pending tasks on it (`opportunity_id`, `inquiry_id`, `property_id`) to the new owner; an active owner's tasks stay; unassigning moves nothing (AD-068) | trigger `trg_tasks_follow_deactivated_owner` on all three tables + `108-member-handover.sql` sections 4–5 |
-| O6 | A bulk change on the deal list is owner/manager only, 1–200 deals all of the caller's agency or nothing changes, exactly one of a new active owner, a stage of the agency or one pending task per deal to its owner (the caller when the deal has none); closed deals (`status <> active`) are skipped and counted, deals already so are counted as unchanged; a terminal stage leaves the deal active; each deal gets its own history row; no email (AD-068, FR-OPP-17) | RPC `bulk_update_opportunities` (SECURITY INVOKER) + `requireRole(ctx, CONFIG_ROLES)` and Zod `bulkUpdateSchema` in the action + agency check in `OpportunityService.bulkUpdate` + `109-bulk-update-opportunities.sql` |
+| O6 | A bulk change on the deal list is owner/manager only, 1–200 deals all of the caller's agency or nothing changes, exactly one of a new active owner, an open (non-terminal) stage of the agency or one pending task per deal to its owner (the caller when the deal has no active owner: none, or deactivated); closed deals (`status <> active`) are skipped and counted, deals already so are counted as unchanged; a terminal stage is refused (`errors.bulk.stage_terminal`); the new owner is checked under their member lock, so a concurrent `deactivate_member` can't leave deals on a leaver; each deal gets its own history row; no email (AD-068, FR-OPP-17) | RPC `bulk_update_opportunities` (SECURITY INVOKER) + `requireRole(ctx, CONFIG_ROLES)` and Zod `bulkUpdateSchema` in the action + agency check in `OpportunityService.bulkUpdate` + `109-bulk-update-opportunities.sql` |
 | S1 | `terminal_type` set iff `is_terminal` | `CHECK terminal_type_consistency` |
 | S2 | At least one won and one lost stage per agency | `StageService` |
 | K1 | Completing a task requires an outcome | Zod `completeWithNext` in `taskSchemas()` |
@@ -1016,8 +1016,7 @@ module that fixes it is named where there is one. Remove a row when the fix land
 1. **Stage and status are independent.** Closing an opportunity does not move it to a
    terminal stage, and moving it to a terminal stage (including via `completeWithNext`)
    does not change `status`. An opportunity can sit in stage "Won" with status `active`.
-   A bulk move (`bulk_update_opportunities`) keeps the same rule; the deal list only offers open
-   stages for it (O6).
+   A bulk move (`bulk_update_opportunities`) refuses terminal stages, so it can't add to this (O6).
 2. *Fixed in `data-history`:* inquiries are audited (`trg_audit_inquiry_changes`, AD-067). The
    number is kept so the later gaps, cited from code, keep theirs.
 3. **Opportunity status transitions are unchecked.** `close()` and `reactivate()` don't check

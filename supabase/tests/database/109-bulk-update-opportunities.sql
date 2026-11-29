@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(34);
+SELECT plan(37);
 
 -- data-history (AD-068, FR-OPP-17, AC-12): bulk_update_opportunities changes the owner, the stage
 -- or adds a task on many deals in one transaction. Setup as the superuser. Ids: 109 + kind + n.
@@ -31,13 +31,15 @@ INSERT INTO stages (id, agency_id, name, sort_order, is_terminal, terminal_type)
   ('00000000-0000-0000-0000-109300000003', '00000000-0000-0000-0000-10910000000a', 'Won', 3, true, 'won'),
   ('00000000-0000-0000-0000-109300000009', '00000000-0000-0000-0000-10910000000b', 'Other', 1, false, NULL);
 
--- Deals: 1 and 2 active (broker), 3 won (broker), 4 active of the deactivated broker, 9 other agency.
+-- Deals: 1 and 2 active (broker), 3 won (broker), 4 and 6 active of the deactivated broker,
+-- 5 active with no owner, 9 other agency.
 INSERT INTO opportunities (id, agency_id, title, type, stage_id, assigned_to, status) VALUES
   ('00000000-0000-0000-0000-109400000001', '00000000-0000-0000-0000-10910000000a', 'Deal 1', 'buyer',  '00000000-0000-0000-0000-109300000001', '00000000-0000-0000-0000-109000000003', 'active'),
   ('00000000-0000-0000-0000-109400000002', '00000000-0000-0000-0000-10910000000a', 'Deal 2', 'seller', '00000000-0000-0000-0000-109300000001', '00000000-0000-0000-0000-109000000003', 'active'),
   ('00000000-0000-0000-0000-109400000003', '00000000-0000-0000-0000-10910000000a', 'Deal 3', 'buyer',  '00000000-0000-0000-0000-109300000003', '00000000-0000-0000-0000-109000000003', 'won'),
   ('00000000-0000-0000-0000-109400000004', '00000000-0000-0000-0000-10910000000a', 'Deal 4', 'buyer',  '00000000-0000-0000-0000-109300000001', '00000000-0000-0000-0000-109000000005', 'active'),
   ('00000000-0000-0000-0000-109400000005', '00000000-0000-0000-0000-10910000000a', 'Deal 5', 'buyer',  '00000000-0000-0000-0000-109300000001', NULL, 'active'),
+  ('00000000-0000-0000-0000-109400000006', '00000000-0000-0000-0000-10910000000a', 'Deal 6', 'buyer',  '00000000-0000-0000-0000-109300000001', '00000000-0000-0000-0000-109000000005', 'active'),
   ('00000000-0000-0000-0000-109400000009', '00000000-0000-0000-0000-10910000000b', 'Other',  'buyer',  '00000000-0000-0000-0000-109300000009', '00000000-0000-0000-0000-109000000009', 'active');
 
 INSERT INTO tasks (id, agency_id, opportunity_id, title, due_at, task_type, assigned_to, status) VALUES
@@ -194,17 +196,22 @@ SELECT is(
 
 -- ── Section 4: move to stage (rule 18) ──────────────────────────────────────
 
+SELECT throws_ok(
+  $$ SELECT bulk_update_opportunities(ARRAY['00000000-0000-0000-0000-109400000001'::uuid],
+       '{"stage_id": "00000000-0000-0000-0000-109300000003"}') $$,
+  'P0001', 'errors.bulk.stage_terminal', 'a terminal stage is refused: closing stays the close dialog''s job'
+);
 SELECT is(
   bulk_update_opportunities(
     ARRAY['00000000-0000-0000-0000-109400000001'::uuid, '00000000-0000-0000-0000-109400000003'],
-    '{"stage_id": "00000000-0000-0000-0000-109300000003"}'),
+    '{"stage_id": "00000000-0000-0000-0000-109300000002"}'),
   '{"updated": 1, "unchanged": 0, "skipped": 1}'::jsonb,
   'moving an active and a closed deal: one updated, one skipped'
 );
 SELECT results_eq(
   $$ SELECT stage_id, status FROM opportunities WHERE id = '00000000-0000-0000-0000-109400000001' $$,
-  $$ VALUES ('00000000-0000-0000-0000-109300000003'::uuid, 'active'::text) $$,
-  'an active deal moved to a terminal stage stays active'
+  $$ VALUES ('00000000-0000-0000-0000-109300000002'::uuid, 'active'::text) $$,
+  'the moved deal is in the new stage and still active'
 );
 SELECT is(
   (SELECT count(*)::int FROM audit_log WHERE action = 'stage_change' AND entity_id = '00000000-0000-0000-0000-109400000001'),
@@ -249,6 +256,19 @@ SELECT is(
   (SELECT assigned_to FROM tasks WHERE opportunity_id = '00000000-0000-0000-0000-109400000005'),
   '00000000-0000-0000-0000-109000000001'::uuid,
   'the task of an ownerless deal is assigned to the caller'
+);
+
+-- A deal still owned by a deactivated member: its task goes to the caller too, not to nobody's Today.
+SELECT is(
+  bulk_update_opportunities(ARRAY['00000000-0000-0000-0000-109400000006'::uuid],
+    '{"task": {"title": "Owner gone", "task_type": "call", "due_at": "2026-12-03T08:00:00Z"}}'),
+  '{"updated": 1, "unchanged": 0, "skipped": 0}'::jsonb,
+  'a deal of a deactivated owner gets the task'
+);
+SELECT is(
+  (SELECT assigned_to FROM tasks WHERE title = 'Owner gone'),
+  '00000000-0000-0000-0000-109000000001'::uuid,
+  'the task of a deactivated owner''s deal is assigned to the caller'
 );
 
 -- Duplicates in the selection count once.
