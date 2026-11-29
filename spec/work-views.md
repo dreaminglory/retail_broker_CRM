@@ -1,6 +1,7 @@
 # Spec: work-views
 
-> **Status:** Draft for founder approval (2026-11-29). Joins the former `today-plus` and
+> **Status:** Approved scope (founder, 2026-11-29), with the three founder questions decided as
+> recommended (see "Founder decisions"). Joins the former `today-plus` and
 > `exceptions-plus` (map regrouped 2026-11-28). Decisions: AD-069 (work views are computed on
 > read), AD-070 (exception rule settings) and AD-071 (exception snoozes), to write before the
 > migration. Requirements: new FR-TOD-06…08, FR-INQ-18…20, FR-MGR-04…08.
@@ -417,18 +418,14 @@ Highest score is built first; cut from the bottom.
 - **A6** Fixed units per rule and five rules are enough for the pilot. Validate: requests for
   other rules in §6.
 
-## Open questions (for the founder, before approval)
+## Founder decisions (2026-11-29)
 
-1. **Matching for new callers.** This spec shows matches only for a known contact's deal (rule
-   2). The alternative, closer to `inquiries.png`, is quick criteria on the inquiry (type,
-   settlement, budget) carried into the requirement at conversion: a new table or a requirement
-   before the deal exists (changes Q1, AD-059), about +3 days, and the score drops from 4.0 to
-   ~1.3. Recommended: as written; parsed criteria come with `lead-flow`.
-2. **Default 15 minutes for "Unassigned inquiry".** Today any unassigned `new` inquiry shows on
-   Exceptions at once. The PNG and the inquiry subtitle use 15 minutes. Recommended: 15 (an
-   agency can set 0).
-3. **Median vs. the PNG's "Средно".** Recommended: median, labelled "Медиана до първи отговор"
-   (A4).
+1. **Matching for new callers:** as written. Matches show only for a known contact's open deal
+   (rule 2); no criteria on the inquiry before conversion. Parsed criteria come with `lead-flow`.
+   (Rejected: quick criteria on the inquiry, about +3 days, would change Q1 and AD-059.)
+2. **"Unassigned inquiry" defaults to 15 minutes.** Until now any unassigned `new` inquiry showed
+   on Exceptions at once; an agency can set 0 to keep that.
+3. **Median, not average,** for time to first reply, labelled "Медиана до първи отговор" (A4).
 
 ## Open questions (for the plan)
 
