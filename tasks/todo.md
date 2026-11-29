@@ -156,7 +156,7 @@ open the task). Hidden in Agency scope and when null; hidden on a future selecte
 
 ## Checkpoint: Today
 - [ ] AC-3…AC-5; FR-TOD-05 windows, the scope switch and the inline post-call prompt unchanged
-- [ ] typecheck, lint, test, test:services green
+- [x] typecheck, lint, test, test:services green
 - [ ] `/review`
 
 ## Phase 3: Rule engine
