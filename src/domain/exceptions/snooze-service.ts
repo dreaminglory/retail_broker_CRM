@@ -21,6 +21,10 @@ export function snoozeWriteFailure(error: { code?: string; message: string }): D
   if (error.code === 'P0001' && (/^ExceptionsPage\.snooze\.errors\.\w+$/.test(error.message) || error.message === 'errors.forbidden')) {
     return new DomainError(error.message);
   }
+  // Two snoozes of one deal at the same moment: the second meets the one-open-per-deal index.
+  if (error.code === '23505' && error.message.includes('uq_exception_snoozes_open')) {
+    return new DomainError('ExceptionsPage.snooze.errors.concurrent', error.message);
+  }
   return new DomainError('errors.saveFailed', `Failed to write a snooze: ${error.message}`);
 }
 

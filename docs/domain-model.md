@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 89th migration
-(`20261129000002_exception_snoozes.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 90th migration
+(`20261129000003_snooze_window_dst.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -721,7 +721,7 @@ erDiagram
   exception_snoozes {
     text rule_key "deal_no_next_action | deal_stale"
     uuid snoozed_by "auth.uid()"
-    timestamptz snoozed_until "after created_at, within 31 days"
+    timestamptz snoozed_until "after created_at, within 31 days 1 hour"
     text reason "0-200"
     timestamptz ended_at "Върни сега or replaced; set once"
     uuid ended_by
@@ -738,7 +738,8 @@ erDiagram
   (`updated_by = auth.uid()`); no DELETE (a rule is switched off with `enabled = false`). Not
   audited: the screen shows the last `updated_by` / `updated_at`.
 - **Snoozes** (`exception_snoozes`, AD-071): a deal item snoozed until the agency midnight that
-  starts the chosen date (tomorrow to day +31). In force while `ended_at` is null and
+  starts the chosen date (tomorrow to day +31; the database allows 31 days and 1 hour, which day +31
+  can reach across the October clock change). In force while `ended_at` is null and
   `snoozed_until > now`; one open per deal (partial unique index), so it applies to whichever deal
   section holds the deal, and `snooze_exception` ends the open one before inserting. Never on a
   rule saved as `critical` (insert trigger; a missing rule row is `attention`), and the view
@@ -1060,7 +1061,7 @@ The "Enforced by" column tells you which layer to change and test.
 | S2 | A smart list's `agency_id`, `created_by` and `entity` never change; `entity` is `opportunity` or `inquiry`; the name is 1–60 characters and unique per member ignoring case | trigger `smart_lists_immutable`, `CHECK`s, unique index `uq_smart_lists_member_name` + `090-smart-lists.sql` |
 | S3 | A member holds at most 50 smart lists, at most 5 of them opportunity lists with `has_new_matches` | triggers `smart_lists_limit` (`smartLists.errors.limit`) and `smart_lists_match_limit` (`smartLists.errors.matchListLimit`) + `090-smart-lists.sql`, `095-smart-list-review-fixes.sql` |
 | X1 | Exception rules: one row per agency and rule key, read by members, written by owners and managers in their own name, never deleted; thresholds within each rule's range, `owner_deactivated` always enabled; a missing row is the default from `rules.ts`, and an out-of-range or unknown value read back falls back to it (AD-070) | PK, `CHECK`s and RLS on `exception_rules` + `110-work-views.sql` §1; `resolveRules` + `rules.test.ts`, `rules.integration.test.ts` |
-| X2 | A snooze is on a deal item only (`deal_no_next_action` / `deal_stale`), never on a rule saved as critical, runs from after now to at most 31 days, holds a reason of at most 200 characters, is one open per deal, ends once (by the caller, at now), and is written and read by owners and managers of the deal's agency only; it touches Exceptions only (AD-071) | composite FK, `CHECK`s, `uq_exception_snoozes_open`, triggers `exception_snoozes_insert` / `exception_snoozes_end`, RLS and column grants on `exception_snoozes` + `110-work-views.sql` §2; `snoozeSchema` / `snoozeDateError`; `snooze-boundary.test.ts` |
+| X2 | A snooze is on a deal item only (`deal_no_next_action` / `deal_stale`), never on a rule saved as critical, runs from after now to day +31 (at most 31 days and 1 hour, for the October clock change), holds a reason of at most 200 characters, is one open per deal, ends once (by the caller, at now), and is written and read by owners and managers of the deal's agency only; it touches Exceptions only (AD-071) | composite FK, `CHECK`s, `uq_exception_snoozes_open`, triggers `exception_snoozes_insert` / `exception_snoozes_end`, RLS and column grants on `exception_snoozes` + `110-work-views.sql` §2; `snoozeSchema` / `snoozeDateError`; `snooze-boundary.test.ts` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |

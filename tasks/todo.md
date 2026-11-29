@@ -238,7 +238,7 @@ collapsed "Отложени (N)" list at its foot: deal, who, until when, reason
 ## Checkpoint: snooze
 - [x] AC-9, AC-10; a snoozed deal is still on its owner's Today
 - [x] typecheck, lint, test, test:db, test:services green (the last full service run all green; earlier runs had one load timeout each in a matching suite, passing alone)
-- [ ] `/review`
+- [x] `/review` (Phases 3–4: ready; fixed the October DST window, added direct-write pgTAP cases, a message for clashing snoozes)
 
 ## Phase 5: Exceptions view and settings
 

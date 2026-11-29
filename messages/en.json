@@ -1678,7 +1678,8 @@
         "reason": "The reason is up to 200 characters.",
         "notFound": "The deal or the snooze no longer exists.",
         "critical": "A rule set to critical can't be snoozed.",
-        "ended": "The snooze has already ended."
+        "ended": "The snooze has already ended.",
+        "concurrent": "Someone has just snoozed this deal. Reload the page."
       }
     },
     "ruleLine": {

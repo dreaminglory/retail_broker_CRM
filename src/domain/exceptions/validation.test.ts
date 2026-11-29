@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SNOOZE_DAYS, snoozeDateError, snoozePresets, snoozeSchema, snoozeUntil } from './validation';
+import { MAX_SNOOZE_DAYS, MAX_SNOOZE_WINDOW_MS, snoozeDateError, snoozePresets, snoozeSchema, snoozeUntil } from './validation';
 
 const DEAL = '11111111-1111-4111-8111-111111111111';
 
@@ -63,5 +63,18 @@ describe('snoozePresets: Утре · След 3 дни · Следващия п�
       const p = snoozePresets(today);
       for (const date of [p.tomorrow, p.inThreeDays, p.nextMonday, p.min, p.max]) expect(snoozeDateError(date, today)).toBeNull();
     }
+  });
+});
+
+describe('the latest date fits the database window across the October change (review finding 1)', () => {
+  it('day +31 from 00:10 on 1 Oct is 31 days and 50 minutes away, within MAX_SNOOZE_WINDOW_MS', () => {
+    // 2027-10-01 00:10 in Sofia (UTC+3); clocks go back on Sunday 2027-10-31.
+    const now = new Date('2027-09-30T21:10:00Z');
+    const { max } = snoozePresets('2027-10-01');
+    const ahead = new Date(snoozeUntil(max, 'Europe/Sofia')).getTime() - now.getTime();
+
+    expect(ahead).toBe(31 * 86_400_000 + 50 * 60_000);
+    expect(ahead).toBeLessThanOrEqual(MAX_SNOOZE_WINDOW_MS);
+    expect(MAX_SNOOZE_WINDOW_MS).toBe(31 * 86_400_000 + 3_600_000);
   });
 });

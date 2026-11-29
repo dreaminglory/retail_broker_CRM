@@ -729,7 +729,8 @@ rule changes.
 ### AD-071: Snoozes are append-only rows on deal items, read only by Exceptions
 **Accepted** (work-views plan, 2026-11-29; `spec/work-views.md`).
 - **`exception_snoozes`**: `rule_key` (`deal_no_next_action` or `deal_stale` only), composite FK
-  to the deal with `CASCADE`, `snoozed_by`, `snoozed_until` (> `created_at`, ≤ 31 days),
+  to the deal with `CASCADE`, `snoozed_by`, `snoozed_until` (> `created_at`, ≤ 31 days and 1 hour: day +31's midnight is that far
+  across the October clock change; the app keeps the date to day +31),
   optional reason (≤ 200), `ended_at` / `ended_by` for "Върни сега" or a replacing snooze. An item
   is snoozed while a row has `ended_at IS NULL` and `snoozed_until > now()`.
 - **Writes go through two RPCs**, `snooze_exception` (ends any open snooze on that deal, then

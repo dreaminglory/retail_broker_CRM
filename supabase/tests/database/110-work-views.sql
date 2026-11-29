@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(44);
+SELECT plan(49);
 
 -- work-views (AD-070, AD-071): exception rule settings and snoozes. Setup as the superuser.
 -- Ids: 110 + kind + n. Agency a: manager 1, broker 2, owner 4. Agency b: manager 3.
@@ -191,6 +191,41 @@ SELECT throws_ok(
   $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000001', 'deal_stale', now() - interval '1 hour', NULL) $$,
   'P0001', 'ExceptionsPage.snooze.errors.until',
   'a date in the past is refused'
+);
+
+-- The dialog's last date is the agency midnight of day +31; across the October clock change that
+-- is up to 31 days and 1 hour away (review finding 1), and is accepted. Beyond that, refused.
+SELECT lives_ok(
+  $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000001', 'deal_stale', now() + interval '31 days 1 hour', NULL) $$,
+  'a date 31 days and 1 hour ahead (day +31 across the October change) is accepted'
+);
+SELECT throws_ok(
+  $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000001', 'deal_stale', now() + interval '31 days 1 hour 1 minute', NULL) $$,
+  'P0001', 'ExceptionsPage.snooze.errors.until',
+  'a date past 31 days and 1 hour is refused'
+);
+
+-- A direct write gets the same window and one-open-per-deal rules (review finding 2).
+SELECT throws_ok(
+  $$ INSERT INTO exception_snoozes (agency_id, rule_key, opportunity_id, snoozed_by, snoozed_until) VALUES
+       ('00000000-0000-0000-0000-11010000000a', 'deal_stale', '00000000-0000-0000-0000-110700000002',
+        '00000000-0000-0000-0000-110000000004', now() + interval '32 days') $$,
+  '23514', NULL,
+  'a direct insert more than 31 days ahead is refused'
+);
+SELECT throws_ok(
+  $$ INSERT INTO exception_snoozes (agency_id, rule_key, opportunity_id, snoozed_by, snoozed_until) VALUES
+       ('00000000-0000-0000-0000-11010000000a', 'deal_stale', '00000000-0000-0000-0000-110700000002',
+        '00000000-0000-0000-0000-110000000004', now() - interval '1 minute') $$,
+  '23514', NULL,
+  'a direct insert in the past is refused'
+);
+SELECT throws_ok(
+  $$ INSERT INTO exception_snoozes (agency_id, rule_key, opportunity_id, snoozed_by, snoozed_until) VALUES
+       ('00000000-0000-0000-0000-11010000000a', 'deal_stale', '00000000-0000-0000-0000-110700000001',
+        '00000000-0000-0000-0000-110000000004', now() + interval '1 day') $$,
+  '23505', NULL,
+  'a direct insert on a deal with an open snooze is refused'
 );
 SELECT throws_ok(
   $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000001', 'unassigned_inquiry', now() + interval '1 day', NULL) $$,
