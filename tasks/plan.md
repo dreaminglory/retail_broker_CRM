@@ -116,7 +116,7 @@ it touches only Today files.
       under 15 min (spec decision 2); DoD 1, 2, 4
 
 ### Phase 4: Snooze
-- [ ] Task 8: Snooze RPC, service and actions (FR-MGR-08)
+- [x] Task 8: Snooze RPC, service and actions (FR-MGR-08)
 - [ ] Task 9: Snooze dialog and the "Отложени" list
 
 ### Checkpoint: snooze

@@ -13,7 +13,7 @@ SELECT tables_are(
           -- smart lists (AD-062)
           'smart_lists',
           -- work views (AD-070)
-          'exception_rules'],
+          'exception_rules', 'exception_snoozes'],
     'All expected tables should exist'
 );
 

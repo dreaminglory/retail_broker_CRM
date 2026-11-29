@@ -1651,6 +1651,16 @@
       "info": "Info"
     },
     "changeRule": "Change the rule",
+    "snooze": {
+      "errors": {
+        "rule": "Only a deal can be snoozed.",
+        "until": "Pick a date from tomorrow up to 31 days ahead.",
+        "reason": "The reason is up to 200 characters.",
+        "notFound": "The deal or the snooze no longer exists.",
+        "critical": "A rule set to critical can't be snoozed.",
+        "ended": "The snooze has already ended."
+      }
+    },
     "ruleLine": {
       "unassigned_inquiry": "Rule: unassigned for over {minutes} min",
       "unassigned_inquiryNow": "Rule: every unassigned inquiry, at once",

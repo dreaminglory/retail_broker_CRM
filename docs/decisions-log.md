@@ -734,7 +734,12 @@ rule changes.
   is snoozed while a row has `ended_at IS NULL` and `snoozed_until > now()`.
 - **Writes go through two RPCs**, `snooze_exception` (ends any open snooze on that deal, then
   inserts, in one transaction) and `end_exception_snooze`, `SECURITY INVOKER`, owner/manager only;
-  RLS lets owner/manager read, no direct writes, no delete.
+  RLS lets owner/manager read, no delete.
+- **Enforced in the table, not only the RPCs** (founder, Task 8): an invoker RPC writes with the
+  caller's own privileges, so "no direct writes" can't hold literally. Owners and managers may
+  INSERT a row in their own name and UPDATE only `ended_at` / `ended_by` (RLS and column grants);
+  triggers refuse a critical rule and end a snooze once, by the caller, at now; a partial unique
+  index allows one open snooze per deal. A direct API write gets exactly the RPC's checks.
 - **Never on a critical rule**: the RPC refuses when the rule's saved severity is `critical`; with
   no saved row both deal rules default to `attention` (pinned by a Vitest test against
   `rules.ts`). Setting a rule to critical shows its snoozed items again.

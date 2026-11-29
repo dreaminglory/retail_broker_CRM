@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(19);
+SELECT plan(44);
 
 -- work-views (AD-070, AD-071): exception rule settings and snoozes. Setup as the superuser.
 -- Ids: 110 + kind + n. Agency a: manager 1, broker 2, owner 4. Agency b: manager 3.
@@ -18,6 +18,15 @@ INSERT INTO agency_memberships (agency_id, user_id, role, status) VALUES
   ('00000000-0000-0000-0000-11010000000a', '00000000-0000-0000-0000-110000000002', 'broker', 'active'),
   ('00000000-0000-0000-0000-11010000000a', '00000000-0000-0000-0000-110000000004', 'owner', 'active'),
   ('00000000-0000-0000-0000-11010000000b', '00000000-0000-0000-0000-110000000003', 'manager', 'active');
+
+-- Section 2: a deal in each agency, and one in agency a to delete (cascade).
+INSERT INTO stages (id, agency_id, name, sort_order) VALUES
+  ('00000000-0000-0000-0000-110600000001', '00000000-0000-0000-0000-11010000000a', 'New', 1),
+  ('00000000-0000-0000-0000-110600000002', '00000000-0000-0000-0000-11010000000b', 'New', 1);
+INSERT INTO opportunities (id, agency_id, title, type, stage_id) VALUES
+  ('00000000-0000-0000-0000-110700000001', '00000000-0000-0000-0000-11010000000a', 'WV deal', 'buyer', '00000000-0000-0000-0000-110600000001'),
+  ('00000000-0000-0000-0000-110700000002', '00000000-0000-0000-0000-11010000000a', 'WV doomed deal', 'buyer', '00000000-0000-0000-0000-110600000001'),
+  ('00000000-0000-0000-0000-110700000003', '00000000-0000-0000-0000-11010000000b', 'WV other agency deal', 'buyer', '00000000-0000-0000-0000-110600000002');
 
 CREATE FUNCTION pg_temp.act_as(p_user uuid) RETURNS void LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true);
@@ -146,9 +155,148 @@ SELECT results_eq(
   'another agency''s manager updates nothing'
 );
 
+-- ── Section 2: exception_snoozes and the snooze RPCs (FR-MGR-08, AC-9, AC-10) ──
+
+SELECT pg_temp.act_as('00000000-0000-0000-0000-110000000001');
+SELECT lives_ok(
+  $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000001', 'deal_stale', now() + interval '2 days', '  Waiting for the bank  ') $$,
+  'a manager snoozes a stale deal'
+);
+SELECT results_eq(
+  $$ SELECT snoozed_by, reason, ended_at IS NULL FROM exception_snoozes WHERE opportunity_id = '00000000-0000-0000-0000-110700000001' $$,
+  $$ VALUES ('00000000-0000-0000-0000-110000000001'::uuid, 'Waiting for the bank', true) $$,
+  'the snooze is open, in the manager''s name, with the trimmed reason'
+);
+
+-- A second snooze on the same deal ends the first (owner this time).
+SELECT pg_temp.act_as('00000000-0000-0000-0000-110000000004');
+SELECT lives_ok(
+  $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000001', 'deal_no_next_action', now() + interval '31 days' - interval '1 minute', NULL) $$,
+  'an owner snoozes the same deal again, up to 31 days ahead'
+);
+SELECT results_eq(
+  $$ SELECT count(*) FILTER (WHERE ended_at IS NULL)::int, count(*) FILTER (WHERE ended_by = '00000000-0000-0000-0000-110000000004')::int
+     FROM exception_snoozes WHERE opportunity_id = '00000000-0000-0000-0000-110700000001' $$,
+  $$ VALUES (1, 1) $$,
+  'the second snooze ended the first: one open, one ended by the owner'
+);
+
+-- Refusals (AC-10).
+SELECT throws_ok(
+  $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000001', 'deal_stale', now() + interval '32 days', NULL) $$,
+  'P0001', 'ExceptionsPage.snooze.errors.until',
+  'a date more than 31 days ahead is refused'
+);
+SELECT throws_ok(
+  $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000001', 'deal_stale', now() - interval '1 hour', NULL) $$,
+  'P0001', 'ExceptionsPage.snooze.errors.until',
+  'a date in the past is refused'
+);
+SELECT throws_ok(
+  $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000001', 'unassigned_inquiry', now() + interval '1 day', NULL) $$,
+  'P0001', 'ExceptionsPage.snooze.errors.rule',
+  'a non-deal rule is refused'
+);
+SELECT throws_ok(
+  $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000001', 'deal_stale', now() + interval '1 day', repeat('x', 201)) $$,
+  'P0001', 'ExceptionsPage.snooze.errors.reason',
+  'a reason over 200 characters is refused'
+);
+SELECT throws_ok(
+  $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000003', 'deal_stale', now() + interval '1 day', NULL) $$,
+  'P0001', 'ExceptionsPage.snooze.errors.notFound',
+  'another agency''s deal is refused'
+);
+
+-- A rule saved as critical can't be snoozed, through the RPC or directly.
+INSERT INTO exception_rules (agency_id, rule_key, enabled, threshold, severity, updated_by) VALUES
+  ('00000000-0000-0000-0000-11010000000a', 'deal_no_next_action', true, 0, 'critical', '00000000-0000-0000-0000-110000000004');
+SELECT throws_ok(
+  $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000002', 'deal_no_next_action', now() + interval '1 day', NULL) $$,
+  'P0001', 'ExceptionsPage.snooze.errors.critical',
+  'a rule saved as critical is refused'
+);
+SELECT throws_ok(
+  $$ INSERT INTO exception_snoozes (agency_id, rule_key, opportunity_id, snoozed_by, snoozed_until) VALUES
+       ('00000000-0000-0000-0000-11010000000a', 'deal_no_next_action', '00000000-0000-0000-0000-110700000002',
+        '00000000-0000-0000-0000-110000000004', now() + interval '1 day') $$,
+  'P0001', 'ExceptionsPage.snooze.errors.critical',
+  'a direct insert on a critical rule is refused too'
+);
+
+-- Direct writes: only ended_at / ended_by can change, and a snooze ends once.
+SELECT throws_ok(
+  $$ UPDATE exception_snoozes SET snoozed_until = now() + interval '20 days' WHERE opportunity_id = '00000000-0000-0000-0000-110700000001' $$,
+  '42501', NULL,
+  'snoozed_until cannot be updated'
+);
+SELECT throws_ok(
+  $$ DELETE FROM exception_snoozes $$,
+  '42501', NULL,
+  'a manager cannot delete a snooze'
+);
+
+-- A broker: no RPC, no rows, no direct insert.
+SELECT pg_temp.act_as('00000000-0000-0000-0000-110000000002');
+SELECT throws_ok(
+  $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000002', 'deal_stale', now() + interval '1 day', NULL) $$,
+  'P0001', 'errors.forbidden',
+  'a broker cannot snooze'
+);
+SELECT is_empty($$ SELECT 1 FROM exception_snoozes $$, 'a broker reads no snoozes');
+SELECT throws_ok(
+  $$ INSERT INTO exception_snoozes (agency_id, rule_key, opportunity_id, snoozed_by, snoozed_until) VALUES
+       ('00000000-0000-0000-0000-11010000000a', 'deal_stale', '00000000-0000-0000-0000-110700000002',
+        '00000000-0000-0000-0000-110000000002', now() + interval '1 day') $$,
+  '42501', NULL,
+  'a broker cannot insert a snooze directly'
+);
+
+-- Another agency's manager sees nothing and ends nothing.
+SELECT pg_temp.act_as('00000000-0000-0000-0000-110000000003');
+SELECT is_empty($$ SELECT 1 FROM exception_snoozes $$, 'another agency''s manager reads none of the snoozes');
+SELECT throws_ok(
+  $$ SELECT end_exception_snooze((SELECT id FROM exception_snoozes LIMIT 1)) $$,
+  'P0001', 'ExceptionsPage.snooze.errors.notFound',
+  'another agency''s manager cannot end a snooze'
+);
+
+-- "Върни сега" ends the open snooze at once; it ends only once.
+SELECT pg_temp.act_as('00000000-0000-0000-0000-110000000001');
+SELECT lives_ok(
+  $$ SELECT end_exception_snooze((SELECT id FROM exception_snoozes WHERE ended_at IS NULL AND opportunity_id = '00000000-0000-0000-0000-110700000001')) $$,
+  'a manager ends the open snooze'
+);
+SELECT is_empty(
+  $$ SELECT 1 FROM exception_snoozes WHERE ended_at IS NULL $$,
+  'no snooze is open after "Върни сега"'
+);
+SELECT throws_ok(
+  $$ UPDATE exception_snoozes SET ended_at = now() WHERE opportunity_id = '00000000-0000-0000-0000-110700000001' $$,
+  'P0001', 'ExceptionsPage.snooze.errors.ended',
+  'an ended snooze cannot be ended again'
+);
+
+-- Snoozes go with their deal.
+SELECT lives_ok(
+  $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000002', 'deal_stale', now() + interval '1 day', NULL) $$,
+  'the doomed deal is snoozed'
+);
 RESET ROLE;
+DELETE FROM opportunities WHERE id = '00000000-0000-0000-0000-110700000002';
+SELECT is_empty(
+  $$ SELECT 1 FROM exception_snoozes WHERE opportunity_id = '00000000-0000-0000-0000-110700000002' $$,
+  'deleting the deal deletes its snoozes'
+);
+
 SET ROLE anon;
 SELECT throws_ok($$ SELECT count(*) FROM exception_rules $$, '42501', NULL, 'anon cannot read exception_rules');
+SELECT throws_ok($$ SELECT count(*) FROM exception_snoozes $$, '42501', NULL, 'anon cannot read exception_snoozes');
+SELECT throws_ok(
+  $$ SELECT snooze_exception('00000000-0000-0000-0000-110700000001', 'deal_stale', now() + interval '1 day', NULL) $$,
+  '42501', NULL,
+  'anon cannot call snooze_exception'
+);
 RESET ROLE;
 
 SELECT * FROM finish();

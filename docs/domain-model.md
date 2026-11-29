@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 88th migration
-(`20261129000001_exception_rules.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 89th migration
+(`20261129000002_exception_snoozes.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -65,7 +65,9 @@ flowchart LR
   end
   subgraph X[Exception rules]
     exception_rules
+    exception_snoozes
   end
+  opportunities -->|snoozed on Exceptions| exception_snoozes
 
   T -->|agency_id on every row| I & P & H & M & N & R & Q & S & X
   opportunities -->|buyer or tenant search| requirements
@@ -698,10 +700,10 @@ erDiagram
   can never differ from its list. The filter's `sort` is dropped first: a count never needs it. Bad input raises i18n keys (`smartLists.errors.invalidLists`,
   `invalidEntity`, `tooManyLists` for more than 100 lists), never SQL text.
 
-### 2.11 Exception rules
+### 2.11 Exception rules and snoozes
 
-`spec/work-views.md`, AD-070. **Built** (module `work-views`, Task 7): the table and the rules
-driving Exceptions; the settings screen comes in Task 12.
+`spec/work-views.md`, AD-070, AD-071. **Built** (module `work-views`, Tasks 7–8): the rules
+driving Exceptions and snoozing a deal item; the settings screen comes in Task 12.
 
 ```mermaid
 erDiagram
@@ -715,6 +717,15 @@ erDiagram
     uuid updated_by "the saver, auth.uid()"
     timestamptz updated_at
   }
+  opportunities ||--o{ exception_snoozes : "snoozed (CASCADE)"
+  exception_snoozes {
+    text rule_key "deal_no_next_action | deal_stale"
+    uuid snoozed_by "auth.uid()"
+    timestamptz snoozed_until "after created_at, within 31 days"
+    text reason "0-200"
+    timestamptz ended_at "Върни сега or replaced; set once"
+    uuid ended_by
+  }
 ```
 
 - **A missing row is the rule's default**, defined once in `src/domain/exceptions/rules.ts`
@@ -726,6 +737,15 @@ erDiagram
   the inquiry threshold); owners and managers insert and update, in their own name
   (`updated_by = auth.uid()`); no DELETE (a rule is switched off with `enabled = false`). Not
   audited: the screen shows the last `updated_by` / `updated_at`.
+- **Snoozes** (`exception_snoozes`, AD-071): a deal item snoozed until the agency midnight that
+  starts the chosen date (tomorrow to day +31). In force while `ended_at` is null and
+  `snoozed_until > now`; one open per deal (partial unique index), so it applies to whichever deal
+  section holds the deal, and `snooze_exception` ends the open one before inserting. Never on a
+  rule saved as `critical` (insert trigger; a missing rule row is `attention`), and the view
+  ignores a snooze while its section is critical. Owners and managers read and write
+  (`SECURITY INVOKER` RPCs over RLS, column grants and triggers that hold for direct writes too);
+  no DELETE, rows go with the deal. **Read by Exceptions only**: Today, the deal list, Smart Lists
+  and the digest never read it (`snooze-boundary.test.ts`).
 
 ---
 
@@ -929,7 +949,8 @@ The ranges are half-open and contiguous (`getTodayWindows`), so a task is in one
 **Exceptions** (`/exceptions`, owner/manager only). Each section is a rule (§2.11, AD-070): a
 rule that is off skips its query and hides its card; thresholds narrow the rows in the query
 (`exceptionWindows`); severity sets the card's pill and tone and the order (critical, attention,
-info, then the order below) in the pure `buildExceptionsView`. Each card states its rule
+info, then the order below) in the pure `buildExceptionsView`, which also moves snoozed deal rows
+(§2.11) out of the count into the section's "Отложени" list. Each card states its rule
 ("Правило: непоето над 15 мин") and links to `/settings/rules#<rule_key>`.
 
 | Section (rule) | Definition |
@@ -1039,6 +1060,7 @@ The "Enforced by" column tells you which layer to change and test.
 | S2 | A smart list's `agency_id`, `created_by` and `entity` never change; `entity` is `opportunity` or `inquiry`; the name is 1–60 characters and unique per member ignoring case | trigger `smart_lists_immutable`, `CHECK`s, unique index `uq_smart_lists_member_name` + `090-smart-lists.sql` |
 | S3 | A member holds at most 50 smart lists, at most 5 of them opportunity lists with `has_new_matches` | triggers `smart_lists_limit` (`smartLists.errors.limit`) and `smart_lists_match_limit` (`smartLists.errors.matchListLimit`) + `090-smart-lists.sql`, `095-smart-list-review-fixes.sql` |
 | X1 | Exception rules: one row per agency and rule key, read by members, written by owners and managers in their own name, never deleted; thresholds within each rule's range, `owner_deactivated` always enabled; a missing row is the default from `rules.ts`, and an out-of-range or unknown value read back falls back to it (AD-070) | PK, `CHECK`s and RLS on `exception_rules` + `110-work-views.sql` §1; `resolveRules` + `rules.test.ts`, `rules.integration.test.ts` |
+| X2 | A snooze is on a deal item only (`deal_no_next_action` / `deal_stale`), never on a rule saved as critical, runs from after now to at most 31 days, holds a reason of at most 200 characters, is one open per deal, ends once (by the caller, at now), and is written and read by owners and managers of the deal's agency only; it touches Exceptions only (AD-071) | composite FK, `CHECK`s, `uq_exception_snoozes_open`, triggers `exception_snoozes_insert` / `exception_snoozes_end`, RLS and column grants on `exception_snoozes` + `110-work-views.sql` §2; `snoozeSchema` / `snoozeDateError`; `snooze-boundary.test.ts` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |

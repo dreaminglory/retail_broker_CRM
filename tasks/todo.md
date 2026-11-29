@@ -204,13 +204,13 @@ midnight of the chosen date. Actions `snoozeExceptionAction`, `endSnoozeAction` 
 `requireRole(ctx, CONFIG_ROLES)`. `buildExceptionsView` splits snoozed deal items out.
 
 **Acceptance criteria:**
-- [ ] RPC refuses a broker, a Beta deal, a date past 31 days or in the past, a non-deal rule, a rule saved as critical; a second snooze ends the first; delete cascades (pgTAP, AC-10)
-- [ ] With a fixed `now` past `snoozed_until`, the item is back; `end_exception_snooze` brings it back at once (Vitest + service)
-- [ ] Today's at-risk list, the deal list and the digest don't read snoozes (test asserts the same rows with and without a snooze)
+- [x] RPC refuses a broker, a Beta deal, a date past 31 days or in the past, a non-deal rule, a rule saved as critical; a second snooze ends the first; delete cascades (pgTAP, AC-10)
+- [x] With a fixed `now` past `snoozed_until`, the item is back; `end_exception_snooze` brings it back at once (Vitest + service)
+- [x] Today's at-risk list, the deal list and the digest don't read snoozes (test asserts the same rows with and without a snooze)
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db` (110 section 2)
-- [ ] `npx vitest run src/domain/exceptions` (TS default severity of both deal rules is `attention`); `npm run test:services`
+- [x] `npx supabase db reset`, `npm run test:db` (110 section 2)
+- [x] `npx vitest run src/domain/exceptions` (TS default severity of both deal rules is `attention`); `npm run test:services`
 
 **Dependencies:** Task 7
 **Files likely touched:** new migration, `110-work-views.sql`, `src/domain/exceptions/{snooze-service,validation,view}.ts` (+ tests), `src/app/(dashboard)/exceptions/actions.ts` (+ test), `docs/domain-model.md`

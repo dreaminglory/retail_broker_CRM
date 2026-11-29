@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { MAX_SNOOZE_DAYS, snoozeDateError, snoozeSchema, snoozeUntil } from './validation';
+
+const DEAL = '11111111-1111-4111-8111-111111111111';
+
+describe('snoozeSchema (spec work-views rule 17)', () => {
+  it('takes a deal rule, a date and an optional reason, trimmed', () => {
+    expect(snoozeSchema.parse({ opportunityId: DEAL, ruleKey: 'deal_stale', date: '2026-12-01', reason: '  Waiting for the bank  ' })).toEqual({
+      opportunityId: DEAL,
+      ruleKey: 'deal_stale',
+      date: '2026-12-01',
+      reason: 'Waiting for the bank',
+    });
+    expect(snoozeSchema.parse({ opportunityId: DEAL, ruleKey: 'deal_no_next_action', date: '2026-12-01', reason: '   ' }).reason).toBeUndefined();
+  });
+
+  it('refuses a non-deal rule, a malformed date and a reason over 200 characters', () => {
+    expect(snoozeSchema.safeParse({ opportunityId: DEAL, ruleKey: 'unassigned_inquiry', date: '2026-12-01' }).success).toBe(false);
+    expect(snoozeSchema.safeParse({ opportunityId: DEAL, ruleKey: 'deal_stale', date: '1.12.2026' }).success).toBe(false);
+    expect(snoozeSchema.safeParse({ opportunityId: DEAL, ruleKey: 'deal_stale', date: '2026-02-30' }).success).toBe(false);
+    expect(snoozeSchema.safeParse({ opportunityId: DEAL, ruleKey: 'deal_stale', date: '2026-12-01', reason: 'x'.repeat(201) }).success).toBe(false);
+    expect(snoozeSchema.safeParse({ opportunityId: DEAL, ruleKey: 'deal_stale', date: '2026-12-01', reason: 'x'.repeat(200) }).success).toBe(true);
+  });
+});
+
+describe('snoozeDateError: tomorrow up to 31 days ahead, agency days', () => {
+  const today = '2026-11-29';
+
+  it('accepts tomorrow and day +31', () => {
+    expect(MAX_SNOOZE_DAYS).toBe(31);
+    expect(snoozeDateError('2026-11-30', today)).toBeNull();
+    expect(snoozeDateError('2026-12-30', today)).toBeNull();
+  });
+
+  it('refuses today, the past and day +32', () => {
+    expect(snoozeDateError('2026-11-29', today)).toBe('ExceptionsPage.snooze.errors.until');
+    expect(snoozeDateError('2026-11-01', today)).toBe('ExceptionsPage.snooze.errors.until');
+    expect(snoozeDateError('2026-12-31', today)).toBe('ExceptionsPage.snooze.errors.until');
+  });
+});
+
+describe('snoozeUntil: the agency midnight that starts the chosen date', () => {
+  it('in Sofia winter time (UTC+2)', () => {
+    expect(snoozeUntil('2026-12-04', 'Europe/Sofia')).toBe('2026-12-03T22:00:00.000Z');
+  });
+
+  it('in Sofia summer time (UTC+3), across the March change', () => {
+    expect(snoozeUntil('2027-03-29', 'Europe/Sofia')).toBe('2027-03-28T21:00:00.000Z');
+  });
+});

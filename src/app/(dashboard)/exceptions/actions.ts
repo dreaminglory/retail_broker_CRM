@@ -5,6 +5,10 @@ import { ExceptionsRepository } from "@/domain/exceptions/repository";
 import type { ExceptionData } from "@/domain/exceptions/repository";
 import { ExceptionRulesRepository } from "@/domain/exceptions/rules-repository";
 import { buildExceptionsView, type ExceptionsView } from "@/domain/exceptions/view";
+import { ExceptionSnoozeService } from "@/domain/exceptions/snooze-service";
+import { snoozeDateError, snoozeSchema } from "@/domain/exceptions/validation";
+import { agencyDateKey } from "@/lib/time/agency-day";
+import { DomainError } from "@/lib/errors";
 
 import { getAgencySettings } from "@/domain/agencies/settings";
 import { revalidatePath } from "next/cache";
@@ -31,13 +35,16 @@ export async function getExceptionDataAction(): Promise<{ data: ExceptionData; v
     return null; // Unauthorized
   }
 
-  // The agency's rules (AD-070) decide what each section holds and how it shows.
-  const [settings, rules] = await Promise.all([
+  // The agency's rules (AD-070) decide what each section holds and how it shows; snoozes
+  // (AD-071) move deal rows to their section's "Отложени" list. One `now` for all of it.
+  const now = new Date();
+  const [settings, rules, snoozes] = await Promise.all([
     getAgencySettings(membership.agency_id),
     new ExceptionRulesRepository(supabase).resolve(membership.agency_id),
+    new ExceptionSnoozeService(supabase).listActive(membership.agency_id, now),
   ]);
-  const data = await new ExceptionsRepository(supabase).getDashboardData(membership.agency_id, settings.timezone, rules);
-  return { data, view: buildExceptionsView(data, rules) };
+  const data = await new ExceptionsRepository(supabase).getDashboardData(membership.agency_id, settings.timezone, rules, now);
+  return { data, view: buildExceptionsView(data, rules, snoozes, now) };
 }
 
 const reassignSchema = z.object({ id: z.string().uuid(), assignedTo: z.string().uuid() });
@@ -88,6 +95,48 @@ export async function reassignPropertyAction(id: string, assignedTo: string): Pr
     await new PropertyService(ctx.supabase).reassign(parsed.data.id, ctx.agencyId, parsed.data.assignedTo);
     revalidatePath('/exceptions');
     revalidatePath(`/properties/${parsed.data.id}`);
+    return { success: true, data: undefined };
+  } catch (error) { return toActionError(error); }
+}
+
+/**
+ * "Отложи до" (spec rule 17, AD-071): snooze a deal item until the agency midnight starting the
+ * chosen date, tomorrow to 31 days ahead. Owners and managers, as the page.
+ */
+export async function snoozeExceptionAction(input: {
+  opportunityId: string;
+  ruleKey: string;
+  date: string;
+  reason?: string;
+}): Promise<ActionResult<string>> {
+  try {
+    const ctx = await getAuthContext();
+    requireRole(ctx, CONFIG_ROLES);
+    const parsed = snoozeSchema.safeParse(input);
+    if (!parsed.success) return toActionError(parsed.error);
+
+    const { timezone } = await getAgencySettings(ctx.agencyId);
+    const dateError = snoozeDateError(parsed.data.date, agencyDateKey(timezone));
+    if (dateError) throw new DomainError(dateError);
+
+    const id = await new ExceptionSnoozeService(ctx.supabase).snooze(parsed.data, timezone);
+    revalidatePath('/exceptions');
+    return { success: true, data: id };
+  } catch (error) { return toActionError(error); }
+}
+
+const snoozeIdSchema = z.string().uuid();
+
+/** "Върни сега": the item is back on Exceptions at once. */
+export async function endSnoozeAction(id: string): Promise<ActionResult> {
+  try {
+    const ctx = await getAuthContext();
+    requireRole(ctx, CONFIG_ROLES);
+    const parsed = snoozeIdSchema.safeParse(id);
+    if (!parsed.success) return toActionError(parsed.error);
+
+    await new ExceptionSnoozeService(ctx.supabase).end(parsed.data);
+    revalidatePath('/exceptions');
     return { success: true, data: undefined };
   } catch (error) { return toActionError(error); }
 }

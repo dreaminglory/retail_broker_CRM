@@ -103,7 +103,7 @@ describeServices('Exceptions: saved rules against the local stack', () => {
   it('"Deal without next step" off hides its section; a saved severity reorders the cards', async () => {
     await save([
       { rule_key: 'deal_no_next_action', enabled: false },
-      { rule_key: 'deal_stale', threshold: 7, severity: 'critical' },
+      { rule_key: 'overdue_tasks', threshold: 0, severity: 'critical' },
       { rule_key: 'unassigned_inquiry', threshold: 15, severity: 'info' },
     ]);
     const { data, view } = await load();
@@ -112,7 +112,8 @@ describeServices('Exceptions: saved rules against the local stack', () => {
     const order = view.sections.map((s) => s.rule);
     expect(order).not.toContain('deal_no_next_action');
     // Another suite may leave a critical "Owner deactivated" card meanwhile, so compare positions.
-    expect(order.indexOf('deal_stale')).toBeLessThan(order.indexOf('overdue_tasks'));
+    // No deal rule is set to critical here: the snooze suite snoozes Alpha deals meanwhile.
+    expect(order.indexOf('overdue_tasks')).toBeLessThan(order.indexOf('deal_stale'));
     expect(order.at(-1)).toBe('unassigned_inquiry');
   });
 
