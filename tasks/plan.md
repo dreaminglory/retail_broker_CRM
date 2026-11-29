@@ -1,7 +1,7 @@
 # Implementation Plan: work-views
 
 > **Spec:** `spec/work-views.md` (approved 2026-11-29) · **Checklist:** `tasks/todo.md`
-> **Status:** Draft for founder review. Branch: `feat/work-views`, cut from `main` (which holds
+> **Status:** Approved (founder, 2026-11-29). Branch: `feat/work-views`, cut from `main` (which holds
 > `data-history` since PR 18 merged); the spec commits on `claude/goofy-margulis-19ec9f` come
 > along.
 

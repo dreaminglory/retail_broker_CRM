@@ -184,7 +184,7 @@ run through `20261119000002`. `ui-bright` is Done (2026-11-27, `spec/ui-bright.m
 `docs/archive/ui-bright-plan.md`); no migrations. `go-live` is deferred (founder, 2026-11-27).
 `data-history` is Done (2026-11-28, `spec/data-history.md`, plan in
 `docs/archive/data-history-plan.md`); its migrations run through `20261128000012`.
-Next: founder review of the `work-views` plan (`tasks/plan.md`, `tasks/todo.md`), then `/build` from Task 1.
+Next: `/build` Phase 1 of `work-views` (`tasks/todo.md`, plan approved by the founder 2026-11-29), in a fresh session.
 
 ## 6. Pilot evidence
 
