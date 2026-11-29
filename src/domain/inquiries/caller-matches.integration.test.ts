@@ -120,10 +120,21 @@ describeServices('InquiryService.findCallerMatches against the local stack (FR-I
 
     it('lists the same top properties, in the same order, as the deal (AC-1)', async () => {
       const inquiry = await createInquiry(phone);
-      const [groups, deal] = await Promise.all([
-        new InquiryService(alpha.db).findCallerMatches(inquiry, alpha.agencyId, 'bg'),
-        new MatchingService(alpha.db).forOpportunity(dealId, alpha.agencyId, 'bg'),
-      ]);
+      const matching = new MatchingService(alpha.db);
+      const readDeal = () => matching.forOpportunity(dealId, alpha.agencyId, 'bg');
+      const sameRows = (a: Awaited<ReturnType<typeof readDeal>>, b: Awaited<ReturnType<typeof readDeal>>) =>
+        a.total === b.total && a.rows.slice(0, 3).every((row, i) => row.property_id === b.rows[i]?.property_id);
+
+      // Other suites add and remove Alpha properties during a full run, so compare only against
+      // a deal read that is the same before and after the inquiry's read.
+      let groups: Awaited<ReturnType<InquiryService['findCallerMatches']>> = [];
+      let deal = await readDeal();
+      for (let attempt = 0; attempt < 5; attempt++) {
+        groups = await new InquiryService(alpha.db).findCallerMatches(inquiry, alpha.agencyId, 'bg');
+        const after = await readDeal();
+        if (sameRows(deal, after)) break;
+        deal = after;
+      }
 
       expect(groups).toHaveLength(1);
       expect(groups[0].opportunityId).toBe(dealId);
