@@ -223,13 +223,13 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
 - **Seed:** an offer chain with a counter on Alpha's buyer deal and #1042.
 
 **Acceptance criteria:**
-- [ ] Offer → counter → accept behaves as AC-5: `countered` parent, second pending refused, link `offered` then `selected`
-- [ ] Accepting with another `selected` link on the deal is refused; a seller deal or a closed listing can't get an offer
-- [ ] A decided offer can't be edited (direct `UPDATE` refused); Beta isolation, broker can't delete, `anon` nothing (AC-10, part)
+- [x] Offer → counter → accept behaves as AC-5: `countered` parent, second pending refused, link `offered` then `selected`
+- [x] Accepting with another `selected` link on the deal is refused; a seller deal or a closed listing can't get an offer
+- [x] A decided offer can't be edited (direct `UPDATE` refused); Beta isolation, broker can't delete, `anon` nothing (AC-10, part)
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db` (new `112-offers.sql`, catalog)
-- [ ] `npx vitest run src/domain/offers`
+- [x] `npx supabase db reset`, `npm run test:db` (new `112-offers.sql`, catalog)
+- [x] `npx vitest run src/domain/offers`
 
 **Dependencies:** Task 6
 **Files likely touched:** `supabase/migrations/*_offers.sql`, `supabase/tests/database/{112-offers,010-rls-catalog}.sql`, `supabase/seed.sql`, `src/domain/offers/{types,validation,repository}.ts` (+ test), `src/types/database.ts`

@@ -1,0 +1,53 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { DomainError } from '@/lib/errors';
+import type { OfferType } from '@/domain/listings/types';
+import type { Offer, OfferWithListing } from './types';
+
+type OfferRow = Omit<Offer, 'amount'> & {
+  amount: number | string;
+  listing: { offer_type: OfferType; price: number | string } | null;
+};
+
+const SELECT = '*, listing:listings!fk_offers_listing(offer_type, price)';
+
+/** numeric comes back as a string from PostgREST. */
+function toOffer({ listing, ...row }: OfferRow): OfferWithListing {
+  return {
+    ...row,
+    amount: Number(row.amount),
+    offer_type: listing?.offer_type ?? 'sale',
+    listing_price: Number(listing?.price ?? 0),
+  };
+}
+
+/**
+ * Offer reads (AD-074). Writes go through the `make_offer` and `decide_offer` RPCs
+ * (OfferService), never through this class. Every read filters by agency as well as RLS.
+ */
+export class OfferRepository {
+  constructor(private readonly db: SupabaseClient) {}
+
+  /** A deal's offers on all its links, newest first: one query (FR-LST-08 budget). */
+  async listForDeal(opportunityId: string, agencyId: string): Promise<OfferWithListing[]> {
+    const { data, error } = await this.db
+      .from('offers')
+      .select(SELECT)
+      .eq('agency_id', agencyId)
+      .eq('opportunity_id', opportunityId)
+      .order('created_at', { ascending: false });
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch offers: ${error.message}`);
+    return ((data ?? []) as OfferRow[]).map(toOffer);
+  }
+
+  /** A property's offers across deals, newest first. */
+  async listForProperty(propertyId: string, agencyId: string): Promise<OfferWithListing[]> {
+    const { data, error } = await this.db
+      .from('offers')
+      .select(SELECT)
+      .eq('agency_id', agencyId)
+      .eq('property_id', propertyId)
+      .order('created_at', { ascending: false });
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch offers: ${error.message}`);
+    return ((data ?? []) as OfferRow[]).map(toOffer);
+  }
+}

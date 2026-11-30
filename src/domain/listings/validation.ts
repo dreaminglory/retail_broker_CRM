@@ -25,19 +25,26 @@ export function pricePerSquareMeter(
   return area ? price / Number(area) : null;
 }
 
-/** "185 000", "185000", "650,50": spaces are thousand separators, a comma is the decimal mark. */
-const price = z.preprocess(
-  (value) => {
-    if (typeof value !== 'string') return value;
-    const text = value.replace(/[\s  ]/g, '').replace(',', '.');
-    return text === '' ? undefined : Number(text);
-  },
-  z
-    .number({ required_error: 'validation.price_required', invalid_type_error: 'validation.price_required' })
-    .positive('validation.price_positive')
-    .max(999_999_999_999, 'validation.number_too_large')
-    .multipleOf(0.01, 'validation.price_cents'),
-);
+/**
+ * A EUR amount (AD-037) up to `max`: "185 000", "185000", "650,50". Spaces are thousand
+ * separators, a comma is the decimal mark.
+ */
+export function moneySchema(max: number) {
+  return z.preprocess(
+    (value) => {
+      if (typeof value !== 'string') return value;
+      const text = value.replace(/[\s  ]/g, '').replace(',', '.');
+      return text === '' ? undefined : Number(text);
+    },
+    z
+      .number({ required_error: 'validation.price_required', invalid_type_error: 'validation.price_required' })
+      .positive('validation.price_positive')
+      .max(max, 'validation.number_too_large')
+      .multipleOf(0.01, 'validation.price_cents'),
+  );
+}
+
+const price = moneySchema(999_999_999_999);
 
 export const createListingSchema = z.object({
   property_id: z.string().uuid(),

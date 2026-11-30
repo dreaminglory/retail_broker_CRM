@@ -872,3 +872,23 @@ BEGIN
 
   PERFORM set_config('request.jwt.claims', '', true);
 END $$;
+
+-- ==============================================================================
+-- property-deals (Task 7, AD-074). An offer chain through make_offer, as Alpha's broker, on
+-- Alpha's buyer deal (Alpha Opp 1) and its offered sale listing (185 000): the client offered
+-- 170 000, the owner countered 180 000, which is still pending (Оферти чакащи отговор).
+-- ==============================================================================
+DO $$
+DECLARE
+  v_first UUID;
+BEGIN
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', '11111111-4444-4444-4444-444444444444', 'role', 'authenticated')::text, true);
+
+  v_first := public.make_offer('11111111-6666-6666-6666-666666666661', '11111111-9999-0000-0000-000000000001',
+    170000, (now() AT TIME ZONE 'Europe/Sofia')::date + 3, 'С ипотечен кредит, сделка до 60 дни', NULL);
+  PERFORM public.make_offer('11111111-6666-6666-6666-666666666661', '11111111-9999-0000-0000-000000000001',
+    180000, (now() AT TIME ZONE 'Europe/Sofia')::date + 5, NULL, v_first);
+
+  PERFORM set_config('request.jwt.claims', '', true);
+END $$;

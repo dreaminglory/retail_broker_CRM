@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 96th migration
-(`20261130000005_viewing_review_fixes.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 97th migration
+(`20261130000006_offers.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -751,8 +751,8 @@ erDiagram
 
 ### 2.12 Property deals
 
-`spec/property-deals.md`, AD-073…075. **Being built** (module `property-deals`): viewings so far;
-offers and mandates land with their migrations.
+`spec/property-deals.md`, AD-073…075. **Being built** (module `property-deals`): viewings and offers so far;
+the deposit and mandates land with their migrations.
 
 ```mermaid
 erDiagram
@@ -761,6 +761,10 @@ erDiagram
   tasks ||--|| viewings : "its one viewing task (CASCADE)"
   viewings ||--o{ viewing_attendees : "CASCADE"
   contacts ||--o{ viewing_attendees : "client, owner, other"
+  opportunities ||--o{ offers : "buyer or tenant deal (CASCADE)"
+  properties ||--o{ offers : "RESTRICT"
+  listings ||--o{ offers : "the open listing fitting the deal (RESTRICT)"
+  offers ||--o| offers : "countered by (parent_id, CASCADE)"
   viewings {
     uuid task_id UK "a pending viewing task on the same deal and property at insert"
     timestamptz scheduled_at "always the task's due_at"
@@ -776,6 +780,16 @@ erDiagram
     uuid contact_id "or user_id, exactly one"
     uuid user_id "an active member"
     text role "client | owner | co_broker | other"
+  }
+  offers {
+    uuid listing_id "the listing whose offer_type fits the deal, open when made"
+    uuid parent_id UK "the pending offer it counters, on the same link"
+    text side "client | owner; a first offer is the client's, then they alternate"
+    numeric amount "numeric(12,2) EUR > 0; for rent the monthly rent"
+    date valid_until "optional; past it reads Изтекла, computed on read"
+    text conditions "0-1,000"
+    text status "pending | accepted | rejected | withdrawn | countered"
+    timestamptz decided_at "set exactly when the status left pending"
   }
 ```
 
@@ -798,6 +812,15 @@ erDiagram
   date, stays a plain task: task lists embed the task's viewing (`Task.viewing`), and only a task
   with one completes through the viewing dialog. The backfill's `created` audit rows are hidden on
   the timelines (`hiddenOnTimeline`).
+- **Offers** (AD-074) are written only by `make_offer` and `decide_offer` (`SECURITY INVOKER`),
+  which set the transaction-local flag `app.offer_write`; `guard_offer_write` refuses any other
+  insert or update (`errors.offer.through_rpc`). `make_offer` checks an open buyer or tenant deal,
+  a candidate link it hasn't rejected and the property's open listing fitting the deal, locks the
+  link, then inserts the offer (a counter first sets its pending parent `countered`) and moves the
+  link `candidate | viewed → offered`. `decide_offer` accepts, rejects or withdraws a pending offer;
+  accepting locks the deal, refuses while another link is `selected` and selects this one, without
+  moving the deal's stage or status (spec A5). Each change is one `offer` audit row whose metadata
+  carries the deal, the property, the side and the amount.
 - **Audit:** `audit_viewing_changes` writes `viewing` rows (created, `scheduled_at`, assignment
   with names, status with interest, feedback and reason); `metadata` holds the deal and the
   property, so the property timeline reads them through `metadata.property_id` and the deal
@@ -1009,6 +1032,25 @@ that is still `scheduled` is "без обратна връзка"; nothing chang
 follow-up ("Обратна връзка след оглед", the next agency day 10:00) is an ordinary task created
 after the completion (AD-014): if it fails, the viewing stays done.
 
+### 3.9 Offer
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending : make_offer (a first offer or a counter)
+  pending --> countered : a counter-offer answers it
+  pending --> accepted : decide_offer (the link becomes selected)
+  pending --> rejected : decide_offer
+  pending --> withdrawn : decide_offer
+  countered --> [*]
+  accepted --> [*]
+  rejected --> [*]
+  withdrawn --> [*]
+```
+
+Only `pending` moves; the rest are final and read-only (F3). A chain is a first offer and its
+counters; rejecting or withdrawing ends it, and the next offer on the link starts a new chain.
+"Изтекла" is `valid_until` before the agency's today, shown on read and never a status.
+
 ---
 
 ## 4. Derived views: Today and Exceptions
@@ -1183,6 +1225,11 @@ The "Enforced by" column tells you which layer to change and test.
 | V4 | Viewings are on open (`active` or `nurture`) buyer or tenant deals only, of an active property the deal hasn't rejected, with an `active` or `reserved` listing whose type fits the deal (buyer → sale, tenant → rent), shown by an active member; scheduling adds the missing candidate link (`errors.viewing.deal_closed`, `errors.viewing.link_rejected`) | RPC `schedule_viewing` + `111-viewings.sql`; not a constraint, so a direct insert is held only by V1 and L12 |
 | V5 | `interest` is set exactly when `done` (a migrated `done` may lack it); duration 15–240; feedback ≤ 2,000; an attendee is a contact or a member, never both, once per viewing; a member attendee is an active member of the agency; members can't write `migrated` or a status on insert | `CHECK`s, partial unique indexes, column grants on `viewings` and `viewing_attendees`, trigger `trg_guard_viewing_attendee_member` (`errors.assignee_not_member`) + `111-viewings.sql`; `viewingSchemas` + `validation.test.ts` |
 | V6 | Any member reads and writes the agency's viewings and attendees; only owners and managers delete them | RLS on `viewings`, `viewing_attendees` + `111-viewings.sql` |
+| F1 | At most one `pending` offer per link; an offer is countered at most once (`errors.offer.pending_exists`, `errors.offer.parent`) | partial unique index `uq_offers_one_pending`, unique `uq_offers_parent`, RPC `make_offer` + `112-offers.sql` |
+| F2 | Offers are on open (`active` or `nurture`) buyer or tenant deals only, on a candidate link the deal hasn't rejected, on the property's `active` or `reserved` listing whose type fits the deal; a first offer is the client's, and a counter answers a pending offer on the same link from the other side, setting it `countered` | RPC `make_offer` (`errors.offer.*`), trigger `trg_guard_offer_write` (only the RPCs write) + `112-offers.sql` |
+| F3 | An offer moves only from `pending`; a decided offer is read-only and `decided_at` is set exactly when it leaves `pending`; only the status changes after insert | trigger `trg_guard_offer_write` (`errors.offer.decided`, `errors.offer.through_rpc`), `CHECK offers_decided_at`, column grants + `112-offers.sql` |
+| F4 | Making an offer moves its link `candidate \| viewed → offered`, never backwards; accepting one sets the link `selected`, refused while another link of the deal is `selected` (L7, `errors.offer.other_selected`); neither moves the deal's stage or status | RPCs `make_offer`, `decide_offer` (row lock on the deal) + `112-offers.sql` |
+| F5 | Any member reads the agency's offers and writes them through the RPCs; only owners and managers delete them, and a deleted offer takes its counters | RLS on `offers`, FK `fk_offers_parent` (`CASCADE`) + `112-offers.sql` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |

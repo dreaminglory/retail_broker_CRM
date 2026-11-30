@@ -15,7 +15,7 @@ SELECT tables_are(
           -- work views (AD-070)
           'exception_rules', 'exception_snoozes',
           -- property deals (AD-073)
-          'viewings', 'viewing_attendees'],
+          'viewings', 'viewing_attendees', 'offers'],
     'All expected tables should exist'
 );
 

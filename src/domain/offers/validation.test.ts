@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { decideOfferSchema, makeOfferSchema, OFFER_MAX_AMOUNT } from './validation';
+
+const DEAL = '11111111-6666-6666-6666-666666666661';
+const PROPERTY = '11111111-9999-0000-0000-000000000001';
+const PARENT = '11111111-7777-0000-0000-000000000001';
+
+const valid = { opportunity_id: DEAL, property_id: PROPERTY, amount: '228 000' };
+
+describe('makeOfferSchema', () => {
+  it('reads "228 000" and "650,50" as euros', () => {
+    expect(makeOfferSchema.parse(valid).amount).toBe(228000);
+    expect(makeOfferSchema.parse({ ...valid, amount: '650,50' }).amount).toBe(650.5);
+  });
+
+  it('defaults to a first offer with no validity or conditions', () => {
+    expect(makeOfferSchema.parse(valid)).toEqual({
+      opportunity_id: DEAL,
+      property_id: PROPERTY,
+      amount: 228000,
+      valid_until: null,
+      conditions: null,
+      parent_id: null,
+    });
+  });
+
+  it("keeps a counter's parent, a real date and trimmed conditions", () => {
+    const parsed = makeOfferSchema.parse({
+      ...valid,
+      parent_id: PARENT,
+      valid_until: '2026-12-07',
+      conditions: '  С кредит  ',
+    });
+    expect(parsed.parent_id).toBe(PARENT);
+    expect(parsed.valid_until).toBe('2026-12-07');
+    expect(parsed.conditions).toBe('С кредит');
+  });
+
+  it('reads an empty date and blank conditions as none', () => {
+    const parsed = makeOfferSchema.parse({ ...valid, valid_until: '', conditions: '   ' });
+    expect(parsed.valid_until).toBeNull();
+    expect(parsed.conditions).toBeNull();
+  });
+
+  it('refuses a missing, zero, negative or too large amount, and fractions of a cent', () => {
+    expect(makeOfferSchema.safeParse({ ...valid, amount: '' }).success).toBe(false);
+    expect(makeOfferSchema.safeParse({ ...valid, amount: 0 }).success).toBe(false);
+    expect(makeOfferSchema.safeParse({ ...valid, amount: -5 }).success).toBe(false);
+    expect(makeOfferSchema.safeParse({ ...valid, amount: OFFER_MAX_AMOUNT + 1 }).success).toBe(false);
+    expect(makeOfferSchema.safeParse({ ...valid, amount: 1.005 }).success).toBe(false);
+    expect(makeOfferSchema.safeParse({ ...valid, amount: OFFER_MAX_AMOUNT }).success).toBe(true);
+  });
+
+  it('refuses an impossible date and conditions over 1,000 characters', () => {
+    expect(makeOfferSchema.safeParse({ ...valid, valid_until: '2026-02-30' }).success).toBe(false);
+    expect(makeOfferSchema.safeParse({ ...valid, valid_until: '07.12.2026' }).success).toBe(false);
+    expect(makeOfferSchema.safeParse({ ...valid, conditions: 'x'.repeat(1001) }).success).toBe(false);
+    expect(makeOfferSchema.safeParse({ ...valid, conditions: 'x'.repeat(1000) }).success).toBe(true);
+  });
+});
+
+describe('decideOfferSchema', () => {
+  it('takes accepted, rejected and withdrawn only: a counter is a new offer', () => {
+    for (const decision of ['accepted', 'rejected', 'withdrawn']) {
+      expect(decideOfferSchema.safeParse({ offer_id: PARENT, decision }).success).toBe(true);
+    }
+    expect(decideOfferSchema.safeParse({ offer_id: PARENT, decision: 'countered' }).success).toBe(false);
+    expect(decideOfferSchema.safeParse({ offer_id: PARENT, decision: 'pending' }).success).toBe(false);
+  });
+});

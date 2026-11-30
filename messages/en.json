@@ -61,6 +61,21 @@
       "status": "A viewing is completed as done or as a no-show.",
       "interest_required": "Choose how interested the client is.",
       "feedback": "The text is too long."
+    },
+    "offer": {
+      "deal_type": "Offers are made on buyer or tenant deals only.",
+      "deal_closed": "This deal is closed, so it gets no new offers.",
+      "no_link": "Add the property to the deal before making an offer.",
+      "link_rejected": "This property was rejected for the deal, so it gets no offer.",
+      "no_open_listing": "The property has no open listing for this kind of deal.",
+      "amount": "Enter an amount above zero.",
+      "conditions": "The conditions are too long.",
+      "pending_exists": "This property already has an offer waiting for an answer.",
+      "parent": "Only a pending offer can be countered.",
+      "decision": "An offer is accepted, rejected or withdrawn.",
+      "decided": "This offer is already decided.",
+      "other_selected": "Another property is already selected for this deal.",
+      "through_rpc": "Offers are changed only through their actions."
     }
   },
   "validation": {
@@ -120,7 +135,9 @@
     "location_covered": "The whole settlement already covers its areas. Remove one of them.",
     "viewing_duration": "The duration is 15 to 240 minutes.",
     "viewing_feedback_too_long": "Feedback is at most 2,000 characters.",
-    "viewing_reason_too_long": "The reason is at most 500 characters."
+    "viewing_reason_too_long": "The reason is at most 500 characters.",
+    "offer_valid_until": "Enter a valid date.",
+    "offer_conditions_too_long": "At most 1,000 characters."
   },
   "ErrorPage": {
     "title": "This page couldn't load",
