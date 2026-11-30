@@ -370,13 +370,13 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
   property through `mandate_id`.
 
 **Acceptance criteria:**
-- [ ] AC-7 in the UI: add, see the chip, change the expiry, see the reminder move on Today
-- [ ] Both locales, 1280 and 390 px; matches `property-detail.png`
+- [x] AC-7 in the UI: add, see the chip, change the expiry, see the reminder move on Today
+- [x] Both locales, 1280 and 390 px; matches `property-detail.png`
 
 **Verification:**
-- [ ] `npx vitest run src/domain/mandates src/components/domain/mandates`
-- [ ] `npm run test:services` (`MandateService` agency filter)
-- [ ] Browser: property page and Today
+- [x] `npx vitest run src/domain/mandates src/components/domain/mandates`
+- [x] `npm run test:services` (`MandateService` agency filter)
+- [x] Browser: property page and Today
 
 **Dependencies:** Task 11
 **Files likely touched:** `src/domain/mandates/service.ts`, `src/app/(dashboard)/properties/[id]/mandates/actions.ts`, `src/components/domain/mandates/{mandate-section,mandate-dialog}.tsx`, `src/app/(dashboard)/properties/[id]/page.tsx`, `src/domain/timeline/audit-event.ts`, `messages/{bg,en}.json`

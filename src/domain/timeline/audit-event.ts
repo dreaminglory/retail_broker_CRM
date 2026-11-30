@@ -71,7 +71,20 @@ export type AuditEvent =
       paidOn: string | null;
       contractOn: string | null;
     }
+  | {
+      kind: 'mandate';
+      event: MandateAuditEvent;
+      /** `exclusive` or `non_exclusive`. */
+      mandateKind: string | null;
+      /** The listing it covers: `sale` or `rent`. */
+      offerType: string | null;
+      startsOn: string | null;
+      expiresOn: string | null;
+    }
   | { kind: 'other' };
+
+/** What happened to a mandate (AD-075). A renewal is the new mandate's `created` row. */
+export type MandateAuditEvent = 'added' | 'renewed' | 'expiryMoved' | 'changed' | 'ended' | 'listingClosed';
 
 /** What happened to an offer (AD-074). A counter-offer is the new offer's `created` row. */
 export type OfferAuditEvent = 'made' | 'countered' | 'accepted' | 'rejected' | 'withdrawn';
@@ -196,6 +209,8 @@ function describeInquiryDetails(meta: Record<string, unknown>): AuditEvent {
  */
 export function hiddenOnTimeline(row: Pick<AuditLogEntry, 'entity_type' | 'action' | 'metadata' | 'new_value'>): boolean {
   if (row.entity_type === 'offer') return row.action === 'status_change' && row.new_value === 'countered';
+  // A renewed mandate's end: the renewal's `created` row (metadata.renews) tells it (AD-075).
+  if (row.entity_type === 'mandate') return row.action === 'status_change' && row.metadata?.reason === 'renewed';
   return row.entity_type === 'viewing' && row.action === 'created' && row.metadata?.migrated === true;
 }
 
@@ -224,6 +239,22 @@ function describeOffer(row: AuditLogEntry, meta: Record<string, unknown>): Audit
   if (row.action === 'created') return { ...base, event: text(meta.parent_id) ? 'countered' : 'made' };
   if (row.action === 'status_change' && row.new_value && OFFER_DECISIONS.includes(row.new_value)) {
     return { ...base, event: row.new_value as OfferAuditEvent };
+  }
+  return { kind: 'other' };
+}
+
+function describeMandate(row: AuditLogEntry, meta: Record<string, unknown>): AuditEvent {
+  const base = {
+    kind: 'mandate' as const,
+    mandateKind: text(meta.kind),
+    offerType: text(meta.offer_type),
+    startsOn: text(meta.starts_on),
+    expiresOn: text(meta.expires_on),
+  };
+  if (row.action === 'created') return { ...base, event: text(meta.renews) ? 'renewed' : 'added' };
+  if (row.action === 'field_change') return { ...base, event: row.field_name === 'expires_on' ? 'expiryMoved' : 'changed' };
+  if (row.action === 'status_change' && row.new_value === 'ended') {
+    return { ...base, event: meta.reason === 'listing_closed' ? 'listingClosed' : 'ended' };
   }
   return { kind: 'other' };
 }
@@ -270,6 +301,8 @@ export function describeAudit(row: AuditLogEntry): AuditEvent {
   if (row.entity_type === 'viewing') return describeViewing(row, meta);
 
   if (row.entity_type === 'offer') return describeOffer(row, meta);
+
+  if (row.entity_type === 'mandate') return describeMandate(row, meta);
 
   if (row.entity_type === 'inquiry' && row.field_name === 'details') return describeInquiryDetails(meta);
 

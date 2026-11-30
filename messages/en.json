@@ -1589,6 +1589,14 @@
       "offerDeposit": {
         "recorded": "Deposit on {code}",
         "changed": "Deposit updated on {code}"
+      },
+      "mandate": {
+        "added": "New {kind, select, exclusive {exclusive} other {non-exclusive}} contract",
+        "renewed": "Contract renewed",
+        "expiryMoved": "Contract expiry moved",
+        "changed": "Contract changed",
+        "ended": "Contract ended",
+        "listingClosed": "Contract ended with the listing"
       }
     },
     "outcomeLabel": "Outcome",
@@ -1678,7 +1686,9 @@
     "viewingInterest": "Interest: {interest}",
     "viewingCancelReason": "Reason: {reason}",
     "depositPaidOn": "Paid {date}",
-    "depositContractOn": "Preliminary contract {date}"
+    "depositContractOn": "Preliminary contract {date}",
+    "mandatePeriod": "{start} – {end}",
+    "mandateFrom": "from {start}"
   },
   "NoteCard": {
     "teamMember": "Team Member",
@@ -2929,5 +2939,51 @@
     "outcome": {
       "reminderCancelled": "The contract ended or was renewed"
     }
+  },
+  "Mandates": {
+    "sectionTitle": "Contract",
+    "chip": "{kind, select, exclusive {exclusive} other {non-exclusive}}",
+    "chipUntil": "{kind, select, exclusive {exclusive} other {non-exclusive}} until {date}",
+    "chipWithType": "{type}: {chip}",
+    "none": "No contract recorded.",
+    "add": "Add contract",
+    "edit": "Edit",
+    "renew": "Renew",
+    "end": "End",
+    "period": "{start} – {end}",
+    "from": "from {start}, no end date",
+    "signedWith": "Signed with {name}",
+    "reminder": "Renewal reminder 14 days before expiry",
+    "past": "Past contracts ({count})",
+    "endedOn": "ended on {date}",
+    "kinds": {
+      "exclusive": "Exclusive",
+      "non_exclusive": "Non-exclusive"
+    },
+    "dialog": {
+      "addTitle": "New contract",
+      "editTitle": "Edit contract",
+      "renewTitle": "Renew contract",
+      "renewHint": "The current contract ends today and stays in the history.",
+      "kind": "Kind",
+      "startsOn": "Start",
+      "expiresOn": "Expires",
+      "expiresOptional": "No end date",
+      "signedWith": "Signed with",
+      "nobody": "Not given",
+      "notes": "Notes",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel"
+    },
+    "saved": "Contract saved.",
+    "ended": "Contract ended.",
+    "confirmEnd": {
+      "title": "End the contract?",
+      "description": "The contract ends today and its renewal reminder is cancelled. It stays in the property history.",
+      "confirm": "End",
+      "cancel": "Cancel"
+    },
+    "reminderTitle": "Renew contract #{code}"
   }
 }

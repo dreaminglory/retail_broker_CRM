@@ -22,6 +22,10 @@ import { chipByDeal, doneCount } from "@/domain/viewings/summary";
 import { OfferService } from "@/domain/offers/service";
 import { chipOfferByDeal } from "@/domain/offers/chain";
 import { OffersReadonly } from "@/components/domain/offers/offers-readonly";
+import { MandateService } from "@/domain/mandates/service";
+import { mandatesByListing, openMandates } from "@/domain/mandates/summary";
+import { MandateChips } from "@/components/domain/mandates/mandate-chip";
+import { MandateSection } from "@/components/domain/mandates/mandate-section";
 import { getAgencySettings } from "@/domain/agencies/settings";
 import { agencyDateKey } from "@/lib/time/agency-day";
 import { MemberRepository } from "@/domain/members/repository";
@@ -73,7 +77,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
   // Only the open tab's heavy parts load: matches for Buyers and deals, the timeline for History.
   // A tab switch changes `?tab=`, which brings the server content of the new tab.
   const showMatches = property.status === "active" && tab === "deals";
-  const [listings, parties, opportunityLinks, brokers, timeline, matches, viewings, offers, settings] = await Promise.all([
+  const [listings, parties, opportunityLinks, brokers, timeline, matches, viewings, offers, settings, mandates] = await Promise.all([
     new ListingService(supabase).listForProperty(property.id, property.agency_id),
     new PropertyPartyService(supabase).listForProperty(property.id, property.agency_id),
     new OpportunityPropertyService(supabase).listForProperty(property.id, property.agency_id),
@@ -91,7 +95,10 @@ export default async function PropertyPage({ params, searchParams }: Props) {
     // The Купувачи chips and the read-only Оферти section (property-deals, FR-OFF-05).
     tab === "deals" ? new OfferService(supabase).listForProperty(property.id, property.agency_id) : Promise.resolve([]),
     getAgencySettings(property.agency_id),
+    // The header chip on every tab and the Договор section on the overview (property-deals, FR-MAN-04).
+    new MandateService(supabase).listForProperty(property.id, property.agency_id),
   ]);
+  const today = agencyDateKey(settings.timezone);
   const openOffers = [...new Set(listings.filter((listing) => listing.status === "active" || listing.status === "reserved").map((listing) => listing.offer_type))];
   const baseParams = matchBaseParams(query, PROPERTY_MATCH_KEYS, view, matches?.page ?? 1);
   // A viewing is scheduled on an active deal this property is a candidate on (rule 8: not when archived).
@@ -145,6 +152,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
             {propertyCode(property)}
           </Badge>
           {property.status === "archived" && <Badge variant="secondary">{t("archived")}</Badge>}
+          <MandateChips mandates={openMandates(mandates)} />
         </div>
         <h1 className="text-title text-ink">{t("title", { headline, place })}</h1>
         {property.address && <p className="text-body text-muted-foreground">{property.address}</p>}
@@ -165,6 +173,13 @@ export default async function PropertyPage({ params, searchParams }: Props) {
       </div>
 
       <ListingSection property={property} listings={listings} />
+
+      <MandateSection
+        groups={mandatesByListing(listings, mandates)}
+        parties={parties.current.map((party) => ({ contactId: party.contact_id, name: party.contact.display_name }))}
+        today={today}
+        readOnly={property.status === "archived"}
+      />
 
       <section className="rounded-lg border border-border bg-surface p-5" aria-labelledby="property-work">
         <h2 id="property-work" className="mb-3 text-label uppercase text-muted-foreground">
@@ -215,7 +230,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
           ) : undefined
         }
       />
-      <OffersReadonly offers={offers} today={agencyDateKey(settings.timezone)} />
+      <OffersReadonly offers={offers} today={today} />
     </>
   );
 

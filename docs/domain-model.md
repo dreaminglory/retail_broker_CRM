@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 99th migration
-(`20261130000008_mandates.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 100th migration
+(`20261130000009_mandate_renewal_audit.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -873,11 +873,20 @@ erDiagram
   title is the caller's `p_reminder_title` ("Подновяване на договор #1042"). A new expiry moves the
   pending reminder (or creates one if it was done); ending the mandate or clearing the expiry
   cancels it with the outcome `mandates.outcome.reminderCancelled`.
-- **Mandate audit:** `audit_mandate_changes` writes `mandate` rows: `created` (the kind), a
-  `field_change` per changed term (kind, starts_on, expires_on, signed_with, notes) and one
-  `status_change` `open → ended` whose `metadata.reason` is `ended`, `renewed` or
-  `listing_closed`; `metadata` carries the property, its code, the listing's offer type and the
-  terms, so the property timeline reads it through `metadata.property_id`.
+- **Mandate audit:** `audit_mandate_changes` writes `mandate` rows: `created` (the kind; a
+  renewal's row names the mandate it replaces in `metadata.renews`), a `field_change` per changed
+  term (kind, starts_on, expires_on, signed_with, notes) and one `status_change` `open → ended`
+  whose `metadata.reason` is `ended`, `renewed` or `listing_closed`; `metadata` carries the
+  property, its code, the listing's offer type and the terms, so the property timeline reads it
+  through `metadata.property_id` (`describeAudit` → `mandate`). A renewed mandate's end is hidden
+  there (`hiddenOnTimeline`), so a renewal shows once, as "Подновен договор".
+- **Mandates on the property page (FR-MAN-01…04):** the header shows each open listing's open
+  mandate ("ексклузивен до 20 февруари"; the listing type is added when sale and rent both have
+  one, `openMandates`). The overview's Договор section lists per open listing its current
+  mandate with Промени, Поднови and Прекрати (or Добави договор) and its past mandates
+  (`mandatesByListing`); `MandateDialog` offers the property's open parties as "Подписан с". One
+  `MandateRepository.listForProperty` query per page load. The reminder's title is built in the
+  caller's language from the property code (`Mandates.reminderTitle`).
 - **Audit:** `audit_viewing_changes` writes `viewing` rows (created, `scheduled_at`, assignment
   with names, status with interest, feedback and reason); `metadata` holds the deal and the
   property, so the property timeline reads them through `metadata.property_id` and the deal

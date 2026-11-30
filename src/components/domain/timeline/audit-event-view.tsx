@@ -91,6 +91,8 @@ export function auditEventTitle(t: Translator, event: AuditEvent): string {
       return t(`events.offer.${event.event}`, { code: code(event.code) });
     case "offerDeposit":
       return t(`events.offerDeposit.${event.event}`, { code: code(event.code) });
+    case "mandate":
+      return t(`events.mandate.${event.event}`, { kind: event.mandateKind ?? "other" });
     default:
       return t("events.systemUpdate");
   }
@@ -291,6 +293,22 @@ export function AuditEventBody({ event, data, showDeal }: { event: AuditEvent; d
           <p className="font-medium tabular-nums text-foreground">{price(event.depositAmount, "sale")}</p>
           {event.paidOn && <p className="text-sm">{t("depositPaidOn", { date: day(event.paidOn) })}</p>}
           {event.contractOn && <p className="text-sm">{t("depositContractOn", { date: day(event.contractOn) })}</p>}
+        </div>
+      );
+    }
+    case "mandate": {
+      // A date key read as that calendar day.
+      const day = (key: string) => format.dateTime(new Date(`${key}T12:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
+      return (
+        <div className="flex flex-wrap items-center gap-2">
+          {event.offerType && <Badge variant="outline">{label(tEnum, `offerType.${event.offerType}`, event.offerType)}</Badge>}
+          {event.startsOn && (
+            <span className="tabular-nums text-foreground">
+              {event.expiresOn
+                ? t("mandatePeriod", { start: day(event.startsOn), end: day(event.expiresOn) })
+                : t("mandateFrom", { start: day(event.startsOn) })}
+            </span>
+          )}
         </div>
       );
     }

@@ -1,7 +1,7 @@
 -- spec: property-deals (AD-075). Mandates: schema, RLS, save_mandate, end_mandate, the guard, the
 -- expiry reminder task, the listing close and audit.
 BEGIN;
-SELECT plan(52);
+SELECT plan(54);
 
 -- Setup as the superuser. Ids: 113 + kind + n.
 --   users     ...113000000001 broker A, ...02 manager A, ...03 broker B, ...04 broker A2
@@ -273,6 +273,17 @@ SELECT results_eq(
      WHERE entity_type = 'mandate' AND entity_id = current_setting('test.m1')::uuid AND action = 'status_change' $$,
   $$ VALUES ('ended'::text, 'renewed'::text) $$,
   'the replaced mandate''s end is audited as renewed'
+);
+SELECT results_eq(
+  $$ SELECT (metadata->>'renews')::uuid FROM audit_log
+     WHERE entity_type = 'mandate' AND entity_id = current_setting('test.m3')::uuid AND action = 'created' $$,
+  $$ VALUES (current_setting('test.m1')::uuid) $$,
+  'the renewal''s created row names the mandate it renews'
+);
+SELECT is(
+  (SELECT count(*)::int FROM audit_log
+   WHERE entity_type = 'mandate' AND entity_id = current_setting('test.m2')::uuid AND action = 'created' AND metadata ? 'renews'),
+  0, 'a new mandate on a listing renews nothing'
 );
 SELECT throws_ok(
   format($$ SELECT save_mandate('00000000-0000-0000-0000-113500000001', %L, false, 'exclusive',

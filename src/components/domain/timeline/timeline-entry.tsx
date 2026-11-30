@@ -1,7 +1,7 @@
 "use client";
 
 import { useRelativeTime } from "@/lib/i18n/use-relative-time";
-import { MessageSquare, CheckCircle2, ClipboardList, ArrowRightLeft, UserCircle2, Flag, Mail, Plus, Link2, Tag, ListChecks, Phone, MessageCircle, PencilLine, ContactRound, Eye, HandCoins, Banknote } from "lucide-react";
+import { MessageSquare, CheckCircle2, ClipboardList, ArrowRightLeft, UserCircle2, Flag, Mail, Plus, Link2, Tag, ListChecks, Phone, MessageCircle, PencilLine, ContactRound, Eye, HandCoins, Banknote, FilePen } from "lucide-react";
 import type { TaskChannel } from "@/domain/tasks/types";
 import { NoteCard } from "@/components/domain/notes/note-card";
 import { Badge } from "@/components/ui/badge";
@@ -75,6 +75,8 @@ export function TimelineEntryItem({ entry, currentUserId, onUpdateNote, onDelete
             return <Eye className={event.event === 'done' ? 'h-4 w-4 text-primary' : 'h-4 w-4 text-muted-foreground'} />;
           case 'offerDeposit':
             return <Banknote className="h-4 w-4 text-primary" />;
+          case 'mandate':
+            return <FilePen className={event.event === 'added' || event.event === 'renewed' ? 'h-4 w-4 text-primary' : 'h-4 w-4 text-muted-foreground'} />;
           case 'offer':
             return <HandCoins className={event.event === 'accepted' ? 'h-4 w-4 text-primary' : 'h-4 w-4 text-muted-foreground'} />;
           default:

@@ -555,3 +555,52 @@ describe('describeAudit on deposit rows (property-deals, AD-074)', () => {
     ).toMatchObject({ kind: 'offerDeposit', event: 'changed', depositAmount: 5000, contractOn: '2026-12-15' });
   });
 });
+
+describe('describeAudit on mandate rows (property-deals, AD-075)', () => {
+  const meta = {
+    listing_id: 'l-1',
+    property_id: 'prop-1',
+    property_code: 1042,
+    offer_type: 'sale',
+    kind: 'exclusive',
+    starts_on: '2026-09-01',
+    expires_on: '2027-02-20',
+  };
+  const mandate = { kind: 'mandate', mandateKind: 'exclusive', offerType: 'sale', startsOn: '2026-09-01', expiresOn: '2027-02-20' };
+
+  it('reads a new mandate as added, and one that renews another as renewed', () => {
+    expect(describeAudit(row({ entity_type: 'mandate', action: 'created', new_value: 'exclusive', metadata: meta }))).toEqual({
+      ...mandate,
+      event: 'added',
+    });
+    expect(
+      describeAudit(row({ entity_type: 'mandate', action: 'created', new_value: 'exclusive', metadata: { ...meta, renews: 'm-0' } })),
+    ).toEqual({ ...mandate, event: 'renewed' });
+  });
+
+  it('reads a moved expiry with the new date, and other term changes as changed', () => {
+    expect(
+      describeAudit(
+        row({ entity_type: 'mandate', action: 'field_change', field_name: 'expires_on', old_value: '2027-02-20', new_value: '2027-03-31', metadata: { ...meta, expires_on: '2027-03-31' } }),
+      ),
+    ).toEqual({ ...mandate, expiresOn: '2027-03-31', event: 'expiryMoved' });
+    expect(
+      describeAudit(row({ entity_type: 'mandate', action: 'field_change', field_name: 'notes', old_value: null, new_value: 'Ключ', metadata: meta })),
+    ).toEqual({ ...mandate, event: 'changed' });
+  });
+
+  it('reads an end by hand and by the listing closing', () => {
+    const ended = (reason: string) =>
+      describeAudit(row({ entity_type: 'mandate', action: 'status_change', field_name: 'status', old_value: 'open', new_value: 'ended', metadata: { ...meta, reason } }));
+    expect(ended('ended')).toEqual({ ...mandate, event: 'ended' });
+    expect(ended('listing_closed')).toEqual({ ...mandate, event: 'listingClosed' });
+  });
+
+  it("hides a renewed mandate's end: the renewal's own row tells it", () => {
+    const end = (reason: string) =>
+      row({ entity_type: 'mandate', action: 'status_change', field_name: 'status', new_value: 'ended', metadata: { ...meta, reason } });
+    expect(hiddenOnTimeline(end('renewed'))).toBe(true);
+    expect(hiddenOnTimeline(end('ended'))).toBe(false);
+    expect(hiddenOnTimeline(row({ entity_type: 'mandate', action: 'created', metadata: meta }))).toBe(false);
+  });
+});

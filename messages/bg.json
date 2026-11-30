@@ -1589,6 +1589,14 @@
       "offerDeposit": {
         "recorded": "Капаро за {code}",
         "changed": "Капарото за {code} е променено"
+      },
+      "mandate": {
+        "added": "Нов {kind, select, exclusive {ексклузивен} other {неексклузивен}} договор",
+        "renewed": "Подновен договор",
+        "expiryMoved": "Срокът на договора е променен",
+        "changed": "Договорът е променен",
+        "ended": "Договорът е прекратен",
+        "listingClosed": "Договорът приключи със затварянето на обявата"
       }
     },
     "outcomeLabel": "Резултат",
@@ -1678,7 +1686,9 @@
     "viewingInterest": "Интерес: {interest}",
     "viewingCancelReason": "Причина: {reason}",
     "depositPaidOn": "Платено {date}",
-    "depositContractOn": "Предварителен договор {date}"
+    "depositContractOn": "Предварителен договор {date}",
+    "mandatePeriod": "{start} – {end}",
+    "mandateFrom": "от {start}"
   },
   "NoteCard": {
     "teamMember": "Член на екипа",
@@ -2929,5 +2939,51 @@
     "outcome": {
       "reminderCancelled": "Договорът е прекратен или подновен"
     }
+  },
+  "Mandates": {
+    "sectionTitle": "Договор",
+    "chip": "{kind, select, exclusive {ексклузивен} other {неексклузивен}}",
+    "chipUntil": "{kind, select, exclusive {ексклузивен} other {неексклузивен}} до {date}",
+    "chipWithType": "{type}: {chip}",
+    "none": "Няма вписан договор.",
+    "add": "Добави договор",
+    "edit": "Промени",
+    "renew": "Поднови",
+    "end": "Прекрати",
+    "period": "{start} – {end}",
+    "from": "от {start}, без срок",
+    "signedWith": "Подписан с {name}",
+    "reminder": "Напомняне за подновяване 14 дни преди изтичане",
+    "past": "Предишни договори ({count})",
+    "endedOn": "прекратен на {date}",
+    "kinds": {
+      "exclusive": "Ексклузивен",
+      "non_exclusive": "Неексклузивен"
+    },
+    "dialog": {
+      "addTitle": "Нов договор",
+      "editTitle": "Промяна на договора",
+      "renewTitle": "Подновяване на договора",
+      "renewHint": "Текущият договор се прекратява днес и остава в историята.",
+      "kind": "Вид",
+      "startsOn": "Начало",
+      "expiresOn": "Изтича",
+      "expiresOptional": "Без срок",
+      "signedWith": "Подписан с",
+      "nobody": "Не е посочен",
+      "notes": "Бележки",
+      "save": "Запази",
+      "saving": "Запазване…",
+      "cancel": "Отказ"
+    },
+    "saved": "Договорът е запазен.",
+    "ended": "Договорът е прекратен.",
+    "confirmEnd": {
+      "title": "Прекратяване на договора?",
+      "description": "Договорът се прекратява днес, а напомнянето за подновяване се отменя. Остава в историята на имота.",
+      "confirm": "Прекрати",
+      "cancel": "Отказ"
+    },
+    "reminderTitle": "Подновяване на договор #{code}"
   }
 }
