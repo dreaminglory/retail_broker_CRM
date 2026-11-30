@@ -122,30 +122,21 @@ export class ImportRepository {
     return data as ImportRow[];
   }
 
-  async updateRowsBulk(agencyId: string, jobId: string, updates: Pick<ImportRow, "id" | "status" | "normalized" | "errors" | "match_reason" | "matched_entity_id">[]): Promise<void> {
-    // Supabase JS doesn't have an easy bulk update API using the standard client without raw SQL if we want different values per row.
-    // However, if we upsert based on ID, it works. Let's use upsert.
-    const payloads = updates.map(u => ({
-      ...u,
-      agency_id: agencyId,
-      import_job_id: jobId
-    }));
-    
-    // We can't use standard upsert if we only provide partial fields, we might overwrite missing fields with nulls.
-    // So we should probably do a chunked update or RPC. Since there's no bulk update in standard REST unless all columns are present,
-    // we can use a loop for now or write a DB function. For Pilot, a simple Promise.all with chunking is fine for validation which handles ~1000 rows.
-    
-    const chunk_size = 200;
-    for (let i = 0; i < updates.length; i += chunk_size) {
-      const chunk = updates.slice(i, i + chunk_size);
-      const results = await Promise.all(chunk.map(u => 
-        this.db.from("import_rows")
-          .update(u)
-          .eq("id", u.id)
-          .eq("agency_id", agencyId)
-      ));
-      const failed = results.find(r => r.error);
-      if (failed?.error) throw new DomainError('errors.saveFailed', `Failed to update import rows: ${failed.error.message}`);
+  /**
+   * Saves the validation result of staged rows, one request per 200 rows: an upsert on `id` with
+   * the row's own `row_number` and `raw` (NOT NULL), so it only ever updates the existing row.
+   * A request per row flooded the API gateway on a 1,000-row file.
+   */
+  async updateRowsBulk(
+    agencyId: string,
+    jobId: string,
+    updates: Pick<ImportRow, "id" | "row_number" | "raw" | "status" | "normalized" | "errors" | "match_reason" | "matched_entity_id">[]
+  ): Promise<void> {
+    const chunkSize = 200;
+    for (let i = 0; i < updates.length; i += chunkSize) {
+      const chunk = updates.slice(i, i + chunkSize).map((u) => ({ ...u, agency_id: agencyId, import_job_id: jobId }));
+      const { error } = await this.db.from("import_rows").upsert(chunk, { onConflict: "id" });
+      if (error) throw new DomainError('errors.saveFailed', `Failed to update import rows: ${error.message}`);
     }
   }
 
