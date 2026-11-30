@@ -3,6 +3,7 @@
 import { useState, useActionState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -183,12 +184,7 @@ export function TaskList({
 
               <div className="space-y-1.5">
                 <Label htmlFor="due_at">{t("dueAtLabel")}</Label>
-                <Input
-                  id="due_at"
-                  name="due_at"
-                  type="datetime-local"
-                  aria-invalid={!!fieldErrors?.due_at}
-                />
+                <DateTimePicker id="due_at" name="due_at" aria-invalid={!!fieldErrors?.due_at} />
                 {fieldErrors?.due_at && (
                   <p className="text-xs text-destructive">{fieldErrors.due_at[0]}</p>
                 )}

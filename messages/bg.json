@@ -2658,5 +2658,21 @@
         "b5": "Калоян П."
       }
     }
+  },
+  "DatePicker": {
+    "placeholder": "Изберете дата и час",
+    "placeholderDate": "Изберете дата",
+    "presets": {
+      "today": "Днес",
+      "tomorrow": "Утре",
+      "nextMonday": "Следващ понеделник",
+      "inAWeek": "След седмица"
+    },
+    "time": "Час",
+    "exactTime": "Точен час",
+    "previousMonth": "Предишен месец",
+    "nextMonth": "Следващ месец",
+    "clear": "Изчисти датата",
+    "done": "Готово"
   }
 }

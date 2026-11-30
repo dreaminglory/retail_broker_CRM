@@ -2658,5 +2658,21 @@
         "b5": "Kaloyan P."
       }
     }
+  },
+  "DatePicker": {
+    "placeholder": "Pick a date and time",
+    "placeholderDate": "Pick a date",
+    "presets": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "nextMonday": "Next Monday",
+      "inAWeek": "In a week"
+    },
+    "time": "Time",
+    "exactTime": "Exact time",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "clear": "Clear date",
+    "done": "Done"
   }
 }

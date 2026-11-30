@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -219,12 +220,7 @@ export function TaskCompleteDialog({
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="next-due" className="text-xs">{t("fields.nextTask.dueDate")}</Label>
-                    <Input
-                      id="next-due"
-                      type="datetime-local"
-                      value={nextDueAt}
-                      onChange={(e) => setNextDueAt(e.target.value)}
-                    />
+                    <DateTimePicker id="next-due" value={nextDueAt} onChange={setNextDueAt} />
                   </div>
                 </div>
 

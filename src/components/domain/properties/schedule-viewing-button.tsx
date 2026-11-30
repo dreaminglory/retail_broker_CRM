@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -121,7 +122,7 @@ function ScheduleViewingForm({
 
       <div className="space-y-1.5">
         <Label htmlFor="viewing-due">{t("dueAt")}</Label>
-        <Input id="viewing-due" name="due_at" type="datetime-local" />
+        <DateTimePicker id="viewing-due" name="due_at" aria-invalid={!!fieldErrors?.due_at} />
         {fieldErrors?.due_at && <p className="text-xs text-destructive">{fieldErrors.due_at[0]}</p>}
       </div>
 

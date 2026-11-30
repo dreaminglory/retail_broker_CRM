@@ -29,6 +29,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -220,7 +221,7 @@ function EditTaskDialog({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="edit-task-due">{t("fields.dueAt")}</Label>
-              <Input id="edit-task-due" type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+              <DateTimePicker id="edit-task-due" value={dueAt} onChange={setDueAt} />
             </div>
           </div>
           <div className="space-y-1.5">

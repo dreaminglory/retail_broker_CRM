@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -120,11 +121,10 @@ export function JoinOpportunityStep({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="join-call-due">{t("callBackDue")}</Label>
-              <Input
+              <DateTimePicker
                 id="join-call-due"
-                type="datetime-local"
                 value={callBack.due}
-                onChange={(e) => onCallBackChange({ ...callBack, due: e.target.value })}
+                onChange={(due) => onCallBackChange({ ...callBack, due })}
               />
             </div>
           </div>

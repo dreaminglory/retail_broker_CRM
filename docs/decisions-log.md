@@ -753,6 +753,20 @@ good; an end date and a visible list keep the snooze from hiding neglect.
 **Revisit if:** snoozed deals often still have no next action when the snooze ends (A2), or
 managers ask to snooze inquiries or tasks.
 
+### AD-072: One app date picker instead of native date inputs
+**Accepted** (calendar UI fix, 2026-11-30).
+- Every due-date field uses `DateTimePicker` (`src/components/ui/date-time-picker.tsx`): a field
+  button that opens a Monday-first month calendar, quick picks (Днес, Утре, Следващ понеделник,
+  След седмица) and half-hour slots 07:00–21:00 plus a typed exact time. `mode="date"` drops the time.
+- It keeps the native inputs' value: an agency wall-clock string `YYYY-MM-DDTHH:mm` (or
+  `YYYY-MM-DD`), read by the server with `parseAgencyLocal`. Validation and actions are unchanged.
+  With `name` it posts that value; with `required` it keeps a real input so the browser's check runs.
+- Picking a day without a time sets 10:00. The trigger shows the date with month name and
+  hides the current year.
+**Why:** native `datetime-local` looks and works differently in each browser and locale (AM/PM
+masks, tiny calendar), and brokers mostly book "tomorrow at 10", which now takes two clicks.
+**Revisit if:** brokers need slots outside 07:00–21:00 often, or a range picker is needed.
+
 ---
 
 ## Retired

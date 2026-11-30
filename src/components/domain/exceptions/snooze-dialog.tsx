@@ -7,8 +7,8 @@ import { toast } from "sonner";
 import { AlarmClock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { endSnoozeAction, snoozeExceptionAction } from "@/app/(dashboard)/exceptions/actions";
@@ -91,14 +91,14 @@ export function SnoozeForm({ opportunityId, ruleKey, title, today, onDone }: Sno
         {choice === "pick" && (
           <div className="space-y-1.5">
             <Label htmlFor={dateId}>{t("date")}</Label>
-            <Input
+            <DateTimePicker
               id={dateId}
-              type="date"
+              mode="date"
               min={presets.min}
               max={presets.max}
               value={picked}
-              onChange={(event) => setPicked(event.target.value)}
-              className="h-11 sm:h-9"
+              onChange={setPicked}
+              required
             />
           </div>
         )}

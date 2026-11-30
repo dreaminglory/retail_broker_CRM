@@ -6,8 +6,8 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { AlertTriangle, PhoneMissed, PhoneOutgoing } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -195,11 +195,10 @@ export function PostCallForm({ target, timeZone, onDone, initialResult, layout =
           {state.next === "custom" && (
             <div className="space-y-1.5">
               <Label htmlFor={`${ids}-due`}>{t("customLabel")}</Label>
-              <Input
+              <DateTimePicker
                 id={`${ids}-due`}
-                type="datetime-local"
                 value={state.customDueAt}
-                onChange={(e) => setState((s) => ({ ...s, customDueAt: e.target.value }))}
+                onChange={(customDueAt) => setState((s) => ({ ...s, customDueAt }))}
                 required
               />
             </div>

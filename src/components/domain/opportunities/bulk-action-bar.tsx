@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { CalendarPlus, Columns3, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -231,13 +232,7 @@ export function BulkActionBar({
         </div>
         <div className="space-y-2">
           <Label htmlFor="bulk-task-due">{t("taskDue")}</Label>
-          <Input
-            id="bulk-task-due"
-            type="datetime-local"
-            value={dueAt}
-            onChange={(e) => setDueAt(e.target.value)}
-            disabled={pending}
-          />
+          <DateTimePicker id="bulk-task-due" value={dueAt} onChange={setDueAt} disabled={pending} />
           <p className="text-xs text-muted-foreground">{t("taskHint")}</p>
         </div>
       </BulkDialog>
