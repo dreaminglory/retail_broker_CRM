@@ -43,7 +43,11 @@ export interface AtRiskOpportunity {
  * The row a write guarded by `status = 'pending'` returned. No row means someone
  * completed or cancelled the task after the service checked it.
  */
-function pendingWriteResult(data: unknown, error: { message: string } | null, verb: string): Task {
+/** An i18n key a task trigger raises: `properties.errors.archived`, `errors.viewing.task_locked` (AD-073). */
+const TRIGGER_KEY = /^([a-z]+\.errors|errors)(\.[a-z_]+)+$/i;
+
+function pendingWriteResult(data: unknown, error: { code?: string; message: string } | null, verb: string): Task {
+  if (error?.code === 'P0001' && TRIGGER_KEY.test(error.message)) throw new DomainError(error.message);
   if (error) throw new DomainError('errors.saveFailed', `Failed to ${verb} task: ${error.message}`);
   if (!data) throw new DomainError('errors.task_not_pending');
   return data as Task;
@@ -61,7 +65,7 @@ const DEAL_CONTACT_EMBED =
 
 /** A failed task insert: the i18n keys the task triggers raise (rule 8, AD-032), else saveFailed. */
 function createFailure(error: { code?: string; message: string }): DomainError {
-  if (error.code === 'P0001' && /^[a-z]+\.errors\.\w+$/i.test(error.message)) return new DomainError(error.message);
+  if (error.code === 'P0001' && TRIGGER_KEY.test(error.message)) return new DomainError(error.message);
   return new DomainError('errors.saveFailed', `Failed to create task: ${error.message}`);
 }
 

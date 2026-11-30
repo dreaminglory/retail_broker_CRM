@@ -156,3 +156,67 @@ describeServices('ViewingService against the local stack', () => {
     });
   });
 });
+
+/** Completing and cancelling through the service (FR-VIE-02, FR-VIE-03, AC-3). */
+describeServices('ViewingService completion against the local stack', () => {
+  const cleanup = createRowCleanup();
+  let broker: TestSession;
+  let beta: TestSession;
+  let viewings: ViewingService;
+
+  beforeAll(async () => {
+    broker = await signInAs('broker@alpha.bg');
+    beta = await signInAs('broker@beta.bg');
+    viewings = new ViewingService(broker.db, { timezone: 'Europe/Sofia' });
+  });
+
+  afterAll(() => cleanup.run());
+
+  /** The seeded Alpha buyer deal on a property with an open sale listing (#1006, the plot). */
+  async function schedule(title: string) {
+    const deal = '11111111-6666-6666-6666-666666666661';
+    const result = await viewings.schedule(broker.agencyId, {
+      opportunity_id: deal,
+      property_id: '11111111-9999-0000-0000-000000000006',
+      title,
+      scheduled_at: '2030-05-06T11:00',
+      assigned_to: broker.userId,
+    });
+    cleanup.track('tasks', result.task.id);
+    return result;
+  }
+
+  it('completes a viewing as done and its task with the outcome key', async () => {
+    const { task } = await schedule('Completion test');
+    const done = await viewings.completeTask(broker.agencyId, task.id, { status: 'done', interest: 'high', feedback: 'Харесва му' });
+
+    expect(done).toMatchObject({ status: 'done', interest: 'high', feedback: 'Харесва му' });
+    const { data } = await broker.db.from('tasks').select('status, outcome').eq('id', task.id).single();
+    expect(data).toEqual({ status: 'completed', outcome: 'viewings.outcome.done' });
+  });
+
+  it('refuses a done viewing without an interest before the database', async () => {
+    const { task } = await schedule('No interest');
+    await expect(viewings.completeTask(broker.agencyId, task.id, { status: 'done' })).rejects.toThrow();
+  });
+
+  it('cancels a viewing with its reason', async () => {
+    const { task } = await schedule('Cancel test');
+    const cancelled = await viewings.cancelTask(broker.agencyId, task.id, { reason: 'Болен' });
+    expect(cancelled).toMatchObject({ status: 'cancelled', cancel_reason: 'Болен' });
+  });
+
+  it("doesn't find another agency's viewing", async () => {
+    const { task } = await schedule('Other agency');
+    await expect(new ViewingService(beta.db).completeTask(beta.agencyId, task.id, { status: 'no_show' })).rejects.toEqual(
+      new DomainError('errors.not_found'),
+    );
+  });
+
+  it('refuses a plain completion of a viewing task through TaskService', async () => {
+    const { task } = await schedule('Plain completion');
+    await expect(
+      new TaskService(broker.db, { timezone: 'Europe/Sofia' }).completeWithNext(task.id, broker.agencyId, broker.userId, { outcome: 'ok' }),
+    ).rejects.toEqual(new DomainError('errors.viewing.complete_through_viewing'));
+  });
+});

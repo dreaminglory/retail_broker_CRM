@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 92nd migration
-(`20261130000001_viewings.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 93rd migration
+(`20261130000002_viewing_completion.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -959,13 +959,36 @@ new listing, link or viewing task (rule 8).
 
 A `subject` link has no status. A `candidate` link's status (`candidate | viewed | offered |
 rejected | selected`) can move to any other value, because brokers correct mistakes (rule 6).
-The one automatic move is rule 7: completing a `viewing` task with an opportunity and a
-property sets `candidate → viewed`, or creates the link as `viewed` on a buyer or tenant deal
-when it was missing and the property is active. It never touches `offered`, `rejected`,
+The one automatic move is rule 7 (L13): a viewing becoming `done` (or, for a `viewing` task
+without a viewing record, completing it) sets `candidate → viewed`, or creates the link as
+`viewed` on a buyer or tenant deal when it was missing and the property is active. A no-show or
+a cancelled viewing doesn't move it. It never touches `offered`, `rejected`,
 `selected` or `subject`. Every change, including adding and removing a link, is one
 `opportunity` audit row with `field_name = 'property_link'` and `metadata.property_id`, except
 when the whole agency is deleted (its audit log goes with it). A link can't move to another
 property or deal (L17).
+
+### 3.8 Viewing
+
+```mermaid
+stateDiagram-v2
+  [*] --> scheduled : schedule_viewing (with its task)
+  scheduled --> scheduled : the task is moved or reassigned
+  scheduled --> done : complete_viewing (interest required)
+  scheduled --> no_show : complete_viewing
+  scheduled --> cancelled : cancel_viewing, or its task cancelled
+  done --> [*]
+  no_show --> [*]
+  cancelled --> [*]
+```
+
+Only `scheduled` moves; the other three are final and read-only (V3). Completing writes the
+viewing first, then completes its task with the outcome key `viewings.outcome.done` or
+`viewings.outcome.noShow`; `cancel_viewing` cancels the task with `viewings.outcome.cancelled`.
+A plain completion of the task is refused while the viewing is scheduled. A viewing in the past
+that is still `scheduled` is "без обратна връзка"; nothing changes it on its own. The optional
+follow-up ("Обратна връзка след оглед", the next agency day 10:00) is an ordinary task created
+after the completion (AD-014): if it fails, the viewing stays done.
 
 ---
 
@@ -1114,7 +1137,7 @@ The "Enforced by" column tells you which layer to change and test.
 | L10 | `subject` links only on seller/landlord deals, `candidate` only on buyer/tenant; an opportunity's type can't change to one its links don't allow (rule 5) | triggers `check_property_link_relation`, `check_opportunity_type_vs_properties` |
 | L11 | A `closed` or `withdrawn` listing is read-only (rule 4) | trigger `guard_listing_update` |
 | L12 | Archiving withdraws open listings; an archived property gets no new listing, link or viewing task (rule 8) | triggers `withdraw_listings_on_archive`, `refuse_archived_property` |
-| L13 | A completed viewing moves its link `candidate → viewed` or creates it as `viewed`, never backwards (rule 7) | trigger `mark_property_viewed` + `073-property-triggers.sql` |
+| L13 | A done viewing moves its link `candidate → viewed` or creates it as `viewed`, never backwards; a no-show or cancellation doesn't (rule 7, AD-073). A completed `viewing` task without a viewing record does the same | trigger `trg_viewing_marks_viewed` on `viewings`; trigger `mark_property_viewed` on `tasks`, which skips a task that has a viewing + `111-viewings.sql`, `073-property-triggers.sql` |
 | L14 | A property with links, open listings or tasks is archived, not deleted (rule 1) | `PropertyService.delete` counts all three first (not atomic: links are also `RESTRICT`, L8, but a task added meanwhile only gets `property_id` set to NULL) + `manage.integration.test.ts` |
 | L15 | A property's responsible broker is an active member; the creator by default (rule 2) | `assertAssignable()` in `PropertyService` create and update, like I4 |
 | L16 | A task's property is set only on a `viewing` with an opportunity; another task type drops it (rule 7) | `taskSchemas().create` (Zod, also the next task of a completion) + `validation.test.ts`; not a `CHECK`, so other writers aren't held to it |
@@ -1136,7 +1159,7 @@ The "Enforced by" column tells you which layer to change and test.
 | X2 | A snooze is on a deal item only (`deal_no_next_action` / `deal_stale`), never on a rule saved as critical, runs from after now to day +31 (at most 31 days and 1 hour, for the October clock change), holds a reason of at most 200 characters, is one open per deal, ends once (by the caller, at now), and is written and read by owners and managers of the deal's agency only; it touches Exceptions only (AD-071) | composite FK, `CHECK`s, `uq_exception_snoozes_open`, triggers `exception_snoozes_insert` / `exception_snoozes_end`, RLS and column grants on `exception_snoozes` + `110-work-views.sql` §2; `snoozeSchema` / `snoozeDateError`; `snooze-boundary.test.ts` |
 | V1 | A viewing has exactly one task, a pending `viewing` task on the same deal and property when it is created; deleting the task deletes the viewing; the task's deal, property, type and due date can't change or be cleared, and a finished viewing task can't reopen (AD-073) | `uq_viewings_task`, composite FK `fk_viewings_task` (`CASCADE`), triggers `trg_guard_viewing_write` (insert) and `trg_sync_viewing_from_task` (`errors.viewing.task_locked`) + `111-viewings.sql` |
 | V2 | A viewing's time and broker are always its task's: moving or reassigning the task moves the viewing, a direct change that differs is refused, and a cancelled task cancels its scheduled viewing | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.move_through_task`) + `111-viewings.sql` |
-| V3 | A scheduled viewing's task is never completed plainly (`errors.viewing.complete_through_viewing`); a done, no-show or cancelled viewing is read-only | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.closed`) + `111-viewings.sql` |
+| V3 | A scheduled viewing's task is never completed plainly (`errors.viewing.complete_through_viewing`): `complete_viewing` sets the viewing, then the task, and every completion entry in the UI opens the viewing dialog for a viewing task with a deal and a property. A done, no-show or cancelled viewing is read-only; `done` needs an interest | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.closed`), RPCs `complete_viewing` / `cancel_viewing` + `111-viewings.sql`; `TaskCompleteDialog` → `isViewingTask` + `viewing-task.test.ts` |
 | V4 | Viewings are on buyer or tenant deals only, of an active property with an `active` or `reserved` listing whose type fits the deal (buyer → sale, tenant → rent), shown by an active member; scheduling adds the missing candidate link | RPC `schedule_viewing` + `111-viewings.sql`; not a constraint, so a direct insert is held only by V1 and L12 |
 | V5 | `interest` is set exactly when `done` (a migrated `done` may lack it); duration 15–240; feedback ≤ 2,000; an attendee is a contact or a member, never both, once per viewing; members can't write `migrated` or a status on insert | `CHECK`s, partial unique indexes, column grants on `viewings` and `viewing_attendees` + `111-viewings.sql`; `viewingSchemas` + `validation.test.ts` |
 | V6 | Any member reads and writes the agency's viewings and attendees; only owners and managers delete them | RLS on `viewings`, `viewing_attendees` + `111-viewings.sql` |

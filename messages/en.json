@@ -55,7 +55,10 @@
       "task_locked": "A viewing task's deal, property, type and date can't be changed here.",
       "move_through_task": "Move or reassign a viewing through its task.",
       "closed": "This viewing is already finished.",
-      "needs_time": "Pick a date and time for the viewing."
+      "needs_time": "Pick a date and time for the viewing.",
+      "status": "A viewing is completed as done or as a no-show.",
+      "interest_required": "Choose how interested the client is.",
+      "feedback": "The text is too long."
     }
   },
   "validation": {
@@ -113,7 +116,9 @@
     "min_above_max": "“From” is more than “to”.",
     "must_without_criterion": "Only a filled-in criterion can be a must-have.",
     "location_covered": "The whole settlement already covers its areas. Remove one of them.",
-    "viewing_duration": "The duration is 15 to 240 minutes."
+    "viewing_duration": "The duration is 15 to 240 minutes.",
+    "viewing_feedback_too_long": "Feedback is at most 2,000 characters.",
+    "viewing_reason_too_long": "The reason is at most 500 characters."
   },
   "ErrorPage": {
     "title": "This page couldn't load",
@@ -1013,6 +1018,18 @@
       "owner": "owner",
       "co_broker": "co-broker",
       "other": "other"
+    },
+    "viewingInterest": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low",
+      "none": "None"
+    },
+    "viewingStatus": {
+      "scheduled": "Scheduled",
+      "done": "Done",
+      "cancelled": "Cancelled",
+      "no_show": "No-show"
     }
   },
   "ContactMethodList": {
@@ -2720,5 +2737,30 @@
     "submit": "Schedule",
     "saving": "Saving…",
     "scheduled": "Viewing scheduled"
+  },
+  "viewings": {
+    "outcome": {
+      "done": "Viewing done",
+      "noShow": "The client didn't come to the viewing",
+      "cancelled": "Viewing cancelled"
+    }
+  },
+  "CompleteViewing": {
+    "title": "Complete viewing",
+    "result": "Result",
+    "done": "Done",
+    "noShow": "No-show",
+    "interest": "Interest",
+    "feedback": "Feedback",
+    "feedbackPlaceholder": "What did the client say?",
+    "followUp": "Next task",
+    "followUpTitle": "Feedback after the viewing",
+    "followUpTitleLabel": "Title",
+    "followUpDue": "Date and time",
+    "cancel": "Cancel",
+    "submit": "Complete",
+    "saving": "Saving…",
+    "completed": "Viewing completed",
+    "followUpFailed": "The viewing is completed, but the next task wasn't created."
   }
 }

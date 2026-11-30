@@ -346,6 +346,7 @@ export function TodayPageClient({
             if (!open) setCompletingTask(null);
           }}
           completeAction={completeAction}
+          timeZone={timeZone}
         />
       )}
     </>

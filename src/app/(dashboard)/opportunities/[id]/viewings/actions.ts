@@ -4,7 +4,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { ViewingService } from '@/domain/viewings/service';
-import { viewingSchemas } from '@/domain/viewings/validation';
+import { viewingSchemas, type CompleteViewingInput } from '@/domain/viewings/validation';
+import { TaskService } from '@/domain/tasks/service';
 import { getAgencySettings } from '@/domain/agencies/settings';
 import { getAuthContext, toActionError, type ActionResult } from '@/lib/actions';
 
@@ -44,6 +45,49 @@ export async function scheduleViewingAction(_prevState: ActionResult<{ id: strin
     const { viewingId } = await new ViewingService(ctx.supabase, { timezone }).scheduleParsed(ctx.agencyId, parsed.data);
     revalidateViewing(parsed.data);
     return { success: true, data: { id: viewingId } };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export type CompleteViewingActionInput = CompleteViewingInput & {
+  /** The proposed follow-up (AD-073), or null when the broker unticked it. */
+  follow_up?: { title: string; due_at: string; assigned_to?: string | null } | null;
+};
+
+/**
+ * Completes the viewing of a task (FR-VIE-02, FR-VIE-03), then creates the optional follow-up.
+ * The follow-up is soft (AD-014): when it fails the viewing stays completed and the result says
+ * so, for a warning toast.
+ */
+export async function completeViewingAction(
+  taskId: string,
+  input: CompleteViewingActionInput,
+): Promise<ActionResult<{ followUpFailed: boolean }>> {
+  try {
+    const ctx = await getAuthContext();
+    const { timezone } = await getAgencySettings(ctx.agencyId);
+    const { follow_up, ...completion } = input;
+
+    const viewing = await new ViewingService(ctx.supabase, { timezone }).completeTask(ctx.agencyId, taskId, completion);
+
+    let followUpFailed = false;
+    if (follow_up) {
+      try {
+        await new TaskService(ctx.supabase, { timezone }).create(ctx.agencyId, ctx.userId, {
+          title: follow_up.title,
+          task_type: 'follow_up',
+          due_at: follow_up.due_at,
+          opportunity_id: viewing.opportunity_id,
+          assigned_to: follow_up.assigned_to ?? viewing.assigned_to,
+        });
+      } catch {
+        followUpFailed = true;
+      }
+    }
+
+    revalidateViewing(viewing);
+    return { success: true, data: { followUpFailed } };
   } catch (error) {
     return toActionError(error);
   }

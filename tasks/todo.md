@@ -122,14 +122,14 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
 - **`translateOutcome`:** add the new keys.
 
 **Acceptance criteria:**
-- [ ] `done` with interest high and feedback sets the link `viewed`, completes the task and proposes the follow-up for the next day 10:00; `no_show` leaves the link `candidate` (AC-3)
-- [ ] An `offered` or `selected` link stays as it is after a `done` viewing (L13)
-- [ ] Every UI entry for completing a viewing task opens the viewing dialog; none can complete it plainly
+- [x] `done` with interest high and feedback sets the link `viewed`, completes the task and proposes the follow-up for the next day 10:00; `no_show` leaves the link `candidate` (AC-3)
+- [x] An `offered` or `selected` link stays as it is after a `done` viewing (L13)
+- [x] Every UI entry for completing a viewing task opens the viewing dialog; none can complete it plainly
 
 **Verification:**
-- [ ] `npm run test:db` (`111-viewings.sql`: completion, refusal, L13 on viewings)
-- [ ] `npx vitest run src/domain/viewings src/components/domain/viewings src/components/domain/tasks` (follow-up date in Europe/Sofia across the DST change, `translateOutcome`)
-- [ ] Browser: complete from Today at 390 px in `bg`, and from the deal at 1280 in `en`
+- [x] `npm run test:db` (`111-viewings.sql`: completion, refusal, L13 on viewings)
+- [x] `npx vitest run src/domain/viewings src/components/domain/viewings src/components/domain/tasks` (follow-up date in Europe/Sofia across the DST change, `translateOutcome`)
+- [x] Browser: complete from Today at 390 px in `bg`, and from the deal at 1280 in `en`
 
 **Dependencies:** Task 2 (Task 3 for the UI entry points)
 **Files likely touched:** `supabase/migrations/*_viewing_completion.sql`, `supabase/tests/database/111-viewings.sql`, `src/domain/viewings/service.ts`, `src/components/domain/viewings/complete-viewing-dialog.tsx`, `src/components/domain/tasks/{task-card,task-outcome}.tsx`, `messages/{bg,en}.json`

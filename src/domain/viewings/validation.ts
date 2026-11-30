@@ -59,3 +59,35 @@ export function viewingSchemas(timezone: string) {
 
 export type ScheduleViewingInput = z.input<ReturnType<typeof viewingSchemas>['schedule']>;
 export type ScheduleViewing = z.output<ReturnType<typeof viewingSchemas>['schedule']>;
+
+/** The outcomes `complete_viewing` takes. */
+export const VIEWING_COMPLETION_STATUSES = ['done', 'no_show'] as const satisfies readonly ViewingStatus[];
+
+const optionalText = (max: number, message: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, message)
+    .nullish()
+    .transform((value) => (value ? value : null));
+
+/** Completing a viewing (FR-VIE-02): `done` needs an interest; a no-show has none. */
+export const completeViewingSchema = z
+  .object({
+    status: z.enum(VIEWING_COMPLETION_STATUSES),
+    interest: z.enum(VIEWING_INTERESTS).nullish(),
+    feedback: optionalText(2000, 'validation.viewing_feedback_too_long'),
+  })
+  .superRefine((value, ctx) => {
+    if (value.status === 'done' && !value.interest) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interest'], message: 'errors.viewing.interest_required' });
+    }
+  })
+  .transform((value) => ({ ...value, interest: value.status === 'done' ? (value.interest ?? null) : null }));
+
+export const cancelViewingSchema = z.object({
+  reason: optionalText(500, 'validation.viewing_reason_too_long'),
+});
+
+export type CompleteViewingInput = z.input<typeof completeViewingSchema>;
+export type CancelViewingInput = z.input<typeof cancelViewingSchema>;

@@ -5,7 +5,15 @@ import { TaskRepository } from '@/domain/tasks/repository';
 import type { Task } from '@/domain/tasks/types';
 import { ViewingRepository, type ContactOption } from './repository';
 import type { Viewing, ViewingWithAttendees } from './types';
-import { viewingSchemas, type ScheduleViewing, type ScheduleViewingInput } from './validation';
+import {
+  cancelViewingSchema,
+  completeViewingSchema,
+  viewingSchemas,
+  type CancelViewingInput,
+  type CompleteViewingInput,
+  type ScheduleViewing,
+  type ScheduleViewingInput,
+} from './validation';
 
 export type ViewingServiceOptions = {
   /** The agency's timezone; times without an offset are read in it. */
@@ -86,5 +94,38 @@ export class ViewingService {
     const task = viewing ? await new TaskRepository(this.db).findById(viewing.task_id, agencyId) : null;
     if (!viewing || !task) throw new DomainError('errors.saveFailed', 'The scheduled viewing was not found');
     return { viewingId: viewing.id, task };
+  }
+
+  /**
+   * Completes the viewing of a task (FR-VIE-02): `complete_viewing` sets the viewing, then its
+   * task with an outcome key; a done viewing marks the link viewed (L13). The follow-up task is the
+   * caller's, created afterwards (soft, AD-014).
+   */
+  async completeTask(agencyId: string, taskId: string, input: CompleteViewingInput): Promise<Viewing> {
+    const parsed = completeViewingSchema.parse(input);
+    const viewing = await this.requireForTask(taskId, agencyId);
+    const { error } = await this.db.rpc('complete_viewing', {
+      p_viewing_id: viewing.id,
+      p_status: parsed.status,
+      p_interest: parsed.interest,
+      p_feedback: parsed.feedback,
+    });
+    if (error) throw viewingWriteFailure(error);
+    return (await this.repo.findById(viewing.id, agencyId))!;
+  }
+
+  /** Cancels the viewing of a task and the task with it (`cancel_viewing`). */
+  async cancelTask(agencyId: string, taskId: string, input: CancelViewingInput): Promise<Viewing> {
+    const { reason } = cancelViewingSchema.parse(input);
+    const viewing = await this.requireForTask(taskId, agencyId);
+    const { error } = await this.db.rpc('cancel_viewing', { p_viewing_id: viewing.id, p_reason: reason });
+    if (error) throw viewingWriteFailure(error);
+    return (await this.repo.findById(viewing.id, agencyId))!;
+  }
+
+  private async requireForTask(taskId: string, agencyId: string): Promise<Viewing> {
+    const viewing = await this.repo.findByTask(taskId, agencyId);
+    if (!viewing) throw new DomainError('errors.not_found');
+    return viewing;
   }
 }

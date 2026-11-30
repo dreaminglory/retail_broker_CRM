@@ -1,6 +1,6 @@
 -- spec: property-deals (AD-073). Viewings: schema, RLS, schedule_viewing, the task sync and audit.
 BEGIN;
-SELECT plan(49);
+SELECT plan(65);
 
 -- Setup as the superuser. Ids: 111 + kind + n.
 --   users     ...111000000001 broker A, ...02 broker A2, ...03 manager A, ...04 broker B
@@ -49,7 +49,8 @@ INSERT INTO properties (id, agency_id, code, type, settlement_id, status) VALUES
   ('00000000-0000-0000-0000-111400000003', '00000000-0000-0000-0000-11110000000a', 0, 'garage', (SELECT id FROM settlements WHERE ekatte = '68134'), 'active'),
   ('00000000-0000-0000-0000-111400000004', '00000000-0000-0000-0000-11110000000a', 0, 'garage', (SELECT id FROM settlements WHERE ekatte = '68134'), 'active'),
   ('00000000-0000-0000-0000-111400000005', '00000000-0000-0000-0000-11110000000a', 0, 'garage', (SELECT id FROM settlements WHERE ekatte = '68134'), 'active'),
-  ('00000000-0000-0000-0000-111400000006', '00000000-0000-0000-0000-11110000000b', 0, 'garage', (SELECT id FROM settlements WHERE ekatte = '68134'), 'active');
+  ('00000000-0000-0000-0000-111400000006', '00000000-0000-0000-0000-11110000000b', 0, 'garage', (SELECT id FROM settlements WHERE ekatte = '68134'), 'active'),
+  ('00000000-0000-0000-0000-111400000007', '00000000-0000-0000-0000-11110000000a', 0, 'garage', (SELECT id FROM settlements WHERE ekatte = '68134'), 'active');
 
 INSERT INTO listings (agency_id, property_id, offer_type, price, status) VALUES
   ('00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111400000001', 'sale', 235000, 'active'),
@@ -57,7 +58,8 @@ INSERT INTO listings (agency_id, property_id, offer_type, price, status) VALUES
   ('00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111400000003', 'rent', 700, 'active'),
   ('00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111400000004', 'sale', 150000, 'reserved'),
   ('00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111400000005', 'sale', 90000, 'closed'),
-  ('00000000-0000-0000-0000-11110000000b', '00000000-0000-0000-0000-111400000006', 'sale', 200000, 'active');
+  ('00000000-0000-0000-0000-11110000000b', '00000000-0000-0000-0000-111400000006', 'sale', 200000, 'active'),
+  ('00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111400000007', 'sale', 120000, 'active');
 
 UPDATE properties SET status = 'archived' WHERE id = '00000000-0000-0000-0000-111400000002';
 
@@ -349,6 +351,107 @@ SELECT is(
 SELECT is(
   (SELECT count(*)::int FROM viewing_attendees WHERE viewing_id = current_setting('test.v1')::uuid),
   0, 'its attendees go with it'
+);
+
+-- ── Task 4: complete_viewing, cancel_viewing, L13 on viewings (AC-3) ─────────
+
+SELECT pg_temp.act_as('111000000001');
+
+SELECT set_config('test.done', schedule_viewing(
+  '00000000-0000-0000-0000-111300000001', '00000000-0000-0000-0000-111400000001',
+  now() + interval '5 days', 45, NULL, NULL, 'Done viewing')::text, true);
+SELECT set_config('test.noshow', schedule_viewing(
+  '00000000-0000-0000-0000-111300000001', '00000000-0000-0000-0000-111400000007',
+  now() + interval '5 days', 45, NULL, NULL, 'No-show viewing')::text, true);
+
+SELECT throws_ok(
+  $$ SELECT complete_viewing(current_setting('test.done')::uuid, 'done', NULL, 'x') $$,
+  'P0001', 'errors.viewing.interest_required', 'a done viewing needs an interest'
+);
+SELECT throws_ok(
+  $$ SELECT complete_viewing(current_setting('test.done')::uuid, 'cancelled', NULL, NULL) $$,
+  'P0001', 'errors.viewing.status', 'complete_viewing only takes done or no_show'
+);
+
+SELECT lives_ok(
+  $$ SELECT complete_viewing(current_setting('test.done')::uuid, 'done', 'high', '  Харесва му, иска паркомясто  ') $$,
+  'a scheduled viewing completes as done'
+);
+SELECT results_eq(
+  $$ SELECT status, interest, feedback, completed_at IS NOT NULL FROM viewings WHERE id = current_setting('test.done')::uuid $$,
+  $$ VALUES ('done'::text, 'high'::text, 'Харесва му, иска паркомясто'::text, true) $$,
+  'the viewing is done with the interest and the trimmed feedback'
+);
+SELECT results_eq(
+  $$ SELECT t.status, t.outcome FROM tasks t JOIN viewings v ON v.task_id = t.id WHERE v.id = current_setting('test.done')::uuid $$,
+  $$ VALUES ('completed'::text, 'viewings.outcome.done'::text) $$,
+  'its task is completed with the outcome key'
+);
+SELECT is(
+  (SELECT status FROM opportunity_properties WHERE opportunity_id = '00000000-0000-0000-0000-111300000001' AND property_id = '00000000-0000-0000-0000-111400000001'),
+  'viewed', 'a done viewing marks the link viewed (L13)'
+);
+SELECT results_eq(
+  $$ SELECT metadata->>'interest', metadata->>'feedback' FROM audit_log
+     WHERE entity_id = current_setting('test.done')::uuid AND action = 'status_change' $$,
+  $$ VALUES ('high'::text, 'Харесва му, иска паркомясто'::text) $$,
+  'the completion is one audit row with the interest and the quote'
+);
+SELECT throws_ok(
+  $$ SELECT complete_viewing(current_setting('test.done')::uuid, 'no_show', NULL, NULL) $$,
+  'P0001', 'errors.viewing.closed', 'a finished viewing can''t be completed again'
+);
+
+SELECT lives_ok(
+  $$ SELECT complete_viewing(current_setting('test.noshow')::uuid, 'no_show', 'high', 'ignored interest') $$,
+  'a viewing completes as no-show'
+);
+SELECT results_eq(
+  $$ SELECT v.status, v.interest, t.status, t.outcome FROM viewings v JOIN tasks t ON t.id = v.task_id
+     WHERE v.id = current_setting('test.noshow')::uuid $$,
+  $$ VALUES ('no_show'::text, NULL::text, 'completed'::text, 'viewings.outcome.noShow'::text) $$,
+  'a no-show has no interest and completes its task'
+);
+SELECT is(
+  (SELECT status FROM opportunity_properties WHERE opportunity_id = '00000000-0000-0000-0000-111300000001' AND property_id = '00000000-0000-0000-0000-111400000007'),
+  'candidate', 'a no-show leaves the link a candidate (mark_property_viewed skips a task with a viewing)'
+);
+
+-- L13: an offered link stays offered after a done viewing.
+UPDATE opportunity_properties SET status = 'offered'
+WHERE opportunity_id = '00000000-0000-0000-0000-111300000003' AND property_id = '00000000-0000-0000-0000-111400000003';
+SELECT set_config('test.offered', schedule_viewing(
+  '00000000-0000-0000-0000-111300000003', '00000000-0000-0000-0000-111400000003',
+  now() + interval '6 days', 45, NULL, NULL, 'Second look')::text, true);
+SELECT complete_viewing(current_setting('test.offered')::uuid, 'done', 'medium', NULL);
+SELECT is(
+  (SELECT status FROM opportunity_properties WHERE opportunity_id = '00000000-0000-0000-0000-111300000003' AND property_id = '00000000-0000-0000-0000-111400000003'),
+  'offered', 'a done viewing never moves an offered link back'
+);
+
+-- cancel_viewing cancels both, with the reason on the viewing and a key on the task.
+SELECT set_config('test.cancel', schedule_viewing(
+  '00000000-0000-0000-0000-111300000001', '00000000-0000-0000-0000-111400000007',
+  now() + interval '7 days', 45, NULL, NULL, 'To cancel')::text, true);
+SELECT lives_ok(
+  $$ SELECT cancel_viewing(current_setting('test.cancel')::uuid, '  Собственикът е в чужбина ') $$,
+  'a scheduled viewing is cancelled'
+);
+SELECT results_eq(
+  $$ SELECT v.status, v.cancel_reason, t.status, t.outcome FROM viewings v JOIN tasks t ON t.id = v.task_id
+     WHERE v.id = current_setting('test.cancel')::uuid $$,
+  $$ VALUES ('cancelled'::text, 'Собственикът е в чужбина'::text, 'cancelled'::text, 'viewings.outcome.cancelled'::text) $$,
+  'the viewing and its task are cancelled'
+);
+SELECT throws_ok(
+  $$ SELECT cancel_viewing(current_setting('test.cancel')::uuid, NULL) $$,
+  'P0001', 'errors.viewing.closed', 'a cancelled viewing can''t be cancelled again'
+);
+
+SELECT pg_temp.act_as('111000000004');
+SELECT throws_ok(
+  $$ SELECT complete_viewing(current_setting('test.offered')::uuid, 'done', 'low', NULL) $$,
+  'P0001', 'errors.not_found', 'another agency can''t complete an Alpha viewing'
 );
 
 SELECT * FROM finish();

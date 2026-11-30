@@ -64,15 +64,14 @@ test('a broker lists a property, proposes it to a buyer and records the viewing'
   await viewingDialog.getByRole('button', { name: m.ScheduleViewing.submit }).click();
   await expect(viewingDialog).toBeHidden();
 
-  // 6. Complete it on the deal, with the next action.
+  // 6. Complete the viewing on the deal: done, high interest, feedback and the follow-up (AD-073).
   await page.goto(BUYER_DEAL);
   await page.getByRole('button', { name: m.OpportunityTaskList.completeTask.replace('{title}', viewing) }).click();
   const completeDialog = page.getByRole('dialog');
-  await completeDialog.getByLabel(m.TaskCompleteDialog.fields.outcome.label).fill('Liked the layout; asks about parking.');
-  await completeDialog.getByRole('button', { name: m.TaskCompleteDialog.fields.nextTask.schedule }).click();
-  await completeDialog.getByLabel(m.TaskCompleteDialog.fields.nextTask.title).fill(followUp);
-  await completeDialog.getByLabel(m.TaskCompleteDialog.fields.nextTask.dueDate).fill(dateTimeLocal(2, 11));
-  await completeDialog.getByRole('button', { name: m.TaskCompleteDialog.actions.submit }).click();
+  await completeDialog.getByRole('button', { name: m.Enums.viewingInterest.high }).click();
+  await completeDialog.getByLabel(m.CompleteViewing.feedback).fill('Liked the layout; asks about parking.');
+  await completeDialog.getByLabel(m.CompleteViewing.followUpTitleLabel).fill(followUp);
+  await completeDialog.getByRole('button', { name: m.CompleteViewing.submit }).click();
   await expect(completeDialog).toBeHidden();
 
   // 7. `viewed` on both pages.

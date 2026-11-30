@@ -321,6 +321,7 @@ export function TaskList({
         brokers={brokers}
         linkedProperties={linkedProperties}
         completeAction={completeAction}
+        timeZone={timeZone}
       />
     </section>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { viewingSchemas, VIEWING_DEFAULT_DURATION } from './validation';
+import { cancelViewingSchema, completeViewingSchema, viewingSchemas, VIEWING_DEFAULT_DURATION } from './validation';
 
 const DEAL = '11111111-6666-6666-6666-666666666661';
 const PROPERTY = '11111111-9999-0000-0000-000000000011';
@@ -67,5 +67,38 @@ describe('viewingSchemas.schedule', () => {
       ],
     });
     expect(parsed.attendees).toEqual([{ contact_id: CONTACT, role: 'client' }]);
+  });
+});
+
+describe('completeViewingSchema', () => {
+  it('needs an interest on done, with the key on the field', () => {
+    const missing = completeViewingSchema.safeParse({ status: 'done' });
+    expect(missing.error?.flatten().fieldErrors.interest).toEqual(['errors.viewing.interest_required']);
+    expect(completeViewingSchema.parse({ status: 'done', interest: 'high', feedback: '  Харесва му  ' })).toEqual({
+      status: 'done',
+      interest: 'high',
+      feedback: 'Харесва му',
+    });
+  });
+
+  it('drops the interest on a no-show and empties blank feedback', () => {
+    expect(completeViewingSchema.parse({ status: 'no_show', interest: 'high', feedback: '   ' })).toEqual({
+      status: 'no_show',
+      interest: null,
+      feedback: null,
+    });
+  });
+
+  it('refuses another status and feedback over 2,000 characters', () => {
+    expect(completeViewingSchema.safeParse({ status: 'cancelled' }).success).toBe(false);
+    expect(completeViewingSchema.safeParse({ status: 'no_show', feedback: 'x'.repeat(2001) }).success).toBe(false);
+  });
+});
+
+describe('cancelViewingSchema', () => {
+  it('keeps an optional reason up to 500 characters', () => {
+    expect(cancelViewingSchema.parse({ reason: '  Болен  ' })).toEqual({ reason: 'Болен' });
+    expect(cancelViewingSchema.parse({})).toEqual({ reason: null });
+    expect(cancelViewingSchema.safeParse({ reason: 'x'.repeat(501) }).success).toBe(false);
   });
 });

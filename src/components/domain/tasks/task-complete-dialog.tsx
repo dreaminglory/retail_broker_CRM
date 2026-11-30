@@ -37,6 +37,7 @@ import { useStageTranslation } from "@/lib/i18n/use-stage-translation";
 import { ChevronDown, ChevronUp, CalendarPlus, ArrowRightCircle } from "lucide-react";
 import { PropertyPicker } from "@/components/domain/properties/property-picker";
 import type { PropertyOption } from "@/domain/properties/types";
+import { CompleteViewingDialog, isViewingTask } from "@/components/domain/viewings/complete-viewing-dialog";
 
 interface TaskCompleteDialogProps {
   task: Task | null;
@@ -48,9 +49,22 @@ interface TaskCompleteDialogProps {
   onOpenChange: (open: boolean) => void;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   completeAction: (taskId: string, input: CompleteTaskWithNextInput) => Promise<ActionResult<any>>;
+  /** The agency's timezone, for the viewing follow-up's default time. */
+  timeZone?: string;
 }
 
-export function TaskCompleteDialog({
+/**
+ * Completes a task. A viewing task with a deal and a property is a viewing (AD-073): it opens the
+ * viewing's own dialog, so no entry (Today, the deal's tasks) can complete it plainly.
+ */
+export function TaskCompleteDialog(props: TaskCompleteDialogProps) {
+  if (props.task && isViewingTask(props.task)) {
+    return <CompleteViewingDialog task={props.task} open={props.open} onOpenChange={props.onOpenChange} timeZone={props.timeZone} />;
+  }
+  return <PlainTaskCompleteDialog {...props} />;
+}
+
+function PlainTaskCompleteDialog({
   task,
   stages = [],
   brokers = [],
