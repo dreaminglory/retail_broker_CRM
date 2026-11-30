@@ -26,6 +26,7 @@ Where a PNG and the design system's tokens disagree, the tokens win.
 | `screens/deal.png` | Сделка (deal page) | Main |
 | `screens/today.png` | Днес | Today |
 | `screens/today-collapsed.png` | Днес, collapsed sidebar | TodayCollapsed |
+| `screens/today-header.png` | Днес, new header: spot art, stat tiles, week strip, "Най-важно сега", post-call popup, route map (added 2026-11-30, not built) | TodayHeader |
 | `screens/properties-list.png` | Имоти, table | Properties |
 | `screens/properties-grid.png` | Имоти, cards | PropertiesGrid |
 | `screens/contacts.png` | Контакти | Contacts |
@@ -35,6 +36,18 @@ Where a PNG and the design system's tokens disagree, the tokens win.
 | `screens/exceptions.png` | Изключения | Exceptions |
 | `screens/settings-rules.png` | Настройки, follow-up rules | Settings |
 | `screens/settings-portals.png` | Настройки, portals | SettingsPortals |
+
+### Icons, spot illustrations and animations
+
+Sheets from the canvas (added 2026-11-30, not built in the app yet). One visual language: 2.5 px ink
+outline, a light-blue blob behind, solid blue silhouettes with a yellow offset; no status colours. The
+animations are CSS keyframes and stop under `prefers-reduced-motion`. Take exact SVG paths from the
+canvas artboard source, not from the PNG.
+
+| File | Sheet | Canvas artboard |
+|---|---|---|
+| `screens/illustrations.png` | 16 nav/action icons, 10 page spot illustrations (headers and empty states), 6 animations, 5 achievement badges | Illustrations |
+| `screens/illustrations-2.png` | 24 more icons, illustrations per feature, 6 more animations, 6 more badges | Illustrations2 |
 
 ### Screens built from code
 
