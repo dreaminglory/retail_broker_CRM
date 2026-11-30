@@ -72,7 +72,7 @@ const ruleSettingSchema = z.object({
 });
 
 /**
- * The rule settings form (spec rule 19, AD-070): all five rules at once, each once. A threshold
+ * The rule settings form (spec rule 19, AD-070): all the rules at once, each once. A threshold
  * stays in its rule's range (the table's CHECKs); "Owner deactivated" can't be switched off.
  * Comes out in the table's order.
  */

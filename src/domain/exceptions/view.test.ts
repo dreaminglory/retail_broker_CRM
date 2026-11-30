@@ -25,6 +25,8 @@ const data = (patch: Partial<ExceptionData> = {}): ExceptionData => ({
   staleOpportunities: [deal('d2'), deal('d3')],
   workloadDistribution: [],
   ownerDeactivated: null,
+  expiringMandates: [],
+  depositsWithoutContract: [],
   ...patch,
 });
 
@@ -34,9 +36,11 @@ describe('buildExceptionsView: rules decide what shows (spec rule 12)', () => {
 
     expect(view.sections.map((s) => [s.rule, s.severity, s.count])).toEqual([
       ['unassigned_inquiry', 'critical', 1],
+      ['deposit_no_contract', 'critical', 0],
       ['overdue_tasks', 'attention', 3],
       ['deal_no_next_action', 'attention', 1],
       ['deal_stale', 'attention', 2],
+      ['mandate_expiring', 'attention', 0],
     ]);
   });
 
@@ -65,7 +69,14 @@ describe('buildExceptionsView: rules decide what shows (spec rule 12)', () => {
       ]),
     );
 
-    expect(view.sections.map((s) => s.rule)).toEqual(['deal_stale', 'overdue_tasks', 'deal_no_next_action', 'unassigned_inquiry']);
+    expect(view.sections.map((s) => s.rule)).toEqual([
+      'deposit_no_contract',
+      'deal_stale',
+      'overdue_tasks',
+      'deal_no_next_action',
+      'mandate_expiring',
+      'unassigned_inquiry',
+    ]);
   });
 
   it('without snoozes, nothing is snoozed', () => {
@@ -190,6 +201,7 @@ describe('buildExceptionsView: tiles, chips and "Само моите" (spec rule
 
     expect(view.sections.map((s) => [s.rule, s.count])).toEqual([
       ['owner_deactivated', 1],
+      ['deposit_no_contract', 0],
       ['deal_no_next_action', 1],
       ['deal_stale', 1],
     ]);
@@ -211,9 +223,11 @@ describe('buildExceptionsView: tiles, chips and "Само моите" (spec rule
     expect(view.tiles).toMatchObject({ critical: 0, open: 2, openRules: 2, snoozed: 0, snoozedLatest: null });
     expect(view.sections.map((s) => [s.rule, s.count])).toEqual([
       ['unassigned_inquiry', 0],
+      ['deposit_no_contract', 0],
       ['overdue_tasks', 4],
       ['deal_no_next_action', 0],
       ['deal_stale', 1],
+      ['mandate_expiring', 0],
     ]);
     expect(view.data.overdueTasksByBroker.map((b) => b.broker_id)).toEqual(['me']);
   });

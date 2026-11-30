@@ -2,19 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { RULE_KEYS } from './rules';
 import { exceptionRulesSchema } from './validation';
 
-/** The five rules at their defaults, as the form sends them. */
+/** The seven rules at their defaults, as the form sends them. */
 const defaults = () => [
   { key: 'unassigned_inquiry', enabled: true, threshold: 15, severity: 'critical' },
   { key: 'deal_no_next_action', enabled: true, threshold: 0, severity: 'attention' },
   { key: 'deal_stale', enabled: true, threshold: 7, severity: 'attention' },
   { key: 'overdue_tasks', enabled: true, threshold: 0, severity: 'attention' },
   { key: 'owner_deactivated', enabled: true, threshold: 0, severity: 'critical' },
+  { key: 'mandate_expiring', enabled: true, threshold: 14, severity: 'attention' },
+  { key: 'deposit_no_contract', enabled: true, threshold: 7, severity: 'critical' },
 ];
 
 const withRule = (key: string, patch: Record<string, unknown>) => defaults().map((r) => (r.key === key ? { ...r, ...patch } : r));
 
 describe('exceptionRulesSchema (spec rule 19, AD-070)', () => {
-  it('takes the five rules, in the table\'s order', () => {
+  it('takes the seven rules, in the table\'s order', () => {
     expect(exceptionRulesSchema.parse(defaults()).map((r) => r.key)).toEqual([...RULE_KEYS]);
   });
 
@@ -26,6 +28,10 @@ describe('exceptionRulesSchema (spec rule 19, AD-070)', () => {
   });
 
   it.each([
+    ['mandate_expiring', 0],
+    ['mandate_expiring', 61],
+    ['deposit_no_contract', 0],
+    ['deposit_no_contract', 61],
     ['unassigned_inquiry', -1],
     ['unassigned_inquiry', 1441],
     ['deal_stale', 0],

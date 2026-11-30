@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 101st migration
-(`20261201000001_mandate_review_fixes.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 102nd migration
+(`20261201000002_property_deal_rules.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -704,7 +704,7 @@ erDiagram
 ### 2.11 Exception rules and snoozes
 
 `spec/work-views.md`, AD-070, AD-071. **Built** (module `work-views`): the rules driving
-Exceptions, their settings screen (`/settings/rules`, which upserts all five rows at once with
+Exceptions, their settings screen (`/settings/rules`, which upserts all seven rows at once with
 `saveExceptionRulesAction`, `exceptionRulesSchema` checking each range) and snoozing a deal item.
 
 ```mermaid
@@ -712,7 +712,7 @@ erDiagram
   agencies ||--o{ exception_rules : has
   exception_rules {
     uuid agency_id PK "with rule_key"
-    text rule_key PK "unassigned_inquiry | deal_no_next_action | deal_stale | overdue_tasks | owner_deactivated"
+    text rule_key PK "unassigned_inquiry | deal_no_next_action | deal_stale | overdue_tasks | owner_deactivated | mandate_expiring | deposit_no_contract"
     boolean enabled "owner_deactivated always true"
     int threshold "minutes or days per rule, 0 when none"
     text severity "critical | attention | info"
@@ -733,7 +733,9 @@ erDiagram
 - **A missing row is the rule's default**, defined once in `src/domain/exceptions/rules.ts`
   (`RULE_DEFINITIONS`, `resolveRules`): Unassigned inquiry 15 min critical (0–1,440); Deal
   without next step, no threshold, attention; Stale deal 7 days attention (1–90); Overdue tasks
-  0 days attention (0–30); Owner deactivated, no threshold, critical, always on. No seed, nothing
+  0 days attention (0–30); Owner deactivated, no threshold, critical, always on; Expiring
+  exclusive mandate 14 days attention (1–60) and Deposit without contract 7 days critical (1–60),
+  both from `property-deals` (FR-MGR-09, FR-MGR-10), neither snoozable. No seed, nothing
   in `create_agency_with_owner`. Rows are written when an owner or manager saves the settings.
 - **Access:** members read their agency's rows (the inquiry desk target and Today's card read
   the inquiry threshold); owners and managers insert and update, in their own name
@@ -1206,6 +1208,8 @@ URL: `?mine=1` keeps my rows (no unassigned inquiries) and narrows everything, t
 | Overdue tasks by broker (`overdue_tasks`) | count of `pending` tasks with `due_at` more than the threshold in days before now (default 0: past due), most overdue first |
 | At risk (`deal_no_next_action`) | `active` opportunities with `next_action_at` null, updated since the stale bound (all of them when Stale is off) |
 | Stale (`deal_stale`) | same, but not updated since agency midnight N days back (default 7) |
+| Deposit without contract (`deposit_no_contract`) | accepted offers with `deposit_paid_on` on or before the agency's today minus N (default 7) and `preliminary_contract_on` null, on `active` deals; on the deal's owner, kind deal, aged from the paid date; critical by default, never snoozable (FR-MGR-10, `idx_offers_agency_deposit_no_contract`) |
+| Expiring exclusive mandate (`mandate_expiring`) | open (`ended_on` null) `exclusive` mandates with `expires_on` on or before the agency's today plus N (default 14), soonest first; one that has already passed while still open stays listed; non-exclusive never. On the property's `assigned_to`, kind property, no age; never snoozable (FR-MGR-09, `idx_mandates_agency_exclusive_open`) |
 | Workload | active opportunities and pending tasks per broker; information, not a rule, always last |
 
 The Owner deactivated row above is the `owner_deactivated` rule, which can't be switched off.

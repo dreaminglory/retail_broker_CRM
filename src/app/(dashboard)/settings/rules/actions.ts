@@ -6,7 +6,7 @@ import { exceptionRulesSchema } from "@/domain/exceptions/validation";
 import { CONFIG_ROLES, getAuthContext, requireRole, toActionError, type ActionResult } from "@/lib/actions";
 
 /**
- * "Запази промените" on Правила и изключения (spec rule 19, AD-070): all five rules in one
+ * "Запази промените" on Правила и изключения (spec rule 19, AD-070): all the rules in one
  * upsert, owners and managers only. Takes effect on the next load of every page that reads a rule
  * (rule 20): Exceptions, the inquiry desk's target, and Today's "Най-важно сега" threshold.
  */

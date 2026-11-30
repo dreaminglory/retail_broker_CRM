@@ -400,15 +400,15 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
 - **`/settings/rules`:** two new rows.
 
 **Acceptance criteria:**
-- [ ] AC-8: an exclusive mandate expiring in 10 days shows under "Изтичащ ексклузивен договор"; off hides it; a non-exclusive one never shows
-- [ ] AC-6 (rest): deposit 8 days ago, no contract → "Капаро без договор", critical; setting the contract date clears it
-- [ ] The settings screen saves both rules; ranges enforced by `CHECK` and Zod
+- [x] AC-8: an exclusive mandate expiring in 10 days shows under "Изтичащ ексклузивен договор"; off hides it; a non-exclusive one never shows
+- [x] AC-6 (rest): deposit 8 days ago, no contract → "Капаро без договор", critical; setting the contract date clears it
+- [x] The settings screen saves both rules; ranges enforced by `CHECK` and Zod
 
 **Verification:**
-- [ ] `npm run test:db` (`110-work-views.sql` new keys and ranges)
-- [ ] `npx vitest run src/domain/exceptions` (`resolveRules`, view sections with a fixed `now`)
-- [ ] `npm run test:services` (`view.integration.test.ts`)
-- [ ] Browser: `/exceptions` and `/settings/rules`, both locales
+- [x] `npm run test:db` (`110-work-views.sql` new keys and ranges)
+- [x] `npx vitest run src/domain/exceptions` (`resolveRules`, view sections with a fixed `now`)
+- [x] `npm run test:services` (`view.integration.test.ts`)
+- [x] Browser: `/exceptions` and `/settings/rules`, both locales
 
 **Dependencies:** Tasks 10, 11
 **Files likely touched:** `supabase/migrations/*_property_deal_rules.sql`, `supabase/tests/database/110-work-views.sql`, `src/domain/exceptions/{rules,repository,view,validation}.ts` (+ tests), `src/app/(dashboard)/settings/rules/rules-form.tsx`, `messages/{bg,en}.json`
