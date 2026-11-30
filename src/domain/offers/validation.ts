@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { moneySchema } from '@/domain/listings/validation';
+import { moneySchema, type MoneyMessages } from '@/domain/listings/validation';
 import { addDaysToKey } from '@/lib/time/agency-day';
 import type { OfferDecision, OfferSide, OfferStatus } from './types';
 
@@ -21,13 +21,13 @@ const OFFER_AMOUNT_MESSAGES = {
   required: 'validation.offer_amount_required',
   positive: 'validation.offer_amount_positive',
   cents: 'validation.offer_amount_cents',
-};
+} satisfies MoneyMessages;
 
 const DEPOSIT_AMOUNT_MESSAGES = {
   required: 'validation.deposit_amount_required',
   positive: 'validation.deposit_amount_positive',
   cents: 'validation.deposit_amount_cents',
-};
+} satisfies MoneyMessages;
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 

@@ -9,11 +9,9 @@ export type CandidateLink = OpportunityPropertyWithProperty & {
 /**
  * The deal page's "Viewed properties" panel (deal.png): the candidates offered or seen, not the
  * rejected ones. A seller or landlord deal's subject link has no status and is shown in its own
- * card, so it is left out here.
+ * card, so it is left out here. Only candidates have a status: the database checks
+ * `(relation = 'candidate') = (status IS NOT NULL)`.
  */
 export function viewedPropertyLinks(links: OpportunityPropertyWithProperty[]): CandidateLink[] {
-  return links.filter(
-    (link): link is CandidateLink =>
-      link.relation === 'candidate' && link.status !== null && link.status !== 'rejected',
-  );
+  return links.filter((link): link is CandidateLink => link.status !== null && link.status !== 'rejected');
 }

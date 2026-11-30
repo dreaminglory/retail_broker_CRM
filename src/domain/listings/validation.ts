@@ -25,11 +25,7 @@ export function pricePerSquareMeter(
   return area ? price / Number(area) : null;
 }
 
-/**
- * A EUR amount (AD-037) up to `max`: "185 000", "185000", "650,50". Spaces are thousand
- * separators, a comma is the decimal mark. `messages` names the amount in the errors (an offer, a
- * deposit); a listing's price by default.
- */
+/** The i18n keys a money field's errors use: the amount it names (a price, an offer, a deposit). */
 export type MoneyMessages = { required: string; positive: string; cents: string };
 
 const PRICE_MESSAGES: MoneyMessages = {
@@ -38,6 +34,11 @@ const PRICE_MESSAGES: MoneyMessages = {
   cents: 'validation.price_cents',
 };
 
+/**
+ * A EUR amount (AD-037) up to `max`: "185 000", "185000", "650,50". Spaces are thousand
+ * separators, a comma is the decimal mark. `messages` names the amount in the errors (an offer, a
+ * deposit); a listing's price by default.
+ */
 export function moneySchema(max: number, messages: MoneyMessages = PRICE_MESSAGES) {
   return z.preprocess(
     (value) => {

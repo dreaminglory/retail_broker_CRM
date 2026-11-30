@@ -44,6 +44,16 @@ describe('retryUnsentRequests', () => {
     expect(inner).toHaveBeenCalledTimes(3);
   });
 
+  it('never repeats a request whose body is a stream: it was read the first time', async () => {
+    const inner = vi.fn<typeof fetch>().mockResolvedValue(response(502, UNSENT));
+    const body = new ReadableStream({ start: (controller) => controller.close() });
+
+    const result = await retryUnsentRequests(inner)('http://127.0.0.1:54321/rest/v1/tasks', { method: 'POST', body });
+
+    expect(result.status).toBe(502);
+    expect(inner).toHaveBeenCalledTimes(1);
+  });
+
   it('never repeats any other answer, a 502 from PostgREST itself included', async () => {
     for (const [status, body] of [[500, UNSENT], [502, '{"message":"bad gateway"}'], [409, '{}'], [200, '[]']] as const) {
       const inner = vi.fn<typeof fetch>().mockResolvedValue(response(status, body));
