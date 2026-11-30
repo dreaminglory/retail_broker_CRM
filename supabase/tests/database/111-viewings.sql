@@ -1,6 +1,6 @@
 -- spec: property-deals (AD-073). Viewings: schema, RLS, schedule_viewing, the task sync and audit.
 BEGIN;
-SELECT plan(77);
+SELECT plan(87);
 
 -- Setup as the superuser. Ids: 111 + kind + n.
 --   users     ...111000000001 broker A, ...02 broker A2, ...03 manager A, ...04 broker B
@@ -40,7 +40,8 @@ FROM (VALUES
   ('00000000-0000-0000-0000-111300000001', '00000000-0000-0000-0000-11110000000a', 'Buyer A', 'buyer', '00000000-0000-0000-0000-111200000001', '00000000-0000-0000-0000-111000000001'),
   ('00000000-0000-0000-0000-111300000002', '00000000-0000-0000-0000-11110000000a', 'Seller A', 'seller', '00000000-0000-0000-0000-111200000002', '00000000-0000-0000-0000-111000000001'),
   ('00000000-0000-0000-0000-111300000003', '00000000-0000-0000-0000-11110000000a', 'Tenant A', 'tenant', '00000000-0000-0000-0000-111200000001', '00000000-0000-0000-0000-111000000001'),
-  ('00000000-0000-0000-0000-111300000004', '00000000-0000-0000-0000-11110000000b', 'Buyer B', 'buyer', '00000000-0000-0000-0000-111200000003', '00000000-0000-0000-0000-111000000004')
+  ('00000000-0000-0000-0000-111300000004', '00000000-0000-0000-0000-11110000000b', 'Buyer B', 'buyer', '00000000-0000-0000-0000-111200000003', '00000000-0000-0000-0000-111000000004'),
+  ('00000000-0000-0000-0000-111300000005', '00000000-0000-0000-0000-11110000000a', 'Lost A', 'buyer', '00000000-0000-0000-0000-111200000001', '00000000-0000-0000-0000-111000000001')
 ) AS o(id, agency_id, title, type, contact, owner);
 
 INSERT INTO properties (id, agency_id, code, type, settlement_id, status) VALUES
@@ -50,7 +51,8 @@ INSERT INTO properties (id, agency_id, code, type, settlement_id, status) VALUES
   ('00000000-0000-0000-0000-111400000004', '00000000-0000-0000-0000-11110000000a', 0, 'garage', (SELECT id FROM settlements WHERE ekatte = '68134'), 'active'),
   ('00000000-0000-0000-0000-111400000005', '00000000-0000-0000-0000-11110000000a', 0, 'garage', (SELECT id FROM settlements WHERE ekatte = '68134'), 'active'),
   ('00000000-0000-0000-0000-111400000006', '00000000-0000-0000-0000-11110000000b', 0, 'garage', (SELECT id FROM settlements WHERE ekatte = '68134'), 'active'),
-  ('00000000-0000-0000-0000-111400000007', '00000000-0000-0000-0000-11110000000a', 0, 'garage', (SELECT id FROM settlements WHERE ekatte = '68134'), 'active');
+  ('00000000-0000-0000-0000-111400000007', '00000000-0000-0000-0000-11110000000a', 0, 'garage', (SELECT id FROM settlements WHERE ekatte = '68134'), 'active'),
+  ('00000000-0000-0000-0000-111400000008', '00000000-0000-0000-0000-11110000000a', 0, 'garage', (SELECT id FROM settlements WHERE ekatte = '68134'), 'active');
 
 INSERT INTO listings (agency_id, property_id, offer_type, price, status) VALUES
   ('00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111400000001', 'sale', 235000, 'active'),
@@ -59,7 +61,14 @@ INSERT INTO listings (agency_id, property_id, offer_type, price, status) VALUES
   ('00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111400000004', 'sale', 150000, 'reserved'),
   ('00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111400000005', 'sale', 90000, 'closed'),
   ('00000000-0000-0000-0000-11110000000b', '00000000-0000-0000-0000-111400000006', 'sale', 200000, 'active'),
-  ('00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111400000007', 'sale', 120000, 'active');
+  ('00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111400000007', 'sale', 120000, 'active'),
+  ('00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111400000008', 'sale', 110000, 'active');
+
+-- Review fixes: deal 5 is closed; property 8 is a rejected candidate of deal 1.
+UPDATE opportunities SET status = 'lost' WHERE id = '00000000-0000-0000-0000-111300000005';
+INSERT INTO opportunity_properties (agency_id, opportunity_id, property_id, relation, status, rejected_reason) VALUES
+  ('00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111300000001', '00000000-0000-0000-0000-111400000008',
+   'candidate', 'rejected', 'Too far');
 
 UPDATE properties SET status = 'archived' WHERE id = '00000000-0000-0000-0000-111400000002';
 
@@ -534,5 +543,66 @@ SELECT throws_ok(
   '42501', NULL, 'members can''t run the backfill'
 );
 
+-- ── Review fixes (Phase 1 checkpoint) ────────────────────────────────────────
+
+-- A viewing's outcome is written only by complete_viewing, cancel_viewing and the task sync.
+SELECT throws_ok(
+  $$ UPDATE viewings SET status = 'done', interest = 'high' WHERE task_id = '00000000-0000-0000-0000-111600000001' $$,
+  'P0001', 'errors.viewing.complete_through_viewing', 'a direct update can''t complete a viewing'
+);
+SELECT throws_ok(
+  $$ UPDATE viewings SET status = 'cancelled' WHERE task_id = '00000000-0000-0000-0000-111600000001' $$,
+  'P0001', 'errors.viewing.complete_through_viewing', 'a direct update can''t cancel a viewing'
+);
+SELECT throws_ok(
+  $$ UPDATE viewings SET feedback = 'direct' WHERE task_id = '00000000-0000-0000-0000-111600000001' $$,
+  'P0001', 'errors.viewing.complete_through_viewing', 'a direct update can''t write feedback'
+);
+SELECT lives_ok(
+  $$ SELECT cancel_viewing((SELECT id FROM viewings WHERE task_id = '00000000-0000-0000-0000-111600000001'), 'Moved away') $$,
+  'cancel_viewing still cancels it'
+);
+
+-- [] means nobody attends; NULL means the default client; anything else is refused.
+SELECT set_config('test.v9', schedule_viewing(
+  '00000000-0000-0000-0000-111300000001', '00000000-0000-0000-0000-111400000001',
+  now() + interval '6 days', 45, NULL, '[]'::jsonb, 'Nobody')::text, true);
+SELECT is(
+  (SELECT count(*)::int FROM viewing_attendees WHERE viewing_id = current_setting('test.v9')::uuid),
+  0, 'an empty attendee list adds nobody'
+);
+SELECT throws_ok(
+  $$ SELECT schedule_viewing('00000000-0000-0000-0000-111300000001', '00000000-0000-0000-0000-111400000001',
+       now() + interval '6 days', 45, NULL, '{"contact_id": "x"}'::jsonb, 'Bad') $$,
+  'P0001', 'errors.viewing.attendee', 'attendees that aren''t a list are refused'
+);
+
+-- A rejected link and a closed deal get no viewing.
+SELECT throws_ok(
+  $$ SELECT schedule_viewing('00000000-0000-0000-0000-111300000001', '00000000-0000-0000-0000-111400000008',
+       now() + interval '6 days', 45, NULL, NULL, 'Rejected') $$,
+  'P0001', 'errors.viewing.link_rejected', 'a rejected property gets no viewing'
+);
+SELECT throws_ok(
+  $$ SELECT schedule_viewing('00000000-0000-0000-0000-111300000005', '00000000-0000-0000-0000-111400000001',
+       now() + interval '6 days', 45, NULL, NULL, 'Closed') $$,
+  'P0001', 'errors.viewing.deal_closed', 'a closed deal gets no viewing'
+);
+
+-- A member attendee is an active member of the agency, on a direct insert too.
+SELECT throws_ok(
+  $$ INSERT INTO viewing_attendees (agency_id, viewing_id, user_id, role)
+     VALUES ('00000000-0000-0000-0000-11110000000a', current_setting('test.v9')::uuid,
+             '00000000-0000-0000-0000-111000000004', 'co_broker') $$,
+  'P0001', 'errors.assignee_not_member', 'another agency''s user can''t attend'
+);
+SELECT lives_ok(
+  $$ INSERT INTO viewing_attendees (agency_id, viewing_id, user_id, role)
+     VALUES ('00000000-0000-0000-0000-11110000000a', current_setting('test.v9')::uuid,
+             '00000000-0000-0000-0000-111000000002', 'co_broker') $$,
+  'a member of the agency can'
+);
+
 SELECT * FROM finish();
+
 ROLLBACK;

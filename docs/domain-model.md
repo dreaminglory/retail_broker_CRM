@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 95th migration
-(`20261130000004_audit_deal_events_index.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 96th migration
+(`20261130000005_viewing_review_fixes.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -779,10 +779,15 @@ erDiagram
   }
 ```
 
-- **Writes:** `schedule_viewing` (`SECURITY INVOKER`) checks the deal type, the property, an open
-  listing fitting the deal (buyer → sale, tenant → rent; `active` or `reserved`) and the members,
-  then inserts the missing candidate link (`source = 'viewing'`), the task, the viewing and its
-  attendees (by default the deal's primary contact as `client`).
+- **Writes:** `schedule_viewing` (`SECURITY INVOKER`) checks the deal type and that the deal is
+  open (`active` or `nurture`), the property, that the deal hasn't rejected it, an open listing
+  fitting the deal (buyer → sale, tenant → rent; `active` or `reserved`) and the broker, then
+  inserts the missing candidate link (`source = 'viewing'`), the task, the viewing and its
+  attendees: NULL adds the deal's primary contact as `client`, `[]` adds nobody. A viewing's
+  outcome (status, interest, feedback, cancel reason, completion time) is written only by
+  `complete_viewing`, `cancel_viewing` and the task sync, which set the transaction-local flag
+  `app.viewing_outcome`; `TaskService.cancel` cancels a scheduled viewing's task through
+  `cancel_viewing`.
 - **The task drives the time and the broker** (`sync_viewing_from_task`, after a task update):
   a new `due_at` or `assigned_to` is copied to the viewing, a cancelled task cancels it with the
   task's outcome as the reason. Only a viewing RPC completes it (V3).
@@ -1173,10 +1178,10 @@ The "Enforced by" column tells you which layer to change and test.
 | X2 | A snooze is on a deal item only (`deal_no_next_action` / `deal_stale`), never on a rule saved as critical, runs from after now to day +31 (at most 31 days and 1 hour, for the October clock change), holds a reason of at most 200 characters, is one open per deal, ends once (by the caller, at now), and is written and read by owners and managers of the deal's agency only; it touches Exceptions only (AD-071) | composite FK, `CHECK`s, `uq_exception_snoozes_open`, triggers `exception_snoozes_insert` / `exception_snoozes_end`, RLS and column grants on `exception_snoozes` + `110-work-views.sql` §2; `snoozeSchema` / `snoozeDateError`; `snooze-boundary.test.ts` |
 | V1 | A viewing has exactly one task, a pending `viewing` task on the same deal and property when it is created; deleting the task deletes the viewing; the task's deal, property, type and due date can't change or be cleared, and a finished viewing task can't reopen (AD-073) | `uq_viewings_task`, composite FK `fk_viewings_task` (`CASCADE`), triggers `trg_guard_viewing_write` (insert) and `trg_sync_viewing_from_task` (`errors.viewing.task_locked`) + `111-viewings.sql` |
 | V2 | A viewing's time and broker are always its task's: moving or reassigning the task moves the viewing, a direct change that differs is refused, and a cancelled task cancels its scheduled viewing | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.move_through_task`) + `111-viewings.sql` |
-| V3 | A scheduled viewing's task is never completed plainly (`errors.viewing.complete_through_viewing`): `complete_viewing` sets the viewing, then the task, and every completion entry in the UI opens the viewing dialog for a viewing task with a deal and a property. A done, no-show or cancelled viewing is read-only; `done` needs an interest | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.closed`), RPCs `complete_viewing` / `cancel_viewing` + `111-viewings.sql`; `TaskCompleteDialog` → `isViewingTask` (on the embedded `Task.viewing`) + `viewing-task.test.ts` |
+| V3 | A scheduled viewing's task is never completed plainly (`errors.viewing.complete_through_viewing`): `complete_viewing` sets the viewing, then the task, and every completion entry in the UI opens the viewing dialog for a viewing task with a deal and a property. A direct write can't change a viewing's outcome either: only the viewing RPCs and the task sync do. A done, no-show or cancelled viewing is read-only; `done` needs an interest | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.closed`; an outcome change without `app.viewing_outcome` → `errors.viewing.complete_through_viewing`), RPCs `complete_viewing` / `cancel_viewing` + `111-viewings.sql`; `TaskCompleteDialog` → `isViewingTask` (on the embedded `Task.viewing`) + `viewing-task.test.ts` |
 | V7 | Every viewing task with a deal, a property and (if pending) a due date that existed before the module has exactly one viewing, `migrated = true`; the backfill adds nothing when run again; only the backfill inserts a migrated row, which skips the insert guard | function `backfill_viewings_from_tasks` (no grants), `trg_guard_viewing_write`, column grants + `111-viewings.sql` |
-| V4 | Viewings are on buyer or tenant deals only, of an active property with an `active` or `reserved` listing whose type fits the deal (buyer → sale, tenant → rent), shown by an active member; scheduling adds the missing candidate link | RPC `schedule_viewing` + `111-viewings.sql`; not a constraint, so a direct insert is held only by V1 and L12 |
-| V5 | `interest` is set exactly when `done` (a migrated `done` may lack it); duration 15–240; feedback ≤ 2,000; an attendee is a contact or a member, never both, once per viewing; members can't write `migrated` or a status on insert | `CHECK`s, partial unique indexes, column grants on `viewings` and `viewing_attendees` + `111-viewings.sql`; `viewingSchemas` + `validation.test.ts` |
+| V4 | Viewings are on open (`active` or `nurture`) buyer or tenant deals only, of an active property the deal hasn't rejected, with an `active` or `reserved` listing whose type fits the deal (buyer → sale, tenant → rent), shown by an active member; scheduling adds the missing candidate link (`errors.viewing.deal_closed`, `errors.viewing.link_rejected`) | RPC `schedule_viewing` + `111-viewings.sql`; not a constraint, so a direct insert is held only by V1 and L12 |
+| V5 | `interest` is set exactly when `done` (a migrated `done` may lack it); duration 15–240; feedback ≤ 2,000; an attendee is a contact or a member, never both, once per viewing; a member attendee is an active member of the agency; members can't write `migrated` or a status on insert | `CHECK`s, partial unique indexes, column grants on `viewings` and `viewing_attendees`, trigger `trg_guard_viewing_attendee_member` (`errors.assignee_not_member`) + `111-viewings.sql`; `viewingSchemas` + `validation.test.ts` |
 | V6 | Any member reads and writes the agency's viewings and attendees; only owners and managers delete them | RLS on `viewings`, `viewing_attendees` + `111-viewings.sql` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |

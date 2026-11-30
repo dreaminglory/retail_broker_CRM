@@ -48,6 +48,8 @@
     },
     "viewing": {
       "deal_type": "Viewings are scheduled on buyer or tenant deals only.",
+      "deal_closed": "This deal is closed, so it gets no new viewings.",
+      "link_rejected": "This property was rejected for the deal, so it gets no viewing.",
       "no_open_listing": "The property has no open listing for this kind of deal.",
       "title": "Enter a title for the viewing.",
       "attendee": "Each attendee is either a contact or a team member.",

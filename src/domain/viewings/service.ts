@@ -114,10 +114,14 @@ export class ViewingService {
     return (await this.repo.findById(viewing.id, agencyId))!;
   }
 
-  /** Cancels the viewing of a task and the task with it (`cancel_viewing`). */
-  async cancelTask(agencyId: string, taskId: string, input: CancelViewingInput): Promise<Viewing> {
+  /**
+   * Cancels the scheduled viewing of a task and the task with it (`cancel_viewing`). Null when the
+   * task has no scheduled viewing: the caller cancels it as a plain task (`TaskService.cancel`).
+   */
+  async cancelTask(agencyId: string, taskId: string, input: CancelViewingInput): Promise<Viewing | null> {
     const { reason } = cancelViewingSchema.parse(input);
-    const viewing = await this.requireForTask(taskId, agencyId);
+    const viewing = await this.repo.findByTask(taskId, agencyId);
+    if (viewing?.status !== 'scheduled') return null;
     const { error } = await this.db.rpc('cancel_viewing', { p_viewing_id: viewing.id, p_reason: reason });
     if (error) throw viewingWriteFailure(error);
     return (await this.repo.findById(viewing.id, agencyId))!;

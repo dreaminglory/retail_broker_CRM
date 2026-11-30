@@ -73,7 +73,29 @@ export default async function OpportunityDetailPage({
   // requirement has no matches, so the database returns an empty page for it.
   const view = parseMatchView(query);
   const showMatches = hasRequirement && (opportunity.status === "active" || opportunity.status === "nurture");
-  const [stages, leadSources, contacts, tasks, timeline, brokers, settings, propertyLinks, requirement, matches, deactivatedOwners, viewings] = await Promise.all([
+  // Scheduling a viewing from the Имоти tab and the match rows (property-deals): an active buyer
+  // or tenant deal. The owners of every property shown there load in one query, as soon as the
+  // links and the matches are in, alongside the rest of the page.
+  const canScheduleViewing = hasRequirement && opportunity.status === "active";
+  const linksPromise = new OpportunityPropertyService(supabase).listForOpportunity(id, agencyId, locale);
+  const matchesPromise = showMatches
+    ? new MatchingService(supabase).forOpportunity(id, agencyId, locale, {
+        includeLinked: view.linked,
+        page: view.all ? view.page : 1,
+        pageSize: view.all ? undefined : MATCH_PREVIEW_SIZE,
+      })
+    : null;
+  const ownersPromise = canScheduleViewing
+    ? Promise.all([linksPromise, matchesPromise]).then(async ([links, found]) =>
+        (
+          await new ViewingService(supabase).attendeeOptions(agencyId, [], [
+            ...links.map((link) => link.property_id),
+            ...(found?.rows ?? []).map((match) => match.property_id),
+          ])
+        ).owners
+      )
+    : null;
+  const [stages, leadSources, contacts, tasks, timeline, brokers, settings, propertyLinks, requirement, matches, deactivatedOwners, viewings, owners] = await Promise.all([
     new StageRepository(supabase).findActive(agencyId),
     new LeadSourceRepository(supabase).findActive(agencyId),
     // Only the contacts this opportunity links to, with their methods for the call links
@@ -92,41 +114,28 @@ export default async function OpportunityDetailPage({
     new TimelineService(supabase).getOpportunityTimeline(id, agencyId),
     new MemberRepository(supabase).getActiveBrokers(agencyId),
     getAgencySettings(agencyId),
-    new OpportunityPropertyService(supabase).listForOpportunity(id, agencyId, locale),
+    linksPromise,
     // Seller and landlord deals have no requirement (rule 1).
     hasRequirement ? new RequirementService(supabase).getForOpportunity(id, agencyId, locale) : null,
-    showMatches
-      ? new MatchingService(supabase).forOpportunity(id, agencyId, locale, {
-          includeLinked: view.linked,
-          page: view.all ? view.page : 1,
-          pageSize: view.all ? undefined : MATCH_PREVIEW_SIZE,
-        })
-      : null,
+    matchesPromise,
     // An owner deactivated since still shows, labelled (spec data-history rule 13).
     new MemberRepository(supabase).getDeactivatedNames(agencyId, [opportunity.assigned_to]),
     // The deal's viewings, one query, shown per linked property (property-deals).
     hasRequirement ? new ViewingService(supabase).listForDeal(id, agencyId) : [],
+    ownersPromise,
   ]);
 
   const baseParams = matchBaseParams(query, DEAL_MATCH_KEYS, view, matches?.page ?? 1);
 
-  // Scheduling a viewing from the Имоти tab and the match rows (property-deals): an active buyer
-  // or tenant deal; the owners of every property shown there, in one query.
-  const viewing: DealViewingContext | undefined =
-    hasRequirement && opportunity.status === "active"
-      ? {
-          deal: { id: opportunity.id, title: opportunity.title },
-          brokers,
-          defaultBrokerId: user?.id ?? null,
-          clients: contacts.map((contact) => ({ contact_id: contact.id, name: contact.display_name ?? "" })),
-          owners: (
-            await new ViewingService(supabase).attendeeOptions(agencyId, [], [
-              ...propertyLinks.map((link) => link.property_id),
-              ...(matches?.rows ?? []).map((match) => match.property_id),
-            ])
-          ).owners,
-        }
-      : undefined;
+  const viewing: DealViewingContext | undefined = owners
+    ? {
+        deal: { id: opportunity.id, title: opportunity.title },
+        brokers,
+        defaultBrokerId: user?.id ?? null,
+        clients: contacts.map((contact) => ({ contact_id: contact.id, name: contact.display_name ?? "" })),
+        owners,
+      }
+    : undefined;
 
   const queueList = await queueListPromise;
   const queueListName =

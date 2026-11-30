@@ -15,13 +15,16 @@ function revalidateViewing(viewing: { opportunity_id: string; property_id: strin
   revalidatePath(`/properties/${viewing.property_id}`);
 }
 
-/** Parses the attendees the dialog posts as JSON; anything else is no attendees (the RPC adds the client). */
+/**
+ * The attendees the dialog posts as JSON. No field is null (the RPC adds the client); `[]` is
+ * nobody; text that isn't JSON is passed on as it is, for validation to refuse.
+ */
 function attendeesFrom(value: FormDataEntryValue | null): unknown {
-  if (typeof value !== 'string' || value === '') return [];
+  if (typeof value !== 'string' || value === '') return null;
   try {
     return JSON.parse(value);
   } catch {
-    return null;
+    return value;
   }
 }
 

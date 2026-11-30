@@ -245,6 +245,15 @@ describeServices('ViewingService completion against the local stack', () => {
     expect(cancelled).toMatchObject({ status: 'cancelled', cancel_reason: 'Болен' });
   });
 
+  it('cancels the viewing when its task is cancelled through TaskService', async () => {
+    const { task, viewingId } = await schedule('Cancel through task');
+    await new TaskService(broker.db, { timezone: 'Europe/Sofia' }).cancel(task.id, broker.agencyId, { reason: 'Отложено' });
+
+    expect(await viewings.findByTask(task.id, broker.agencyId)).toMatchObject({ id: viewingId, status: 'cancelled', cancel_reason: 'Отложено' });
+    const { data } = await broker.db.from('tasks').select('status, outcome').eq('id', task.id).single();
+    expect(data).toEqual({ status: 'cancelled', outcome: 'viewings.outcome.cancelled' });
+  });
+
   it("doesn't find another agency's viewing", async () => {
     const { task } = await schedule('Other agency');
     await expect(new ViewingService(beta.db).completeTask(beta.agencyId, task.id, { status: 'no_show' })).rejects.toEqual(

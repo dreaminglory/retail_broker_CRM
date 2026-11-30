@@ -21,7 +21,13 @@ describe('viewingSchemas.schedule', () => {
     const parsed = schedule.parse(valid);
     expect(parsed.scheduled_at).toBe('2026-12-01T09:00:00.000Z');
     expect(parsed.duration_minutes).toBe(VIEWING_DEFAULT_DURATION);
-    expect(parsed.attendees).toEqual([]);
+    expect(parsed.attendees).toBeNull();
+  });
+
+  it('keeps no attendees (null: the RPC adds the client) apart from an empty list (nobody attends)', () => {
+    expect(schedule.parse({ ...valid, attendees: null }).attendees).toBeNull();
+    expect(schedule.parse({ ...valid, attendees: [] }).attendees).toEqual([]);
+    expect(schedule.safeParse({ ...valid, attendees: 'not json' }).success).toBe(false);
   });
 
   it('keeps 15 and 240 minutes and refuses outside them', () => {

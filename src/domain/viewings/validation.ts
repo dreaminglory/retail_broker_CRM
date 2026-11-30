@@ -51,7 +51,8 @@ export function viewingSchemas(timezone: string) {
       .max(VIEWING_MAX_DURATION, 'validation.viewing_duration')
       .default(VIEWING_DEFAULT_DURATION),
     assigned_to: z.string().uuid('errors.assignee_not_member'),
-    attendees: z.array(attendeeSchema).max(20).default([]).transform(uniqueAttendees),
+    // null: the deal's primary contact attends as client; []: nobody (schedule_viewing).
+    attendees: z.array(attendeeSchema).max(20).transform(uniqueAttendees).nullable().default(null),
   });
 
   return { schedule };
