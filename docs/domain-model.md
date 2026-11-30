@@ -1180,6 +1180,11 @@ The BG column is the **canonical** term. Use it for new strings. Variants found 
 | Contacted (time) | Свързан (след …) | `inquiries.contacted_at`, shown as the time from receipt to first contact | |
 | No answer | Не вдига | A call attempt nobody picked up; offers a retry | |
 | Log call | Запиши разговор | Log a call by hand: inbound, or made outside the app | |
+| Viewing | Оглед | A scheduled visit of a deal's client to a property, with attendees, feedback and interest (AD-073) | |
+| Offer / Counter-offer | Оферта / Насрещна оферта | A price proposed on a buyer or tenant deal's property; the other side's answer is a counter-offer (AD-074) | |
+| Deposit | Капаро | The buyer's payment that reserves a property after an accepted sale offer (AD-074) | |
+| Preliminary contract | Предварителен договор | The contract signed after the deposit, before the notary deed (AD-074) | |
+| Exclusive / Non-exclusive mandate | Ексклузивен / Неексклузивен договор | The agency's contract with the owner on a listing (AD-075) | |
 
 ---
 

@@ -20,11 +20,11 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
 предварителен договор, ексклузивен / неексклузивен договор.
 
 **Acceptance criteria:**
-- [ ] The three ADs are in the log, each citing the spec and naming the invariants it adds
-- [ ] The glossary has the five terms in BG and EN
+- [x] The three ADs are in the log, each citing the spec and naming the invariants it adds
+- [x] The glossary has the five terms in BG and EN
 
 **Verification:**
-- [ ] `npm run lint` (docs only; nothing else changes)
+- [x] `npm run lint` (docs only; nothing else changes)
 
 **Dependencies:** None
 **Files likely touched:** `docs/decisions-log.md`, `docs/domain-model.md`
