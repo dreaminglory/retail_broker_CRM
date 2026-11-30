@@ -516,3 +516,42 @@ describe('describeAudit on offer rows (property-deals, AD-074)', () => {
     expect(hiddenOnTimeline(row({ entity_type: 'offer', action: 'status_change', new_value: 'accepted', metadata: meta }))).toBe(false);
   });
 });
+
+describe('describeAudit on deposit rows (property-deals, AD-074)', () => {
+  const meta = { opportunity_id: 'deal-1', property_id: 'prop-1', property_code: 1042, offer_type: 'sale', side: 'client', amount: 228000 };
+
+  it('reads a first deposit with its amount, paid date and contract date', () => {
+    expect(
+      describeAudit(
+        row({
+          entity_type: 'offer',
+          action: 'field_change',
+          field_name: 'deposit',
+          new_value: '5000.00',
+          metadata: { ...meta, deposit_amount: 5000, deposit_paid_on: '2026-11-28', first: true },
+        }),
+      ),
+    ).toEqual({
+      kind: 'offerDeposit',
+      event: 'recorded',
+      propertyId: 'prop-1',
+      code: 1042,
+      depositAmount: 5000,
+      paidOn: '2026-11-28',
+      contractOn: null,
+    });
+  });
+
+  it('reads a later save as a change (the contract date added, or a correction)', () => {
+    expect(
+      describeAudit(
+        row({
+          entity_type: 'offer',
+          action: 'field_change',
+          field_name: 'deposit',
+          metadata: { ...meta, deposit_amount: '5000.00', deposit_paid_on: '2026-11-28', preliminary_contract_on: '2026-12-15', first: false },
+        }),
+      ),
+    ).toMatchObject({ kind: 'offerDeposit', event: 'changed', depositAmount: 5000, contractOn: '2026-12-15' });
+  });
+});

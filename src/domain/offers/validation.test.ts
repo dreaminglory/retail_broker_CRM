@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideOfferSchema, makeOfferSchema, OFFER_MAX_AMOUNT } from './validation';
+import { decideOfferSchema, makeOfferSchema, OFFER_MAX_AMOUNT, recordDepositSchema } from './validation';
 
 const DEAL = '11111111-6666-6666-6666-666666666661';
 const PROPERTY = '11111111-9999-0000-0000-000000000001';
@@ -66,5 +66,26 @@ describe('decideOfferSchema', () => {
     }
     expect(decideOfferSchema.safeParse({ offer_id: PARENT, decision: 'countered' }).success).toBe(false);
     expect(decideOfferSchema.safeParse({ offer_id: PARENT, decision: 'pending' }).success).toBe(false);
+  });
+});
+
+describe('recordDepositSchema (FR-OFF-04)', () => {
+  const base = { offer_id: PARENT, deposit_amount: '5 000', deposit_paid_on: '2026-11-28' };
+
+  it('reads the amount as euros and keeps the contract date optional', () => {
+    expect(recordDepositSchema.parse(base)).toEqual({
+      offer_id: PARENT,
+      deposit_amount: 5000,
+      deposit_paid_on: '2026-11-28',
+      preliminary_contract_on: null,
+    });
+    expect(recordDepositSchema.parse({ ...base, preliminary_contract_on: '2026-12-15' }).preliminary_contract_on).toBe('2026-12-15');
+  });
+
+  it('needs an amount above zero and a real paid date', () => {
+    expect(recordDepositSchema.safeParse({ ...base, deposit_amount: '0' }).success).toBe(false);
+    expect(recordDepositSchema.safeParse({ ...base, deposit_paid_on: '' }).success).toBe(false);
+    expect(recordDepositSchema.safeParse({ ...base, deposit_paid_on: '2026-02-30' }).success).toBe(false);
+    expect(recordDepositSchema.safeParse({ ...base, preliminary_contract_on: '2026-13-01' }).success).toBe(false);
   });
 });

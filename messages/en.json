@@ -75,7 +75,12 @@
       "decision": "An offer is accepted, rejected or withdrawn.",
       "decided": "This offer is already decided.",
       "other_selected": "Another property is already selected for this deal.",
-      "through_rpc": "Offers are changed only through their actions."
+      "through_rpc": "Offers are changed only through their actions.",
+      "deposit_not_accepted": "A deposit is recorded on an accepted offer only.",
+      "deposit_rent": "Rent offers take no deposit.",
+      "deposit_amount": "Enter a deposit above zero.",
+      "deposit_paid_on": "Enter the day the deposit was paid.",
+      "deposit_locked": "Only an owner or a manager can change a deposit field once it is set."
     }
   },
   "validation": {
@@ -137,7 +142,8 @@
     "viewing_feedback_too_long": "Feedback is at most 2,000 characters.",
     "viewing_reason_too_long": "The reason is at most 500 characters.",
     "offer_valid_until": "Enter a valid date.",
-    "offer_conditions_too_long": "At most 1,000 characters."
+    "offer_conditions_too_long": "At most 1,000 characters.",
+    "deposit_paid_on": "Enter the day the deposit was paid."
   },
   "ErrorPage": {
     "title": "This page couldn't load",
@@ -1555,6 +1561,10 @@
         "accepted": "Offer accepted on {code}",
         "rejected": "Offer rejected on {code}",
         "withdrawn": "Offer withdrawn on {code}"
+      },
+      "offerDeposit": {
+        "recorded": "Deposit on {code}",
+        "changed": "Deposit updated on {code}"
       }
     },
     "outcomeLabel": "Outcome",
@@ -1642,7 +1652,9 @@
     },
     "viewingBroker": "Broker: {name}",
     "viewingInterest": "Interest: {interest}",
-    "viewingCancelReason": "Reason: {reason}"
+    "viewingCancelReason": "Reason: {reason}",
+    "depositPaidOn": "Paid {date}",
+    "depositContractOn": "Preliminary contract {date}"
   },
   "NoteCard": {
     "teamMember": "Team Member",
@@ -2870,6 +2882,23 @@
     "validUntilDate": "valid until {date}",
     "chip": "Offer {amount}",
     "sectionTitle": "Offers",
-    "onDeal": "Offers on {title}"
+    "onDeal": "Offers on {title}",
+    "deposit": {
+      "step": "Deposit",
+      "record": "Deposit",
+      "addContract": "Add contract date",
+      "edit": "Edit deposit",
+      "title": "Deposit",
+      "saved": "Deposit saved",
+      "amount": "Deposit, EUR",
+      "paidOn": "Paid on",
+      "contractOn": "Preliminary contract",
+      "contractLater": "Not signed yet",
+      "submit": "Save deposit",
+      "chip": "Deposit {amount}",
+      "paidOnDate": "paid {date}",
+      "contractOnDate": "preliminary contract {date}",
+      "noContract": "no preliminary contract yet"
+    }
   }
 }

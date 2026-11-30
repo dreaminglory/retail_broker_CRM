@@ -85,6 +85,33 @@ describeServices('OfferService against the local stack', () => {
     expect(link!.status).toBe('selected');
   });
 
+  it("records a deposit that reserves the listing; a broker then can't change it (AC-6, part)", async () => {
+    const { deal, property } = await dealWithCandidate();
+    const offer = await offers.make(broker.agencyId, { opportunity_id: deal.id, property_id: property.id, amount: 29000 });
+    cleanup.track('offers', offer.id);
+    await offers.decide(broker.agencyId, { offer_id: offer.id, decision: 'accepted' });
+
+    const withDeposit = await offers.recordDeposit(broker.agencyId, {
+      offer_id: offer.id,
+      deposit_amount: '5 000',
+      deposit_paid_on: '2026-11-28',
+    });
+    expect(withDeposit).toMatchObject({ deposit_amount: 5000, deposit_paid_on: '2026-11-28', preliminary_contract_on: null });
+    const { data: listing } = await broker.db.from('listings').select('status').eq('id', offer.listing_id).single();
+    expect(listing!.status).toBe('reserved');
+
+    await expect(
+      offers.recordDeposit(broker.agencyId, { offer_id: offer.id, deposit_amount: 6000, deposit_paid_on: '2026-11-28' }),
+    ).rejects.toEqual(new DomainError('errors.offer.deposit_locked'));
+    const later = await offers.recordDeposit(broker.agencyId, {
+      offer_id: offer.id,
+      deposit_amount: 5000,
+      deposit_paid_on: '2026-11-28',
+      preliminary_contract_on: '2026-12-15',
+    });
+    expect(later.preliminary_contract_on).toBe('2026-12-15');
+  });
+
   it('turns an RPC refusal into its i18n key', async () => {
     const { deal, property } = await dealWithCandidate('seller');
     await expect(offers.make(broker.agencyId, { opportunity_id: deal.id, property_id: property.id, amount: 1000 })).rejects.toEqual(

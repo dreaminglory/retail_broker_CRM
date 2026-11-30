@@ -22,6 +22,7 @@ import { offerRows, pendingOffer, type OfferRow } from "@/domain/offers/chain";
 import type { OfferDecision, OfferStatus, OfferWithListing } from "@/domain/offers/types";
 import { cn } from "@/lib/utils";
 import { OfferDialog, type OfferDialogProperty } from "./offer-dialog";
+import { DepositDialog } from "./deposit-dialog";
 
 type OfferChainProps = {
   opportunityId: string;
@@ -34,6 +35,8 @@ type OfferChainProps = {
   editable: boolean;
   /** The open listing that fits the deal, for a new offer; null: no offer can be made. */
   listing: { price: number; offer_type: "sale" | "rent" } | null;
+  /** Owners and managers correct a deposit field already set (AD-074). */
+  canCorrectDeposit?: boolean;
 };
 
 const STATUS_VARIANT: Record<OfferStatus, "default" | "secondary" | "outline" | "destructive"> = {
@@ -45,7 +48,7 @@ const STATUS_VARIANT: Record<OfferStatus, "default" | "secondary" | "outline" | 
 };
 
 /** One link's offer chain on the buyer or tenant deal, with the actions on its pending offer (FR-OFF-01…03). */
-export function OfferChain({ opportunityId, property, offers, today, editable, listing }: OfferChainProps) {
+export function OfferChain({ opportunityId, property, offers, today, editable, listing, canCorrectDeposit = false }: OfferChainProps) {
   const t = useTranslations("Offers");
   const router = useRouter();
   const [confirming, setConfirming] = useState<{ offerId: string; decision: OfferDecision } | null>(null);
@@ -100,6 +103,11 @@ export function OfferChain({ opportunityId, property, offers, today, editable, l
                   </Button>
                 </div>
               )}
+              {editable && row.offer.status === "accepted" && row.offer.offer_type === "sale" && (
+                <div className="pt-1">
+                  <DepositDialog offer={row.offer} label={property.label} today={today} canCorrect={canCorrectDeposit} />
+                </div>
+              )}
             </OfferLine>
           ))}
         </ul>
@@ -134,6 +142,8 @@ export function OfferLine({ row, children }: { row: OfferRow; children?: React.R
   const format = useFormatter();
   const { offer } = row;
   const eur = (value: number) => format.number(value, { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+  // A date key (YYYY-MM-DD) as "28 ноември", read as that calendar day.
+  const day = (key: string) => format.dateTime(new Date(`${key}T12:00:00Z`), { day: "numeric", month: "long", timeZone: "UTC" });
   const signed = (value: number) => format.number(value, { style: "currency", currency: "EUR", maximumFractionDigits: 0, signDisplay: "exceptZero" });
 
   return (
@@ -160,6 +170,17 @@ export function OfferLine({ row, children }: { row: OfferRow; children?: React.R
         )}
       </div>
       {offer.conditions && <p className="mt-0.5 text-foreground [overflow-wrap:anywhere]">{offer.conditions}</p>}
+      {offer.deposit_amount !== null && offer.deposit_paid_on && (
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Badge variant="secondary" className="border-transparent bg-highlight text-ink">
+            {t("deposit.chip", { amount: eur(offer.deposit_amount) })}
+          </Badge>
+          <span className="text-muted-foreground">{t("deposit.paidOnDate", { date: day(offer.deposit_paid_on) })}</span>
+          <span className="text-muted-foreground">
+            {offer.preliminary_contract_on ? t("deposit.contractOnDate", { date: day(offer.preliminary_contract_on) }) : t("deposit.noContract")}
+          </span>
+        </p>
+      )}
       {children}
     </li>
   );

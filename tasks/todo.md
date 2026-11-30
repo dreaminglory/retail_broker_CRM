@@ -300,14 +300,14 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
   done when paid, as in `deal.png`.
 
 **Acceptance criteria:**
-- [ ] Recording a €5,000 deposit sets the listing `reserved`; a rent offer or a pending offer can't take one (AC-6, part)
-- [ ] A broker can't change a deposit field once set; a manager can
-- [ ] Both locales, 1280 and 390 px
+- [x] Recording a €5,000 deposit sets the listing `reserved`; a rent offer or a pending offer can't take one (AC-6, part)
+- [x] A broker can't change a deposit field once set; a manager can
+- [x] Both locales, 1280 and 390 px
 
 **Verification:**
-- [ ] `npm run test:db` (`112-offers.sql`: deposit checks, reserve, the column guard per role)
-- [ ] `npx vitest run src/domain/offers`
-- [ ] Browser: the deposit on the deal page
+- [x] `npm run test:db` (`112-offers.sql`: deposit checks, reserve, the column guard per role)
+- [x] `npx vitest run src/domain/offers`
+- [x] Browser: the deposit on the deal page
 
 **Dependencies:** Task 8
 **Files likely touched:** `supabase/migrations/*_offer_deposit.sql`, `supabase/tests/database/112-offers.sql`, `src/domain/offers/{service,validation}.ts`, `src/components/domain/offers/deposit-dialog.tsx`, `src/components/domain/opportunities/stage-path.tsx`, `messages/{bg,en}.json`

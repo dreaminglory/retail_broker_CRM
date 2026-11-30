@@ -89,6 +89,8 @@ export function auditEventTitle(t: Translator, event: AuditEvent): string {
     }
     case "offer":
       return t(`events.offer.${event.event}`, { code: code(event.code) });
+    case "offerDeposit":
+      return t(`events.offerDeposit.${event.event}`, { code: code(event.code) });
     default:
       return t("events.systemUpdate");
   }
@@ -271,6 +273,27 @@ export function AuditEventBody({ event, data, showDeal }: { event: AuditEvent; d
           </div>
         </div>
       );
+    case "offerDeposit": {
+      // A date key read as that calendar day.
+      const day = (key: string) => format.dateTime(new Date(`${key}T12:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
+      return (
+        <div className="space-y-1">
+          {data.opportunity && (
+            <Link href={`/opportunities/${data.opportunity.id}`} className="font-medium text-foreground underline-offset-2 hover:underline">
+              {t("onDeal", { title: data.opportunity.title })}
+            </Link>
+          )}
+          {!showDeal && event.propertyId && (
+            <Link href={`/properties/${event.propertyId}`} className="block font-mono text-foreground underline-offset-2 hover:underline">
+              {code(event.code)}
+            </Link>
+          )}
+          <p className="font-medium tabular-nums text-foreground">{price(event.depositAmount, "sale")}</p>
+          {event.paidOn && <p className="text-sm">{t("depositPaidOn", { date: day(event.paidOn) })}</p>}
+          {event.contractOn && <p className="text-sm">{t("depositContractOn", { date: day(event.contractOn) })}</p>}
+        </div>
+      );
+    }
     default:
       return null;
   }

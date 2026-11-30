@@ -19,14 +19,14 @@ export const OFFER_CONDITIONS_MAX = 1000;
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
+const isDateKey = (value: string) => DATE_KEY.test(value) && addDaysToKey(value, 0) === value;
+
 /** A real calendar date or none: addDaysToKey round-trips only valid ones. */
 const validUntil = z
   .string()
   .nullish()
   .transform((value) => (value ? value : null))
-  .refine((value) => value === null || (DATE_KEY.test(value) && addDaysToKey(value, 0) === value), {
-    message: 'validation.offer_valid_until',
-  });
+  .refine((value) => value === null || isDateKey(value), { message: 'validation.offer_valid_until' });
 
 /** A first offer (`parent_id` null) or a counter to the pending `parent_id` (FR-OFF-01, FR-OFF-02). */
 export const makeOfferSchema = z.object({
@@ -52,3 +52,17 @@ export const decideOfferSchema = z.object({
 });
 
 export type DecideOfferInput = z.input<typeof decideOfferSchema>;
+
+/** The deposit on an accepted sale offer (FR-OFF-04): amount and paid date; the contract date can follow. */
+export const recordDepositSchema = z.object({
+  offer_id: z.string().uuid(),
+  deposit_amount: moneySchema(OFFER_MAX_AMOUNT),
+  deposit_paid_on: z.string({ required_error: 'validation.deposit_paid_on' }).refine(isDateKey, { message: 'validation.deposit_paid_on' }),
+  preliminary_contract_on: z
+    .string()
+    .nullish()
+    .transform((value) => (value ? value : null))
+    .refine((value) => value === null || isDateKey(value), { message: 'validation.offer_valid_until' }),
+});
+
+export type RecordDepositInput = z.input<typeof recordDepositSchema>;

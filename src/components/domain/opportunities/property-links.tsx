@@ -52,6 +52,8 @@ export type DealOffers = {
   today: string;
   /** An open deal: offers can be made and decided. */
   editable: boolean;
+  /** Owners and managers correct a deposit field already set. */
+  canCorrectDeposit?: boolean;
 };
 
 const initialState: ActionResult = { success: false, error: "" };
@@ -128,6 +130,7 @@ export function PropertyLinks({ opportunityId, links, viewing, viewings, brokers
                       today={offers.today}
                       editable={offers.editable && link.status !== "rejected"}
                       listing={link.open_listings.find((listing) => listing.offer_type === offers.offerType) ?? null}
+                      canCorrectDeposit={offers.canCorrectDeposit}
                     />
                   )}
                 </div>

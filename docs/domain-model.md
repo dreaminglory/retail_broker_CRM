@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 97th migration
-(`20261130000006_offers.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 98th migration
+(`20261130000007_offer_deposit.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -751,8 +751,8 @@ erDiagram
 
 ### 2.12 Property deals
 
-`spec/property-deals.md`, AD-073…075. **Being built** (module `property-deals`): viewings and offers so far;
-the deposit and mandates land with their migrations.
+`spec/property-deals.md`, AD-073…075. **Being built** (module `property-deals`): viewings, offers and the deposit so
+far; mandates land with their migration.
 
 ```mermaid
 erDiagram
@@ -790,6 +790,9 @@ erDiagram
     text conditions "0-1,000"
     text status "pending | accepted | rejected | withdrawn | countered"
     timestamptz decided_at "set exactly when the status left pending"
+    numeric deposit_amount "EUR > 0; accepted sale offers only; set with deposit_paid_on"
+    date deposit_paid_on "the day the deposit was paid"
+    date preliminary_contract_on "the предварителен договор; only after a deposit"
   }
 ```
 
@@ -831,6 +834,14 @@ erDiagram
   `metadata.opportunity_id`), the property (by `metadata.property_id`) and the seller deal (by its
   subject's `metadata.property_id`): the parent's `countered` row is hidden, since the counter's
   `created` row tells it (`hiddenOnTimeline`).
+- **The deposit (капаро, FR-OFF-04)** is three fields on an accepted sale offer, written by
+  `record_deposit` (`SECURITY INVOKER`, the `app.offer_write` flag): the amount with its paid date,
+  and the preliminary contract date, then or later (a NULL keeps the saved one). Recording it sets
+  an `active` listing `reserved` (the listing audit records it). Each save is one `offer` audit row
+  (`field_name = 'deposit'`, the three values in metadata, `first` on the first save), shown as
+  "Капаро" on the deal, property and seller deal timelines. A buyer deal's path adds a Капаро
+  milestone after the agency's open stages and before the closing stage: done once one of its
+  offers has a paid deposit (`withDepositStep`; not a stage, so the stage doesn't move).
 - **Audit:** `audit_viewing_changes` writes `viewing` rows (created, `scheduled_at`, assignment
   with names, status with interest, feedback and reason); `metadata` holds the deal and the
   property, so the property timeline reads them through `metadata.property_id` and the deal
@@ -1239,6 +1250,7 @@ The "Enforced by" column tells you which layer to change and test.
 | F2 | Offers are on open (`active` or `nurture`) buyer or tenant deals only, on a candidate link the deal hasn't rejected, on the property's `active` or `reserved` listing whose type fits the deal; a first offer is the client's, and a counter answers a pending offer on the same link from the other side, setting it `countered` | RPC `make_offer` (`errors.offer.*`), trigger `trg_guard_offer_write` (only the RPCs write) + `112-offers.sql` |
 | F3 | An offer moves only from `pending`; a decided offer is read-only and `decided_at` is set exactly when it leaves `pending`; only the status changes after insert | trigger `trg_guard_offer_write` (`errors.offer.decided`, `errors.offer.through_rpc`), `CHECK offers_decided_at`, column grants + `112-offers.sql` |
 | F4 | Making an offer moves its link `candidate \| viewed → offered`, never backwards; accepting one sets the link `selected`, refused while another link of the deal is `selected` (L7, `errors.offer.other_selected`); neither moves the deal's stage or status | RPCs `make_offer`, `decide_offer` (row lock on the deal) + `112-offers.sql` |
+| F6 | Only an accepted offer on a `sale` listing holds a deposit; the amount (> 0) and its paid date are set together; a contract date needs a deposit; a member sets each deposit field once, an owner or manager corrects it; nothing else on a decided offer changes (`errors.offer.deposit_*`) | `CHECK`s `offers_deposit_paid_together`, `offers_contract_after_deposit`, `offers_deposit_when_accepted`, trigger `trg_guard_offer_write`, RPC `record_deposit`, column grants + `112-offers.sql`; `recordDepositSchema` + `validation.test.ts` |
 | F5 | Any member reads the agency's offers and writes them through the RPCs; only owners and managers delete them, and a deleted offer takes its counters | RLS on `offers`, FK `fk_offers_parent` (`CASCADE`) + `112-offers.sql` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |

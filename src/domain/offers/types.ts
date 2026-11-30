@@ -30,6 +30,11 @@ export type Offer = {
   conditions: string | null;
   status: OfferStatus;
   decided_at: string | null;
+  /** The deposit (капаро) on an accepted sale offer, EUR; set with `deposit_paid_on` (AD-074). */
+  deposit_amount: number | null;
+  deposit_paid_on: string | null;
+  /** The предварителен договор; can be added after the deposit. */
+  preliminary_contract_on: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;

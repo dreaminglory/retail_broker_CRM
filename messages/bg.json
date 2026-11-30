@@ -75,7 +75,12 @@
       "decision": "Офертата се приема, отказва или оттегля.",
       "decided": "По тази оферта вече има решение.",
       "other_selected": "За тази сделка вече е избран друг имот.",
-      "through_rpc": "Офертите се променят само чрез действията им."
+      "through_rpc": "Офертите се променят само чрез действията им.",
+      "deposit_not_accepted": "Капаро се записва само по приета оферта.",
+      "deposit_rent": "По оферта за наем не се записва капаро.",
+      "deposit_amount": "Въведете капаро над нула.",
+      "deposit_paid_on": "Въведете деня, в който е платено капарото.",
+      "deposit_locked": "Само собственик или мениджър може да промени вече записано поле на капарото."
     }
   },
   "validation": {
@@ -137,7 +142,8 @@
     "viewing_feedback_too_long": "Обратната връзка е до 2000 знака.",
     "viewing_reason_too_long": "Причината е до 500 знака.",
     "offer_valid_until": "Въведете валидна дата.",
-    "offer_conditions_too_long": "До 1000 знака."
+    "offer_conditions_too_long": "До 1000 знака.",
+    "deposit_paid_on": "Въведете деня, в който е платено капарото."
   },
   "ErrorPage": {
     "title": "Страницата не можа да се зареди",
@@ -1555,6 +1561,10 @@
         "accepted": "Приета оферта за {code}",
         "rejected": "Отказана оферта за {code}",
         "withdrawn": "Оттеглена оферта за {code}"
+      },
+      "offerDeposit": {
+        "recorded": "Капаро за {code}",
+        "changed": "Капарото за {code} е променено"
       }
     },
     "outcomeLabel": "Резултат",
@@ -1642,7 +1652,9 @@
     },
     "viewingBroker": "Брокер: {name}",
     "viewingInterest": "Интерес: {interest}",
-    "viewingCancelReason": "Причина: {reason}"
+    "viewingCancelReason": "Причина: {reason}",
+    "depositPaidOn": "Платено {date}",
+    "depositContractOn": "Предварителен договор {date}"
   },
   "NoteCard": {
     "teamMember": "Член на екипа",
@@ -2870,6 +2882,23 @@
     "validUntilDate": "валидна до {date}",
     "chip": "Оферта {amount}",
     "sectionTitle": "Оферти",
-    "onDeal": "Оферти по {title}"
+    "onDeal": "Оферти по {title}",
+    "deposit": {
+      "step": "Капаро",
+      "record": "Капаро",
+      "addContract": "Добави дата на договора",
+      "edit": "Редактирай капарото",
+      "title": "Капаро",
+      "saved": "Капарото е записано",
+      "amount": "Капаро, EUR",
+      "paidOn": "Платено на",
+      "contractOn": "Предварителен договор",
+      "contractLater": "Още не е подписан",
+      "submit": "Запиши капарото",
+      "chip": "Капаро {amount}",
+      "paidOnDate": "платено {date}",
+      "contractOnDate": "предварителен договор {date}",
+      "noContract": "още без предварителен договор"
+    }
   }
 }

@@ -1,6 +1,6 @@
 -- spec: property-deals (AD-074). Offers: schema, RLS, make_offer, decide_offer, the guard and audit.
 BEGIN;
-SELECT plan(43);
+SELECT plan(58);
 
 -- Setup as the superuser. Ids: 112 + kind + n.
 --   users     ...112000000001 broker A, ...02 manager A, ...03 broker B
@@ -271,6 +271,74 @@ SELECT is(
    WHERE entity_type = 'offer' AND entity_id = current_setting('test.o2')::uuid AND action = 'created'),
   current_setting('test.o1'), 'a counter''s audit row names the offer it answers'
 );
+
+-- ── Task 10: the deposit (AC-6, part) ────────────────────────────────────────
+
+SELECT lives_ok(
+  format($$ SELECT record_deposit(%L, 5000, current_date - 1, NULL) $$, current_setting('test.o3')),
+  'a broker records a €5,000 deposit on the accepted sale offer'
+);
+SELECT results_eq(
+  $$ SELECT deposit_amount, deposit_paid_on = current_date - 1, preliminary_contract_on FROM offers WHERE id = current_setting('test.o3')::uuid $$,
+  $$ VALUES (5000.00::numeric(12,2), true, NULL::date) $$,
+  'the deposit and its date are on the offer; the contract date can come later'
+);
+SELECT is(
+  (SELECT status FROM listings WHERE property_id = '00000000-0000-0000-0000-112400000001' AND offer_type = 'sale'),
+  'reserved', 'the deposit reserves the active listing'
+);
+SELECT is(
+  (SELECT count(*)::int FROM audit_log WHERE entity_type = 'offer' AND entity_id = current_setting('test.o3')::uuid AND field_name = 'deposit'),
+  1, 'the deposit is one audit row on the offer'
+);
+SELECT lives_ok(
+  format($$ SELECT record_deposit(%L, 5000, current_date - 1, current_date + 10) $$, current_setting('test.o3')),
+  'the broker adds the preliminary contract date later'
+);
+SELECT throws_ok(
+  format($$ SELECT record_deposit(%L, 5500, current_date - 1, current_date + 10) $$, current_setting('test.o3')),
+  'P0001', 'errors.offer.deposit_locked', 'a broker can''t change the deposit once set'
+);
+SELECT throws_ok(
+  format($$ SELECT record_deposit(%L, 5000, current_date - 1, current_date + 11) $$, current_setting('test.o3')),
+  'P0001', 'errors.offer.deposit_locked', 'nor the contract date once set'
+);
+SELECT throws_ok(
+  $$ UPDATE offers SET deposit_amount = 1 WHERE id = current_setting('test.o3')::uuid $$,
+  'P0001', 'errors.offer.through_rpc', 'a direct deposit update is refused'
+);
+SELECT throws_ok(
+  format($$ SELECT record_deposit(%L, 5000, current_date, NULL) $$, current_setting('test.o4')),
+  'P0001', 'errors.offer.deposit_not_accepted', 'a rejected offer takes no deposit'
+);
+SELECT lives_ok(
+  format($$ SELECT decide_offer(%L, 'accepted') $$, current_setting('test.o6')),
+  'the tenant accepts the rent offer'
+);
+SELECT throws_ok(
+  format($$ SELECT record_deposit(%L, 650, current_date, NULL) $$, current_setting('test.o6')),
+  'P0001', 'errors.offer.deposit_rent', 'a rent offer takes no deposit (A3)'
+);
+SELECT throws_ok(
+  format($$ SELECT record_deposit(%L, 5000, NULL, NULL) $$, current_setting('test.o3')),
+  'P0001', 'errors.offer.deposit_paid_on', 'the deposit needs its paid date'
+);
+SELECT throws_ok(
+  format($$ SELECT record_deposit(%L, 0, current_date, NULL) $$, current_setting('test.o3')),
+  'P0001', 'errors.offer.deposit_amount', 'the deposit is above zero'
+);
+
+SELECT pg_temp.act_as('112000000002');
+SELECT lives_ok(
+  format($$ SELECT record_deposit(%L, 6000, current_date - 2, current_date + 12) $$, current_setting('test.o3')),
+  'a manager corrects the deposit'
+);
+SELECT results_eq(
+  $$ SELECT deposit_amount, deposit_paid_on = current_date - 2, preliminary_contract_on = current_date + 12 FROM offers WHERE id = current_setting('test.o3')::uuid $$,
+  $$ VALUES (6000.00::numeric(12,2), true, true) $$,
+  'the correction is saved'
+);
+SELECT pg_temp.act_as('112000000001');
 
 -- ── AC-10: RLS ───────────────────────────────────────────────────────────────
 

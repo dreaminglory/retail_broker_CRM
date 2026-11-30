@@ -97,6 +97,8 @@ interface OpportunityDetailClientProps {
   offers?: OfferWithListing[];
   /** A seller or landlord deal's subject property offers, read-only. */
   subjectOffers?: OfferOnProperty[];
+  /** Owners and managers correct a deposit field already set (AD-074). */
+  canCorrectDeposit?: boolean;
 }
 
 export function OpportunityDetailClient({
@@ -118,6 +120,7 @@ export function OpportunityDetailClient({
   viewings = [],
   offers = [],
   subjectOffers = [],
+  canCorrectDeposit = false,
 }: OpportunityDetailClientProps) {
   const t = useTranslations("OpportunityDetail");
   const getStageName = useStageTranslation();
@@ -355,7 +358,13 @@ export function OpportunityDetailClient({
                 <h2 id={`${tabsId}-path-title`} className="mb-5 text-label uppercase text-muted-foreground">
                   {t("tabs.path")}
                 </h2>
-                <StagePath stages={stages} currentStageId={opportunity.stage_id} label={t("tabs.path")} />
+                <StagePath
+                  stages={stages}
+                  currentStageId={opportunity.stage_id}
+                  label={t("tabs.path")}
+                  // Капаро on a buyer deal (deal.png): done once an accepted offer's deposit is paid.
+                  deposit={opportunity.type === "buyer" ? { paid: offers.some((offer) => offer.deposit_paid_on !== null) } : undefined}
+                />
               </section>
 
               <TaskList
@@ -429,6 +438,7 @@ export function OpportunityDetailClient({
                       offerType: opportunity.type === "tenant" ? "rent" : "sale",
                       today,
                       editable: opportunity.status === "active" || opportunity.status === "nurture",
+                      canCorrectDeposit,
                     }}
                   />
                 </>

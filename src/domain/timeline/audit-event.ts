@@ -61,6 +61,16 @@ export type AuditEvent =
       side: string | null;
       amount: number | null;
     }
+  | {
+      kind: 'offerDeposit';
+      /** The first save, or a later one (the contract date added, or a correction). */
+      event: 'recorded' | 'changed';
+      propertyId: string | null;
+      code: number | null;
+      depositAmount: number | null;
+      paidOn: string | null;
+      contractOn: string | null;
+    }
   | { kind: 'other' };
 
 /** What happened to an offer (AD-074). A counter-offer is the new offer's `created` row. */
@@ -200,6 +210,17 @@ function describeOffer(row: AuditLogEntry, meta: Record<string, unknown>): Audit
     side: text(meta.side),
     amount: num(meta.amount),
   };
+  if (row.field_name === 'deposit') {
+    return {
+      kind: 'offerDeposit',
+      event: meta.first === true ? 'recorded' : 'changed',
+      propertyId: base.propertyId,
+      code: base.code,
+      depositAmount: num(meta.deposit_amount),
+      paidOn: text(meta.deposit_paid_on),
+      contractOn: text(meta.preliminary_contract_on),
+    };
+  }
   if (row.action === 'created') return { ...base, event: text(meta.parent_id) ? 'countered' : 'made' };
   if (row.action === 'status_change' && row.new_value && OFFER_DECISIONS.includes(row.new_value)) {
     return { ...base, event: row.new_value as OfferAuditEvent };

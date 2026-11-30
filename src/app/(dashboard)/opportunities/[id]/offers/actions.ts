@@ -4,7 +4,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { OfferService } from '@/domain/offers/service';
-import { decideOfferSchema, makeOfferSchema, type DecideOfferInput } from '@/domain/offers/validation';
+import { decideOfferSchema, makeOfferSchema, recordDepositSchema, type DecideOfferInput } from '@/domain/offers/validation';
 import { getAuthContext, toActionError, type ActionResult } from '@/lib/actions';
 
 /** The buyer deal, the property and every seller deal whose subject the property is. */
@@ -47,6 +47,29 @@ export async function decideOfferAction(input: DecideOfferInput): Promise<Action
     const service = new OfferService(ctx.supabase);
     const offer = await service.decide(ctx.agencyId, parsed.data);
     await revalidateOffer(service, ctx.agencyId, offer);
+    return { success: true, data: undefined };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+/** The deposit and the preliminary contract date on an accepted sale offer (FR-OFF-04). */
+export async function recordDepositAction(_prevState: ActionResult, formData: FormData): Promise<ActionResult> {
+  try {
+    const ctx = await getAuthContext();
+    const parsed = recordDepositSchema.safeParse({
+      offer_id: formData.get('offer_id'),
+      deposit_amount: formData.get('deposit_amount') ?? '',
+      deposit_paid_on: formData.get('deposit_paid_on') ?? '',
+      preliminary_contract_on: formData.get('preliminary_contract_on') || null,
+    });
+    if (!parsed.success) return toActionError(parsed.error);
+
+    const service = new OfferService(ctx.supabase);
+    const offer = await service.recordDeposit(ctx.agencyId, parsed.data);
+    // The listing may now be reserved: the property page and the lists that show it.
+    await revalidateOffer(service, ctx.agencyId, offer);
+    revalidatePath('/properties');
     return { success: true, data: undefined };
   } catch (error) {
     return toActionError(error);

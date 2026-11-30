@@ -3,8 +3,9 @@ import { DomainError } from '@/lib/errors';
 import type { OfferType } from '@/domain/listings/types';
 import type { Offer, OfferOnProperty, OfferWithListing } from './types';
 
-type OfferRow = Omit<Offer, 'amount'> & {
+type OfferRow = Omit<Offer, 'amount' | 'deposit_amount'> & {
   amount: number | string;
+  deposit_amount: number | string | null;
   listing: { offer_type: OfferType; price: number | string } | null;
 };
 
@@ -16,6 +17,7 @@ function toOffer({ listing, ...row }: OfferRow): OfferWithListing {
   return {
     ...row,
     amount: Number(row.amount),
+    deposit_amount: row.deposit_amount === null || row.deposit_amount === undefined ? null : Number(row.deposit_amount),
     offer_type: listing?.offer_type ?? 'sale',
     listing_price: Number(listing?.price ?? 0),
   };

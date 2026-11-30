@@ -22,6 +22,7 @@ import { DEAL_MATCH_KEYS, matchBaseParams, parseMatchView } from "@/components/d
 import type { Locale } from "@/i18n/config";
 import { ViewingService } from "@/domain/viewings/service";
 import { OfferService } from "@/domain/offers/service";
+import { CONFIG_ROLES, hasRole } from "@/lib/roles";
 import type { DealViewingContext } from "@/components/domain/viewings/schedule-viewing-dialog";
 import { OpportunityDetailClient } from "./opportunity-detail-client";
 import { DEAL_TABS } from "./deal-tabs";
@@ -182,6 +183,7 @@ export default async function OpportunityDetailPage({
           viewings={viewings}
           offers={offers}
           subjectOffers={subjectOffers}
+          canCorrectDeposit={hasRole(membership?.role, CONFIG_ROLES)}
           requirement={requirement}
           initialTab={parseChoice(query.tab, DEAL_TABS, "path")}
           matchesSection={

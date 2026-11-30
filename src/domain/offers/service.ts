@@ -2,7 +2,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/errors';
 import { OfferRepository } from './repository';
 import type { OfferOnProperty, OfferWithListing } from './types';
-import { decideOfferSchema, makeOfferSchema, type DecideOfferInput, type MakeOfferInput } from './validation';
+import {
+  decideOfferSchema,
+  makeOfferSchema,
+  recordDepositSchema,
+  type DecideOfferInput,
+  type MakeOfferInput,
+  type RecordDepositInput,
+} from './validation';
 
 /** A key the offer RPCs raise (`errors.offer.pending_exists`, `errors.not_found`). */
 const I18N_KEY = /^[a-z]+(\.[a-z_]+)+$/i;
@@ -53,6 +60,23 @@ export class OfferService {
     const parsed = decideOfferSchema.parse(input);
     await this.require(parsed.offer_id, agencyId);
     const { error } = await this.db.rpc('decide_offer', { p_offer_id: parsed.offer_id, p_decision: parsed.decision });
+    if (error) throw offerWriteFailure(error);
+    return this.require(parsed.offer_id, agencyId);
+  }
+
+  /**
+   * Records or corrects the deposit of an accepted sale offer (FR-OFF-04): `record_deposit` sets it
+   * and reserves an active listing. A member sets each field once; an owner or manager corrects it.
+   */
+  async recordDeposit(agencyId: string, input: RecordDepositInput): Promise<OfferWithListing> {
+    const parsed = recordDepositSchema.parse(input);
+    await this.require(parsed.offer_id, agencyId);
+    const { error } = await this.db.rpc('record_deposit', {
+      p_offer_id: parsed.offer_id,
+      p_amount: parsed.deposit_amount,
+      p_paid_on: parsed.deposit_paid_on,
+      p_contract_on: parsed.preliminary_contract_on,
+    });
     if (error) throw offerWriteFailure(error);
     return this.require(parsed.offer_id, agencyId);
   }
