@@ -68,9 +68,9 @@ describeServices('Property import against the local stack', () => {
       const { data: profile } = await owner.db.from('profiles').select('email').eq('id', broker.userId).single();
       const rows = [
         row({ Тип: 'двустаен', Град: 'София', Квартал: 'Лозенец', Площ: '68', Цена: '185 000', Брокер: profile!.email }),
-        row({ Тип: 'тристаен', Град: 'гр. София', Квартал: 'Витоша', Площ: '92,5', Цена: '€240,000' }),
-        row({ Тип: 'студио', Град: 'Sofia', Квартал: 'витоша', Площ: '35', Наем: '600' }),
-        row({ Тип: 'гараж', Град: 'София', Квартал: 'ВИТОША ', Площ: '18', Наем: '1 200 лв.' }),
+        row({ Тип: 'тристаен', Град: 'гр. София', Квартал: 'Т3 Витоша', Площ: '92,5', Цена: '€240,000' }),
+        row({ Тип: 'студио', Град: 'Sofia', Квартал: 'т3 витоша', Площ: '35', Наем: '600' }),
+        row({ Тип: 'гараж', Град: 'София', Квартал: 'Т3 ВИТОША ', Площ: '18', Наем: '1 200 лв.' }),
         row({ Тип: 'къща', Град: 'с. Лозен', Община: 'Столична', Площ: '160', Цена: '320000', Статус: 'резервирана' }),
         row({ Тип: 'гараж', Град: '44077', Площ: '20', Цена: '25000' }),
         row({ Тип: 'мезонет', Град: 'Пловдив', Квартал: 'Кършияка', Площ: '140', Етаж: '5' }),
@@ -90,8 +90,9 @@ describeServices('Property import against the local stack', () => {
       expect(n[0].listings).toEqual([expect.objectContaining({ offer_type: 'sale', price: 185000, status: 'active' })]);
       expect(n[1].property.assigned_to).toBe(owner.userId);
 
-      // Three spellings of an unknown "Витоша" share one new area.
-      const vitosha = { settlement_id: sofiaId, name: 'Витоша', key: areaKey(sofiaId, 'Витоша') };
+      // Three spellings of an unknown area share one new area. Not plain "Витоша": the fixtures suite
+      // creates that one in the same agency while this suite runs.
+      const vitosha = { settlement_id: sofiaId, name: 'Т3 Витоша', key: areaKey(sofiaId, 'Т3 Витоша') };
       expect(n[1].new_area).toEqual(vitosha);
       expect(n[2].new_area?.key).toBe(vitosha.key);
       expect(n[3].new_area?.key).toBe(vitosha.key);
