@@ -22,7 +22,17 @@ const assignedToSchema = z.union([z.literal('me'), z.literal('unassigned'), uuid
 
 const searchSchema = z.string().trim().max(200);
 
-export const opportunityListSortSchema = z.enum(['created_desc', 'last_touch_asc', 'next_action_asc']);
+export const opportunityListSortSchema = z.enum([
+  'created_desc',
+  'last_touch_asc',
+  'next_action_asc',
+  // property-deals Task 14: oldest first, each only with its key (the SQL ignores it otherwise).
+  'viewing_due_asc',
+  'offer_pending_asc',
+]);
+
+/** The sorts that need a key: without it the SQL falls back to newest first. */
+const SORT_NEEDS_KEY = { viewing_due_asc: 'viewing_feedback_due', offer_pending_asc: 'offer_pending' } as const;
 export const inquiryListSortSchema = z.enum(['received_asc', 'received_desc']);
 
 export const opportunityListFilterSchema = z
@@ -36,10 +46,17 @@ export const opportunityListFilterSchema = z
     next_action: nextActionStateSchema.optional(),
     no_touch_days: z.number().int().min(1).max(3650).optional(),
     has_new_matches: z.boolean().optional(),
+    // property-deals (FR-VIE-05, FR-OFF-06): a viewing past its time still `scheduled`; a `pending` offer.
+    viewing_feedback_due: z.boolean().optional(),
+    offer_pending: z.boolean().optional(),
     search: searchSchema.optional(),
     sort: opportunityListSortSchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((filter, ctx) => {
+    const key = filter.sort && filter.sort in SORT_NEEDS_KEY ? SORT_NEEDS_KEY[filter.sort as keyof typeof SORT_NEEDS_KEY] : null;
+    if (key && filter[key] !== true) ctx.addIssue({ code: 'custom', path: ['sort'], message: 'errors.validation' });
+  });
 
 export const inquiryListFilterSchema = z
   .object({

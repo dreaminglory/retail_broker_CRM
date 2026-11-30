@@ -13,7 +13,7 @@ import {
 import { inquiryListFilterSchema, opportunityListFilterSchema } from './validation';
 
 describe('BUILT_IN_LISTS', () => {
-  it('holds the nine lists of the spec, in its order', () => {
+  it('holds the eleven lists of the specs, in their order', () => {
     expect(BUILT_IN_LISTS.map((l) => l.id)).toEqual([
       'no-next-action',
       'overdue',
@@ -21,6 +21,8 @@ describe('BUILT_IN_LISTS', () => {
       'hot-no-touch',
       'sellers-need-update',
       'new-matches',
+      'viewings-no-feedback',
+      'offers-pending',
       'unassigned-deals',
       'new-inquiries',
       'unassigned-inquiries',
@@ -52,6 +54,15 @@ describe('BUILT_IN_LISTS', () => {
       sort: 'last_touch_asc',
     });
     expect(findBuiltInList('overdue')!.filter.sort).toBe('next_action_asc');
+    // property-deals FR-VIE-05, FR-OFF-06: the broker's own, oldest first.
+    expect(findBuiltInList('viewings-no-feedback')).toMatchObject({
+      scope: 'mine',
+      filter: { status: ['active'], viewing_feedback_due: true, sort: 'viewing_due_asc' },
+    });
+    expect(findBuiltInList('offers-pending')).toMatchObject({
+      scope: 'mine',
+      filter: { status: ['active'], offer_pending: true, sort: 'offer_pending_asc' },
+    });
     expect(findBuiltInList('new-inquiries')!.filter).toEqual({ status: ['new'], sort: 'received_asc' });
   });
 
@@ -86,12 +97,12 @@ describe('scope by role (rule 1, AD-044)', () => {
     }
   });
 
-  it('a broker sees seven lists, without the unassigned ones; a manager sees nine', () => {
-    expect(visibleBuiltInLists('broker')).toHaveLength(7);
+  it('a broker sees nine lists, without the unassigned ones; a manager sees eleven', () => {
+    expect(visibleBuiltInLists('broker')).toHaveLength(9);
     expect(visibleBuiltInLists('broker').some((l) => l.scope === 'agency-only')).toBe(false);
-    expect(visibleBuiltInLists('manager')).toHaveLength(9);
-    expect(visibleBuiltInLists('owner')).toHaveLength(9);
-    expect(visibleBuiltInLists('unknown')).toHaveLength(7);
+    expect(visibleBuiltInLists('manager')).toHaveLength(11);
+    expect(visibleBuiltInLists('owner')).toHaveLength(11);
+    expect(visibleBuiltInLists('unknown')).toHaveLength(9);
   });
 });
 

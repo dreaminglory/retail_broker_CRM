@@ -1511,7 +1511,11 @@
       "anyTouch": "Any last touch",
       "untouchedDays": "No touch for {days, plural, one {# day} other {# days}}",
       "anyMatches": "Any matches",
-      "newMatches": "Has new matches"
+      "newMatches": "Has new matches",
+      "anyViewings": "Any viewings",
+      "viewingsFeedback": "Viewings without feedback",
+      "anyOffers": "Any offers",
+      "offersPending": "Offers awaiting an answer"
     }
   },
   "OpportunityDetail": {
@@ -2456,6 +2460,8 @@
       "hotNoTouch": "Hot, no recent contact",
       "sellersNeedUpdate": "Sellers to update",
       "newMatches": "Buyers with new matches",
+      "viewingsNoFeedback": "Viewings without feedback",
+      "offersPending": "Offers awaiting an answer",
       "unassignedDeals": "Unassigned deals",
       "newInquiries": "New inquiries",
       "unassignedInquiries": "Unassigned inquiries"

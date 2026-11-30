@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 102nd migration
-(`20261201000002_property_deal_rules.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 103rd migration
+(`20261201000003_smart_list_property_deals.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -629,7 +629,7 @@ erDiagram
   }
 ```
 
-- **`smart_lists` holds custom lists only.** The nine built-in lists are code
+- **`smart_lists` holds custom lists only.** The eleven built-in lists are code
   (`src/domain/smart-lists/built-in.ts`), not rows. Not audited.
 - **Access:** a personal list is seen and changed by its creator only (a manager can't); only an
   owner or manager can insert or update to `shared = true`; a shared list is seen by the agency
@@ -651,8 +651,14 @@ erDiagram
   today | upcoming`; `overdue`/`today` place a deal by `next_action_at`, its earliest pending
   task, so a deal is in one of the two at most), `no_touch_days` (last touch at least N×24 h ago;
   a whole number ≥ 1, any other value matches nothing), `has_new_matches`,
-  `search` (title, `%` and `_` literal), `sort` (`created_desc` | `last_touch_asc` |
-  `next_action_asc`; ties by `id`). Day windows come from `agencies.settings->>'timezone'` (default `Europe/Sofia`) and
+  `viewing_feedback_due` (a `scheduled` viewing whose `scheduled_at` + duration is before now),
+  `offer_pending` (a `pending` offer), `search` (title, `%` and `_` literal), `sort`
+  (`created_desc` | `last_touch_asc` | `next_action_asc` | `viewing_due_asc` (oldest such viewing)
+  | `offer_pending_asc` (oldest pending offer); the last two only with their key, which Zod
+  enforces and the SQL otherwise ignores for `created_desc`; ties by `id`). The two property-deal
+  keys are one aggregate each over the agency's viewings or offers, joined to the deals
+  (`property-deals` Task 14, `114-smart-list-property-deals.sql`); the deal list takes them as
+  `?viewings=feedback` and `?offers=pending`. Day windows come from `agencies.settings->>'timezone'` (default `Europe/Sofia`) and
   match `getTodayWindows`: overdue before now, today from now to the next agency midnight,
   upcoming from that midnight to midnight + 4 calendar days. A page returns `last_touch`,
   `total_count` (the whole list, before paging and before `p_after`) and `sort_key`
@@ -681,8 +687,9 @@ erDiagram
   `assigned_to` (`me | unassigned | user id`), `source_id[]`, `search` (caller name, phone,
   email or subject; `%` and `_` literal), `sort` (`received_desc` default, ties by `id`
   descending | `received_asc`).
-- **App side** (`src/domain/smart-lists/`): `built-in.ts` is the only definition of the nine
-  built-in lists (filters, scope, i18n key); `SmartListService` decides which lists a viewer sees
+- **App side** (`src/domain/smart-lists/`): `built-in.ts` is the only definition of the eleven
+  built-in lists (filters, scope, i18n key; "Огледи без обратна връзка" and "Оферти чакащи
+  отговор" come from `property-deals`); `SmartListService` decides which lists a viewer sees
   and on which scope (brokers always Mine; the two unassigned lists are owner/manager only) and
   asks for every count of the overview in one `smart_list_counts` call per 100 lists. The
   opportunity list page reads through `smart_list_opportunities` too, so a list and its saved

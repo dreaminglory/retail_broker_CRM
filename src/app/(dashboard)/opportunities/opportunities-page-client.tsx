@@ -70,6 +70,9 @@ interface OpportunitiesPageClientProps {
   /** Days as a string, or "all". */
   initialUntouched: string;
   initialMatches: string;
+  /** property-deals Task 14: `feedback` or `all`; `pending` or `all`. */
+  initialViewings: string;
+  initialOffers: string;
   /** The saved list whose filters are being edited, if any. */
   editingList: { id: string; name: string; shownExactly: boolean } | null;
   /** Names of deactivated owners of the rows, by user id (rule 13). */
@@ -95,6 +98,8 @@ export function OpportunitiesPageClient({
   initialNextAction,
   initialUntouched,
   initialMatches,
+  initialViewings,
+  initialOffers,
   editingList,
   deactivatedOwners,
   canBulkEdit,
@@ -408,6 +413,30 @@ export function OpportunitiesPageClient({
           <SelectContent>
             <SelectItem value="all">{t("filters.anyMatches")}</SelectItem>
             <SelectItem value="new">{t("filters.newMatches")}</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Select value={initialViewings} onValueChange={(v) => updateParams({ viewings: (v as string) || "all", page: "" })}>
+          <SelectTrigger className={pill(initialViewings)}>
+            <SelectValue>
+              {(val: string) => (val === "feedback" ? t("filters.viewingsFeedback") : t("filters.anyViewings"))}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("filters.anyViewings")}</SelectItem>
+            <SelectItem value="feedback">{t("filters.viewingsFeedback")}</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Select value={initialOffers} onValueChange={(v) => updateParams({ offers: (v as string) || "all", page: "" })}>
+          <SelectTrigger className={pill(initialOffers)}>
+            <SelectValue>
+              {(val: string) => (val === "pending" ? t("filters.offersPending") : t("filters.anyOffers"))}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("filters.anyOffers")}</SelectItem>
+            <SelectItem value="pending">{t("filters.offersPending")}</SelectItem>
           </SelectContent>
         </Select>
       </div>

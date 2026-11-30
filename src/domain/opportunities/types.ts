@@ -136,6 +136,9 @@ export type OpportunityListOptions = {
   nextAction?: NextActionState;
   noTouchDays?: number;
   hasNewMatches?: boolean;
+  /** property-deals: `?viewings=feedback`, `?offers=pending`. */
+  viewingFeedbackDue?: boolean;
+  offerPending?: boolean;
   limit?: number;
   offset?: number;
 };

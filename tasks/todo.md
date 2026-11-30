@@ -429,14 +429,14 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
     lateral join per row.
 
 **Acceptance criteria:**
-- [ ] AC-9: the past `scheduled` viewing's deal is listed, tomorrow's isn't; pending offers oldest first
-- [ ] Counts on `/lists` match the rows; Mine / Agency toggle works as for the other lists
-- [ ] A saved custom list can't use the new keys in ways the SQL doesn't accept (Zod)
+- [x] AC-9: the past `scheduled` viewing's deal is listed, tomorrow's isn't; pending offers oldest first
+- [x] Counts on `/lists` match the rows; Mine / Agency toggle works as for the other lists
+- [x] A saved custom list can't use the new keys in ways the SQL doesn't accept (Zod)
 
 **Verification:**
-- [ ] `npm run test:db` (the smart-list pgTAP file: the two keys at a fixed `now`)
-- [ ] `npx vitest run src/domain/smart-lists`
-- [ ] Browser: `/lists` against `lists.png`
+- [x] `npm run test:db` (the smart-list pgTAP file: the two keys at a fixed `now`)
+- [x] `npx vitest run src/domain/smart-lists`
+- [x] Browser: `/lists` against `lists.png`
 
 **Dependencies:** Tasks 4, 7
 **Files likely touched:** `supabase/migrations/*_smart_list_property_deals.sql`, `supabase/tests/database/<smart-list file>.sql`, `src/domain/smart-lists/{built-in,types,url-filter,validation}.ts` (+ tests), `messages/{bg,en}.json`

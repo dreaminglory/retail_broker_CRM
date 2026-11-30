@@ -1511,7 +1511,11 @@
       "anyTouch": "Всеки последен контакт",
       "untouchedDays": "Без контакт {days, plural, one {# ден} other {# дни}}",
       "anyMatches": "Всички съвпадения",
-      "newMatches": "С нови съвпадения"
+      "newMatches": "С нови съвпадения",
+      "anyViewings": "Всички огледи",
+      "viewingsFeedback": "Огледи без обратна връзка",
+      "anyOffers": "Всички оферти",
+      "offersPending": "Оферти чакащи отговор"
     }
   },
   "OpportunityDetail": {
@@ -2456,6 +2460,8 @@
       "hotNoTouch": "Горещи без контакт",
       "sellersNeedUpdate": "Продавачи за обновяване",
       "newMatches": "Нови подходящи имоти",
+      "viewingsNoFeedback": "Огледи без обратна връзка",
+      "offersPending": "Оферти чакащи отговор",
       "unassignedDeals": "Неразпределени сделки",
       "newInquiries": "Нови запитвания",
       "unassignedInquiries": "Неразпределени запитвания"

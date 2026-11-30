@@ -31,6 +31,8 @@ interface SearchParams {
   next?: string;
   untouched?: string;
   matches?: string;
+  viewings?: string;
+  offers?: string;
   page?: string;
   /** A saved list being edited ("Edit filters"): the page shows "Update list". */
   list?: string;
@@ -47,7 +49,7 @@ export default async function OpportunitiesPage({
   const stage = params.stage ?? "all";
   const type = params.type ?? "all";
   const page = parsePage(params.page);
-  const { assignedTo, temperature, sourceId, nextAction, noTouchDays, hasNewMatches } =
+  const { assignedTo, temperature, sourceId, nextAction, noTouchDays, hasNewMatches, viewingFeedbackDue, offerPending } =
     parseOpportunityListFilters(params);
 
   const supabase = await createSupabaseServer();
@@ -90,6 +92,8 @@ export default async function OpportunitiesPage({
       nextAction,
       noTouchDays,
       hasNewMatches,
+      viewingFeedbackDue,
+      offerPending,
       limit,
       offset,
     })
@@ -131,6 +135,8 @@ export default async function OpportunitiesPage({
         initialNextAction={nextAction ?? "all"}
         initialUntouched={noTouchDays ? String(noTouchDays) : "all"}
         initialMatches={hasNewMatches ? "new" : "all"}
+        initialViewings={viewingFeedbackDue ? "feedback" : "all"}
+        initialOffers={offerPending ? "pending" : "all"}
         editingList={editingList}
         canBulkEdit={hasRole(membership?.role, CONFIG_ROLES)}
       />

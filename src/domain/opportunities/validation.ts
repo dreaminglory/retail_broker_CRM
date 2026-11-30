@@ -178,6 +178,8 @@ export function parseOpportunityListFilters(params: {
   next?: string;
   untouched?: string;
   matches?: string;
+  viewings?: string;
+  offers?: string;
 }) {
   const broker = z.string().uuid().safeParse(params.broker);
   const temperature = temperatureSchema.safeParse(params.temperature);
@@ -191,5 +193,7 @@ export function parseOpportunityListFilters(params: {
     nextAction: next.success ? next.data : undefined,
     noTouchDays: untouched.success ? untouched.data : undefined,
     hasNewMatches: params.matches === 'new',
+    viewingFeedbackDue: params.viewings === 'feedback',
+    offerPending: params.offers === 'pending',
   };
 }
