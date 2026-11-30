@@ -11,7 +11,10 @@ import type {
 import { ProfileRepository } from '@/domain/profiles/repository';
 import type { Profile } from '@/domain/profiles/types';
 import type { AuditLogEntry } from '@/domain/audit/types';
-import { hiddenOnTimeline } from './audit-event';
+import { hiddenOnTimeline, taskHiddenOnTimeline } from './audit-event';
+
+/** Tasks with their viewing, so a task its viewing stands for stays off the timeline (AD-073). */
+const TASK_SELECT = '*, viewing:viewings!fk_viewings_task(id, migrated)';
 
 /**
  * Most inquiries read for one deal. A deal has a handful, and they are sorted by each entry's own
@@ -97,7 +100,7 @@ export class TimelineService {
     // 3. Fetch Tasks
     let tasksQuery = this.db
       .from('tasks')
-      .select('*')
+      .select(TASK_SELECT)
       .eq('agency_id', agencyId);
 
     if (oppIdsArray.length > 0) {
@@ -180,7 +183,7 @@ export class TimelineService {
 
     const { data: tasksData, error: tasksError } = await this.db
       .from('tasks')
-      .select('*')
+      .select(TASK_SELECT)
       .eq('agency_id', agencyId)
       .eq('opportunity_id', opportunityId)
       .order('created_at', { ascending: false })
@@ -192,8 +195,8 @@ export class TimelineService {
       .from('audit_log')
       .select('*')
       .eq('agency_id', agencyId)
-      .eq('entity_type', 'opportunity')
-      .eq('entity_id', opportunityId)
+      // The deal's own rows and its viewings' rows (metadata.opportunity_id, idx_audit_deal_events).
+      .or(`and(entity_type.eq.opportunity,entity_id.eq.${opportunityId}),and(entity_type.eq.viewing,metadata->>opportunity_id.eq.${opportunityId})`)
       .order('performed_at', { ascending: false })
       .range(0, offset + limit - 1);
 
@@ -241,7 +244,7 @@ export class TimelineService {
 
     const { data: tasksData, error: tasksError } = await this.db
       .from('tasks')
-      .select('*')
+      .select(TASK_SELECT)
       .eq('agency_id', agencyId)
       .eq('property_id', propertyId)
       .order('created_at', { ascending: false })
@@ -305,7 +308,14 @@ export class TimelineService {
 
   /** Adds the deal's title to the opportunity rows of a property timeline. */
   private async withDeals(audits: TimelineAudit[], agencyId: string): Promise<TimelineAudit[]> {
-    const ids = Array.from(new Set(audits.filter((a) => a.entity_type === 'opportunity').map((a) => a.entity_id)));
+    // A link row is written on its deal; a viewing row names its deal in metadata (AD-073).
+    const dealOf = (a: TimelineAudit): string | null =>
+      a.entity_type === 'opportunity'
+        ? a.entity_id
+        : a.entity_type === 'viewing' && typeof a.metadata?.opportunity_id === 'string'
+          ? a.metadata.opportunity_id
+          : null;
+    const ids = Array.from(new Set(audits.map(dealOf).filter((id): id is string => id !== null)));
     if (ids.length === 0) return audits;
 
     const { data, error } = await this.db
@@ -318,9 +328,10 @@ export class TimelineService {
 
     const titles = new Map((data ?? []).map((o) => [o.id as string, o.title as string]));
     return audits.map((a) => {
-      if (a.entity_type !== 'opportunity') return a;
-      const title = titles.get(a.entity_id);
-      return { ...a, opportunity: title === undefined ? null : { id: a.entity_id, title } };
+      const dealId = dealOf(a);
+      if (dealId === null) return a;
+      const title = titles.get(dealId);
+      return { ...a, opportunity: title === undefined ? null : { id: dealId, title } };
     });
   }
 
@@ -371,7 +382,7 @@ export class TimelineService {
     tasks: Array<Record<string, unknown>>,
     profilesMap: Map<string, Profile>
   ): TimelineTask[] {
-    return tasks.map((t) => {
+    return tasks.filter((t) => !taskHiddenOnTimeline(t as { viewing?: null })).map((t) => {
       const createdBy = t.created_by as string | null;
       const profile = createdBy ? profilesMap.get(createdBy) : undefined;
       const author: AuthorInfo | null = profile

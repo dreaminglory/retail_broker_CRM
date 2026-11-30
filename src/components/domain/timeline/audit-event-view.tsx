@@ -69,6 +69,24 @@ export function auditEventTitle(t: Translator, event: AuditEvent): string {
       return t("events.inquiryDetailsChanged");
     case "inquiryStatus":
       return t("events.inquiryStatusChanged");
+    case "viewing": {
+      const values = { code: code(event.code) };
+      switch (event.event) {
+        case "scheduled":
+          return t("events.viewing.scheduled", values);
+        case "rescheduled":
+          return t("events.viewing.rescheduled", values);
+        case "reassigned":
+          return t("events.viewing.reassigned", values);
+        case "done":
+          return t("events.viewing.done", values);
+        case "noShow":
+          return t("events.viewing.noShow", values);
+        case "cancelled":
+          return t("events.viewing.cancelled", values);
+      }
+      return t("events.systemUpdate");
+    }
     default:
       return t("events.systemUpdate");
   }
@@ -204,6 +222,31 @@ export function AuditEventBody({ event, data, showDeal }: { event: AuditEvent; d
           {event.dismissedReason && (
             <p className="text-sm italic [overflow-wrap:anywhere]">{t("dismissedReason", { reason: event.dismissedReason })}</p>
           )}
+        </div>
+      );
+    case "viewing":
+      return (
+        <div className="space-y-1">
+          {showDeal
+            ? data.opportunity && (
+                <Link href={`/opportunities/${data.opportunity.id}`} className="font-medium text-foreground underline-offset-2 hover:underline">
+                  {t("onDeal", { title: data.opportunity.title })}
+                </Link>
+              )
+            : event.propertyId && (
+                <Link href={`/properties/${event.propertyId}`} className="font-mono text-foreground underline-offset-2 hover:underline">
+                  {code(event.code)}
+                </Link>
+              )}
+          {event.at && (event.event === "scheduled" || event.event === "rescheduled") && (
+            <p className="text-sm tabular-nums">{format.dateTime(new Date(event.at), { dateStyle: "medium", timeStyle: "short" })}</p>
+          )}
+          {event.to && <p className="text-sm">{t("viewingBroker", { name: event.to })}</p>}
+          {event.interest && (
+            <Badge variant="outline">{t("viewingInterest", { interest: label(tEnum, `viewingInterest.${event.interest}`, event.interest) })}</Badge>
+          )}
+          {event.feedback && <p className="text-sm italic [overflow-wrap:anywhere]">„{event.feedback}“</p>}
+          {event.reason && <p className="text-sm italic [overflow-wrap:anywhere]">{t("viewingCancelReason", { reason: event.reason })}</p>}
         </div>
       );
     default:

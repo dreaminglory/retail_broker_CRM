@@ -1510,7 +1510,15 @@
       "contactMethodRemoved": "Премахнат метод за връзка",
       "contactMethodPrimary": "Зададен основен метод за връзка",
       "inquiryDetailsChanged": "Данните на запитването са променени",
-      "inquiryStatusChanged": "Статусът е променен"
+      "inquiryStatusChanged": "Статусът е променен",
+      "viewing": {
+        "scheduled": "Насрочен оглед {code}",
+        "rescheduled": "Огледът {code} е преместен",
+        "reassigned": "Огледът {code} е възложен на друг брокер",
+        "done": "Оглед {code}",
+        "noShow": "Клиентът не дойде на оглед {code}",
+        "cancelled": "Огледът {code} е отменен"
+      }
     },
     "outcomeLabel": "Резултат",
     "unassigned": "Невъзложен(а)",
@@ -1594,7 +1602,10 @@
     "dismissedReason": "Причина: {reason}",
     "assignmentReason": {
       "member_deactivated": "брокерът е деактивиран"
-    }
+    },
+    "viewingBroker": "Брокер: {name}",
+    "viewingInterest": "Интерес: {interest}",
+    "viewingCancelReason": "Причина: {reason}"
   },
   "NoteCard": {
     "teamMember": "Член на екипа",
@@ -2762,5 +2773,12 @@
     "saving": "Запазване…",
     "completed": "Огледът е приключен",
     "followUpFailed": "Огледът е приключен, но следващата задача не беше създадена."
+  },
+  "Viewings": {
+    "listLabel": "Огледи",
+    "interest": "Интерес: {interest}",
+    "chip": "Оглед {date}",
+    "count": "Огледи",
+    "countHint": "Проведени огледи на имота"
   }
 }

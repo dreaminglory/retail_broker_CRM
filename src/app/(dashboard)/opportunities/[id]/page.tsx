@@ -73,7 +73,7 @@ export default async function OpportunityDetailPage({
   // requirement has no matches, so the database returns an empty page for it.
   const view = parseMatchView(query);
   const showMatches = hasRequirement && (opportunity.status === "active" || opportunity.status === "nurture");
-  const [stages, leadSources, contacts, tasks, timeline, brokers, settings, propertyLinks, requirement, matches, deactivatedOwners] = await Promise.all([
+  const [stages, leadSources, contacts, tasks, timeline, brokers, settings, propertyLinks, requirement, matches, deactivatedOwners, viewings] = await Promise.all([
     new StageRepository(supabase).findActive(agencyId),
     new LeadSourceRepository(supabase).findActive(agencyId),
     // Only the contacts this opportunity links to, with their methods for the call links
@@ -104,6 +104,8 @@ export default async function OpportunityDetailPage({
       : null,
     // An owner deactivated since still shows, labelled (spec data-history rule 13).
     new MemberRepository(supabase).getDeactivatedNames(agencyId, [opportunity.assigned_to]),
+    // The deal's viewings, one query, shown per linked property (property-deals).
+    hasRequirement ? new ViewingService(supabase).listForDeal(id, agencyId) : [],
   ]);
 
   const baseParams = matchBaseParams(query, DEAL_MATCH_KEYS, view, matches?.page ?? 1);
@@ -158,6 +160,7 @@ export default async function OpportunityDetailPage({
           timeZone={settings.timezone}
           propertyLinks={propertyLinks}
           viewing={viewing}
+          viewings={viewings}
           requirement={requirement}
           initialTab={parseChoice(query.tab, DEAL_TABS, "path")}
           matchesSection={

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditLogEntry } from '@/domain/audit/types';
-import { describeAudit, hiddenOnTimeline } from './audit-event';
+import { describeAudit, hiddenOnTimeline, taskHiddenOnTimeline } from './audit-event';
 
 function row(values: Partial<AuditLogEntry>): AuditLogEntry {
   return {
@@ -398,5 +398,72 @@ describe('hiddenOnTimeline (property-deals, AD-073)', () => {
     expect(hiddenOnTimeline(row({ entity_type: 'viewing', action: 'created', metadata: { migrated: false } }))).toBe(false);
     expect(hiddenOnTimeline(row({ entity_type: 'viewing', action: 'status_change', metadata: { migrated: true } }))).toBe(false);
     expect(hiddenOnTimeline(row({ entity_type: 'opportunity', action: 'created' }))).toBe(false);
+  });
+});
+
+describe('describeAudit on viewing rows (property-deals, AD-073)', () => {
+  const meta = { opportunity_id: 'o1', property_id: 'p1', property_code: 1042, scheduled_at: '2026-12-01T09:00:00+00:00', migrated: false };
+
+  it('reads a new viewing as scheduled, with the property and the time', () => {
+    expect(describeAudit(row({ entity_type: 'viewing', action: 'created', new_value: 'scheduled', metadata: meta }))).toEqual({
+      kind: 'viewing',
+      event: 'scheduled',
+      propertyId: 'p1',
+      code: 1042,
+      at: '2026-12-01T09:00:00+00:00',
+      interest: null,
+      feedback: null,
+      reason: null,
+      to: null,
+    });
+  });
+
+  it('reads a moved viewing with its new time', () => {
+    const event = describeAudit(
+      row({ entity_type: 'viewing', action: 'field_change', field_name: 'scheduled_at', new_value: '2026-12-01 12:00:00+00', metadata: meta }),
+    );
+    expect(event).toMatchObject({ kind: 'viewing', event: 'rescheduled', at: '2026-12-01 12:00:00+00' });
+  });
+
+  it('reads a done viewing with its interest and the quote', () => {
+    const event = describeAudit(
+      row({
+        entity_type: 'viewing',
+        action: 'status_change',
+        field_name: 'status',
+        old_value: 'scheduled',
+        new_value: 'done',
+        metadata: { ...meta, interest: 'high', feedback: 'Харесва му, иска паркомясто' },
+      }),
+    );
+    expect(event).toMatchObject({ kind: 'viewing', event: 'done', interest: 'high', feedback: 'Харесва му, иска паркомясто' });
+  });
+
+  it('reads a no-show and a cancellation with its reason', () => {
+    const status = (to: string, extra = {}) =>
+      describeAudit(row({ entity_type: 'viewing', action: 'status_change', field_name: 'status', old_value: 'scheduled', new_value: to, metadata: { ...meta, ...extra } }));
+    expect(status('no_show')).toMatchObject({ kind: 'viewing', event: 'noShow' });
+    expect(status('cancelled', { cancel_reason: 'Болен' })).toMatchObject({ kind: 'viewing', event: 'cancelled', reason: 'Болен' });
+  });
+
+  it('reads a reassigned viewing with the new broker, not as a deal assignment', () => {
+    const event = describeAudit(
+      row({ entity_type: 'viewing', action: 'assignment_change', field_name: 'assigned_to', metadata: { ...meta, new_name: 'Мария', new_email: 'm@x.bg' } }),
+    );
+    expect(event).toMatchObject({ kind: 'viewing', event: 'reassigned', to: 'Мария' });
+  });
+});
+
+describe('taskHiddenOnTimeline (property-deals, AD-073)', () => {
+  it("hides a task its viewing stands for: the viewing's rows tell the story", () => {
+    expect(taskHiddenOnTimeline({ viewing: { id: 'v', migrated: false } })).toBe(true);
+    expect(taskHiddenOnTimeline({ viewing: [{ id: 'v', migrated: false }] })).toBe(true);
+  });
+
+  it('keeps a task without a viewing, and the task of a migrated one (its viewing rows are hidden)', () => {
+    expect(taskHiddenOnTimeline({ viewing: null })).toBe(false);
+    expect(taskHiddenOnTimeline({ viewing: [] })).toBe(false);
+    expect(taskHiddenOnTimeline({})).toBe(false);
+    expect(taskHiddenOnTimeline({ viewing: [{ id: 'v', migrated: true }] })).toBe(false);
   });
 });

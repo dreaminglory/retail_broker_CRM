@@ -350,3 +350,46 @@ describe('TimelineEntryItem contact method history (data-history)', () => {
     expect(html).toContain('Viber');
   });
 });
+
+describe('TimelineEntryItem viewing rows (property-deals, AC-3)', () => {
+  const done: TimelineEntry = {
+    type: 'audit',
+    timestamp: '2026-11-04T09:00:00Z',
+    data: {
+      id: 'a-v1',
+      agency_id: 'agency-1',
+      entity_type: 'viewing',
+      entity_id: 'v-1',
+      action: 'status_change',
+      field_name: 'status',
+      old_value: 'scheduled',
+      new_value: 'done',
+      metadata: { opportunity_id: 'opp-1', property_id: 'p-1', property_code: 1042, interest: 'high', feedback: 'Харесва му, иска паркомясто' },
+      performed_by: null,
+      performed_at: '2026-11-04T09:00:00Z',
+      opportunity: { id: 'opp-1', title: 'Ivan buys' },
+    },
+  };
+
+  const render = (messages: typeof en, locale: string, showDeal?: boolean) =>
+    renderToString(
+      <NextIntlClientProvider locale={locale} messages={messages} timeZone="Europe/Sofia" now={SERVER_NOW}>
+        <TimelineEntryItem entry={done} showDeal={showDeal} />
+      </NextIntlClientProvider>
+    );
+
+  it('quotes the feedback once with the interest, naming the property on the deal', () => {
+    const html = render(en, 'en');
+    expect(html).toContain('Viewing #1042');
+    expect(html.match(/Харесва му, иска паркомясто/g)).toHaveLength(1);
+    expect(html).toContain('Interest: High');
+    expect(html).toContain('href="/properties/p-1"');
+  });
+
+  it('names the deal on the property timeline, in Bulgarian', () => {
+    const html = render(bg as typeof en, 'bg', true);
+    expect(html).toContain('Оглед #1042');
+    expect(html).toContain('Интерес: Силен');
+    expect(html).toContain('href="/opportunities/opp-1"');
+  });
+});

@@ -79,7 +79,8 @@ describeServices('Property timeline against the local stack', () => {
     const events = entries.map(describeEntry);
 
     const expected = [
-      'task:Viewing #timeline',
+      // A viewing (AD-073): its own row stands for its task.
+      'viewing:created:scheduled',
       'opportunity:status_change:property_link:candidate:offered',
       'listing:field_change:price:185000.00:179000.00',
       'property:created',

@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 94th migration
-(`20261130000003_viewing_backfill.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 95th migration
+(`20261130000004_audit_deal_events_index.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -795,7 +795,14 @@ erDiagram
   the timelines (`hiddenOnTimeline`).
 - **Audit:** `audit_viewing_changes` writes `viewing` rows (created, `scheduled_at`, assignment
   with names, status with interest, feedback and reason); `metadata` holds the deal and the
-  property, so the property timeline reads them through `metadata.property_id`.
+  property, so the property timeline reads them through `metadata.property_id` and the deal
+  timeline through `metadata.opportunity_id` (`idx_audit_deal_events`). Both show each row once
+  (`describeAudit` → `viewing`), and leave out a task its non-migrated viewing stands for
+  (`taskHiddenOnTimeline`).
+- **Reads:** one viewings query per page (`ViewingRepository.listForDeal` / `listForProperty`,
+  attendee names included). The deal's Имоти tab lists each link's viewings; the side panel and
+  the property's Купувачи rows show the latest viewing that wasn't cancelled ("Оглед 20 ноември",
+  `chipViewing`); the property overview counts the done ones.
 
 ---
 

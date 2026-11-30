@@ -178,14 +178,14 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
   completion row when the task has a viewing.
 
 **Acceptance criteria:**
-- [ ] A done viewing's quote shows once on the deal history and once on the property history (AC-3)
-- [ ] The Имоти tab and the property's Купувачи tab show the chips as in the PNGs, both locales, 1280 and 390 px
-- [ ] No N+1: one viewings query per page (service suite counts calls or checks the query shape)
+- [x] A done viewing's quote shows once on the deal history and once on the property history (AC-3)
+- [x] The Имоти tab and the property's Купувачи tab show the chips as in the PNGs, both locales, 1280 and 390 px
+- [x] No N+1: one viewings query per page (service suite counts calls or checks the query shape)
 
 **Verification:**
-- [ ] `npx vitest run src/domain/timeline src/components/domain/viewings`
-- [ ] `npm run test:services` (`timeline/property.integration.test.ts` extended)
-- [ ] Browser: deal and property pages against `deal.png`, `property-detail.png`
+- [x] `npx vitest run src/domain/timeline src/components/domain/viewings`
+- [x] `npm run test:services` (`timeline/property.integration.test.ts` extended)
+- [x] Browser: deal and property pages against `deal.png`, `property-detail.png`
 
 **Dependencies:** Task 4
 **Files likely touched:** `src/domain/viewings/repository.ts`, `src/domain/timeline/{audit-event,service}.ts` (+ tests), `src/app/(dashboard)/opportunities/[id]/page.tsx`, `src/components/domain/opportunities/property-links.tsx`, `src/components/domain/properties/property-opportunities.tsx`, `messages/{bg,en}.json`

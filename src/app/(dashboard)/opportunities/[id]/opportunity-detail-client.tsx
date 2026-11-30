@@ -29,6 +29,9 @@ import { CloseOpportunityDialog } from "@/components/domain/opportunities/close-
 import { OpportunityActivity } from "./opportunity-activity";
 import { PropertyLinks, SubjectProperty } from "@/components/domain/opportunities/property-links";
 import type { DealViewingContext } from "@/components/domain/viewings/schedule-viewing-dialog";
+import { ViewingChip } from "@/components/domain/viewings/viewing-list";
+import type { Viewing } from "@/domain/viewings/types";
+import { byProperty, chipViewing } from "@/domain/viewings/summary";
 import type { OpportunityPropertyWithProperty } from "@/domain/opportunity-properties/types";
 import { RequirementSection } from "@/components/domain/requirements/requirement-section";
 import type { Requirement } from "@/domain/requirements/types";
@@ -84,6 +87,8 @@ interface OpportunityDetailClientProps {
   initialTab: DealTab;
   /** Scheduling a viewing on a linked property (property-deals); absent on a closed or seller deal. */
   viewing?: DealViewingContext;
+  /** The deal's viewings, newest first (buyer and tenant deals). */
+  viewings?: Viewing[];
 }
 
 export function OpportunityDetailClient({
@@ -102,6 +107,7 @@ export function OpportunityDetailClient({
   requirement,
   initialTab,
   viewing,
+  viewings = [],
 }: OpportunityDetailClientProps) {
   const t = useTranslations("OpportunityDetail");
   const getStageName = useStageTranslation();
@@ -155,6 +161,7 @@ export function OpportunityDetailClient({
   const email = primaryContact ? contactEmail(primaryContact) : null;
   // Viewed properties (deal.png's right column): the linked ones, offered or seen.
   const viewed = propertyLinks.filter((link) => link.status !== "rejected");
+  const viewingsByProperty = byProperty(viewings);
   
   const formatter = new Intl.NumberFormat("bg-BG", {
     style: "currency",
@@ -398,7 +405,7 @@ export function OpportunityDetailClient({
               {hasRequirementTab ? (
                 <>
                   {matchesSection}
-                  <PropertyLinks opportunityId={opportunity.id} links={propertyLinks} viewing={viewing} />
+                  <PropertyLinks opportunityId={opportunity.id} links={propertyLinks} viewing={viewing} viewings={viewingsByProperty} brokers={brokers} />
                 </>
               ) : (
                 <SubjectProperty opportunityId={opportunity.id} links={propertyLinks} />
@@ -445,7 +452,15 @@ export function OpportunityDetailClient({
                         {propertyCode(link.property)} · {propertyHeadline(enums, link.property)}
                       </Link>
                     </div>
-                    <Badge variant="secondary">{enums(`propertyLinkStatus.${link.status}`)}</Badge>
+                    {(() => {
+                      // The latest viewing when there is one (deal.png: "Оглед 20 ное"), else the link's status.
+                      const latest = chipViewing(viewingsByProperty.get(link.property.id) ?? []);
+                      return latest ? (
+                        <ViewingChip at={latest.scheduled_at} />
+                      ) : (
+                        <Badge variant="secondary">{enums(`propertyLinkStatus.${link.status}`)}</Badge>
+                      );
+                    })()}
                   </li>
                 ))}
               </ul>

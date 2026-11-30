@@ -23,18 +23,25 @@ import type { OpportunityPropertyWithProperty, PropertyLinkStatus } from "@/doma
 import { PROPERTY_LINK_STATUSES } from "@/domain/opportunity-properties/validation";
 import type { ActionResult } from "@/lib/actions";
 import { ScheduleViewingOnDeal, type DealViewingContext } from "@/components/domain/viewings/schedule-viewing-dialog";
+import { ViewingList } from "@/components/domain/viewings/viewing-list";
+import type { ActiveBroker } from "@/domain/members/types";
+import type { Viewing } from "@/domain/viewings/types";
 
 type PropertyLinksProps = {
   opportunityId: string;
   links: OpportunityPropertyWithProperty[];
   /** Scheduling a viewing per candidate link (property-deals); absent on a closed deal. */
   viewing?: DealViewingContext;
+  /** The deal's viewings per property id, shown under each link. */
+  viewings?: Map<string, Viewing[]>;
+  /** For the broker who showed each viewing. */
+  brokers?: ActiveBroker[];
 };
 
 const initialState: ActionResult = { success: false, error: "" };
 
 /** Candidate properties on a buyer or tenant deal, with their status (rules 5–6). */
-export function PropertyLinks({ opportunityId, links, viewing }: PropertyLinksProps) {
+export function PropertyLinks({ opportunityId, links, viewing, viewings, brokers = [] }: PropertyLinksProps) {
   const t = useTranslations("PropertyLinks");
   const enums = useTranslations("Enums");
   const [adding, setAdding] = useState(false);
@@ -90,6 +97,7 @@ export function PropertyLinks({ opportunityId, links, viewing }: PropertyLinksPr
                   {link.status === "rejected" && link.rejected_reason && (
                     <p className="text-xs text-muted-foreground">{t("rejectedBecause", { reason: link.rejected_reason })}</p>
                   )}
+                  <ViewingList viewings={viewings?.get(link.property.id) ?? []} brokers={brokers} />
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
                   {viewing && link.property.status === "active" && link.status !== "rejected" && (

@@ -36,7 +36,24 @@ export type AuditEvent =
   | { kind: 'contactMethod'; event: ContactMethodAuditEvent; type: string; value: string; label: string | null }
   | { kind: 'inquiryDetails'; changes: InquiryDetailChange[] }
   | { kind: 'inquiryStatus'; from: string | null; to: string | null; dismissedReason: string | null }
+  | {
+      kind: 'viewing';
+      event: ViewingAuditEvent;
+      propertyId: string | null;
+      code: number | null;
+      /** The viewing's time: when scheduled, or the new time when moved. */
+      at: string | null;
+      interest: string | null;
+      /** The buyer's words, quoted on a done viewing (AC-3). */
+      feedback: string | null;
+      reason: string | null;
+      /** The new broker of a reassigned viewing. */
+      to: string | null;
+    }
   | { kind: 'other' };
+
+/** What happened to a viewing (AD-073). */
+export type ViewingAuditEvent = 'scheduled' | 'rescheduled' | 'reassigned' | 'done' | 'noShow' | 'cancelled';
 
 /** The fields `audit_inquiry_changes` diffs, in its order (AD-067). `source` is stored by name. */
 export const INQUIRY_DETAIL_FIELDS = ['caller_name', 'caller_phone', 'caller_email', 'source', 'subject', 'description'] as const;
@@ -156,8 +173,46 @@ export function hiddenOnTimeline(row: Pick<AuditLogEntry, 'entity_type' | 'actio
   return row.entity_type === 'viewing' && row.action === 'created' && row.metadata?.migrated === true;
 }
 
+function describeViewing(row: AuditLogEntry, meta: Record<string, unknown>): AuditEvent {
+  const base = {
+    kind: 'viewing' as const,
+    propertyId: text(meta.property_id),
+    code: num(meta.property_code),
+    at: null as string | null,
+    interest: null as string | null,
+    feedback: null as string | null,
+    reason: null as string | null,
+    to: null as string | null,
+  };
+  if (row.action === 'created') return { ...base, event: 'scheduled', at: text(meta.scheduled_at) };
+  if (row.field_name === 'scheduled_at') return { ...base, event: 'rescheduled', at: row.new_value };
+  if (row.action === 'assignment_change') {
+    return { ...base, event: 'reassigned', to: text(meta.new_name) ?? text(meta.new_email) };
+  }
+  if (row.action === 'status_change') {
+    if (row.new_value === 'done') return { ...base, event: 'done', interest: text(meta.interest), feedback: text(meta.feedback) };
+    if (row.new_value === 'no_show') return { ...base, event: 'noShow', feedback: text(meta.feedback) };
+    if (row.new_value === 'cancelled') return { ...base, event: 'cancelled', reason: text(meta.cancel_reason) };
+  }
+  return { kind: 'other' };
+}
+
+type EmbeddedViewing = { id: string; migrated: boolean };
+
+/**
+ * A task the timelines leave out: one its (non-migrated) viewing stands for, whose own rows say
+ * when it was scheduled and how it went (AD-073). A migrated viewing's rows are hidden instead,
+ * so its old task stays. `viewing` is the reverse embed, a list or one row.
+ */
+export function taskHiddenOnTimeline(task: { viewing?: EmbeddedViewing | EmbeddedViewing[] | null }): boolean {
+  const viewing = Array.isArray(task.viewing) ? task.viewing[0] : task.viewing;
+  return !!viewing && !viewing.migrated;
+}
+
 export function describeAudit(row: AuditLogEntry): AuditEvent {
   const meta = row.metadata ?? {};
+
+  if (row.entity_type === 'viewing') return describeViewing(row, meta);
 
   if (row.entity_type === 'inquiry' && row.field_name === 'details') return describeInquiryDetails(meta);
 

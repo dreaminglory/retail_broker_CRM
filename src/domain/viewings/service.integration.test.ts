@@ -6,6 +6,7 @@ import { OpportunityService } from '@/domain/opportunities/service';
 import { PropertyService } from '@/domain/properties/service';
 import { SettlementService } from '@/domain/settlements/service';
 import { TaskService } from '@/domain/tasks/service';
+import { TimelineService } from '@/domain/timeline/service';
 import { ViewingService } from './service';
 
 /** Scheduling a viewing through the service (FR-VIE-01, AC-1, AC-2). */
@@ -164,21 +165,40 @@ describeServices('ViewingService completion against the local stack', () => {
   let broker: TestSession;
   let beta: TestSession;
   let viewings: ViewingService;
+  let deal: string;
+  let property: string;
 
+  // A deal and a listed property of the suite's own: audit rows outlive the cleanup, so the seeded
+  // deal's history stays as the seed made it.
   beforeAll(async () => {
     broker = await signInAs('broker@alpha.bg');
     beta = await signInAs('broker@beta.bg');
     viewings = new ViewingService(broker.db, { timezone: 'Europe/Sofia' });
+    const { data: stage } = await broker.db.from('stages').select('id').eq('agency_id', broker.agencyId).eq('name', 'New').single();
+    const [{ id: sofia }] = await new SettlementService(broker.db).search('София', 'bg');
+    // Tracked first, removed last: the deal (and with it the link and the viewings) goes before it.
+    property = (await new PropertyService(broker.db).create(broker.agencyId, broker.userId, { type: 'garage', settlement_id: sofia })).id;
+    cleanup.track('properties', property);
+    const listing = await new ListingService(broker.db).create(broker.agencyId, broker.userId, { property_id: property, offer_type: 'sale', price: 20000 });
+    cleanup.track('listings', listing.id);
+    deal = (
+      await new OpportunityService(broker.db).create(broker.agencyId, broker.userId, {
+        title: 'Viewing completion',
+        type: 'buyer',
+        stage_id: stage!.id,
+        assigned_to: broker.userId,
+      })
+    ).id;
+    cleanup.track('opportunities', deal);
   });
 
   afterAll(() => cleanup.run());
 
-  /** The seeded Alpha buyer deal on a property with an open sale listing (#1006, the plot). */
+  /** A viewing on the suite's deal and property; the RPC's link is cleaned up with the deal. */
   async function schedule(title: string) {
-    const deal = '11111111-6666-6666-6666-666666666661';
     const result = await viewings.schedule(broker.agencyId, {
       opportunity_id: deal,
-      property_id: '11111111-9999-0000-0000-000000000006',
+      property_id: property,
       title,
       scheduled_at: '2030-05-06T11:00',
       assigned_to: broker.userId,
@@ -194,6 +214,24 @@ describeServices('ViewingService completion against the local stack', () => {
     expect(done).toMatchObject({ status: 'done', interest: 'high', feedback: 'Харесва му' });
     const { data } = await broker.db.from('tasks').select('status, outcome').eq('id', task.id).single();
     expect(data).toEqual({ status: 'completed', outcome: 'viewings.outcome.done' });
+  });
+
+  it('shows the quote once on the deal and once on the property history, and not the task (AC-3)', async () => {
+    const quote = `Иска паркомясто ${Date.now()}`;
+    const { task, viewingId } = await schedule('Timeline test');
+    await viewings.completeTask(broker.agencyId, task.id, { status: 'done', interest: 'medium', feedback: quote });
+
+    const timelines = new TimelineService(broker.db);
+    const onDeal = await timelines.getOpportunityTimeline(deal, broker.agencyId, 50);
+    const onPropertyTimeline = await timelines.getPropertyTimeline(property, broker.agencyId, 50);
+    for (const entries of [onDeal, onPropertyTimeline]) {
+      const quoted = entries.filter((e) => e.type === 'audit' && e.data.metadata?.feedback === quote);
+      expect(quoted).toHaveLength(1);
+      expect(quoted[0].type === 'audit' && quoted[0].data.entity_id).toBe(viewingId);
+      expect(entries.some((e) => e.type === 'task' && e.data.id === task.id)).toBe(false);
+    }
+    const onProperty = onPropertyTimeline.find((e) => e.type === 'audit' && e.data.metadata?.feedback === quote);
+    expect(onProperty?.type === 'audit' && onProperty.data.opportunity?.id).toBe(deal);
   });
 
   it('refuses a done viewing without an interest before the database', async () => {

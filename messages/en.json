@@ -1510,7 +1510,15 @@
       "contactMethodRemoved": "Contact method removed",
       "contactMethodPrimary": "Primary contact method set",
       "inquiryDetailsChanged": "Inquiry details changed",
-      "inquiryStatusChanged": "Status changed"
+      "inquiryStatusChanged": "Status changed",
+      "viewing": {
+        "scheduled": "Viewing {code} scheduled",
+        "rescheduled": "Viewing {code} moved",
+        "reassigned": "Viewing {code} reassigned",
+        "done": "Viewing {code}",
+        "noShow": "The client didn't come to viewing {code}",
+        "cancelled": "Viewing {code} cancelled"
+      }
     },
     "outcomeLabel": "Outcome",
     "unassigned": "Unassigned",
@@ -1594,7 +1602,10 @@
     "dismissedReason": "Reason: {reason}",
     "assignmentReason": {
       "member_deactivated": "broker deactivated"
-    }
+    },
+    "viewingBroker": "Broker: {name}",
+    "viewingInterest": "Interest: {interest}",
+    "viewingCancelReason": "Reason: {reason}"
   },
   "NoteCard": {
     "teamMember": "Team Member",
@@ -2762,5 +2773,12 @@
     "saving": "Saving…",
     "completed": "Viewing completed",
     "followUpFailed": "The viewing is completed, but the next task wasn't created."
+  },
+  "Viewings": {
+    "listLabel": "Viewings",
+    "interest": "Interest: {interest}",
+    "chip": "Viewing {date}",
+    "count": "Viewings",
+    "countHint": "Viewings that took place"
   }
 }
