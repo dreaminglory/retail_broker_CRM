@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 98th migration
-(`20261130000007_offer_deposit.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 99th migration
+(`20261130000008_mandates.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -232,6 +232,7 @@ erDiagram
     text outcome "required to complete"
     timestamptz completed_at
     uuid inquiry_id FK "a call made on an inquiry (AD-065)"
+    uuid mandate_id FK "a mandate's expiry reminder, one pending per mandate (AD-075)"
     text channel "phone | viber | whatsapp (call) | email (email); NULL otherwise"
   }
 ```
@@ -751,8 +752,8 @@ erDiagram
 
 ### 2.12 Property deals
 
-`spec/property-deals.md`, AD-073…075. **Being built** (module `property-deals`): viewings, offers and the deposit so
-far; mandates land with their migration.
+`spec/property-deals.md`, AD-073…075. **Being built** (module `property-deals`): viewings, offers, the deposit and
+mandates so far.
 
 ```mermaid
 erDiagram
@@ -765,6 +766,9 @@ erDiagram
   properties ||--o{ offers : "RESTRICT"
   listings ||--o{ offers : "the open listing fitting the deal (RESTRICT)"
   offers ||--o| offers : "countered by (parent_id, CASCADE)"
+  listings ||--o{ mandates : "CASCADE; one open per listing"
+  contacts |o--o{ mandates : "signed_with (SET NULL)"
+  mandates |o--o{ tasks : "the expiry reminder (mandate_id, SET NULL)"
   viewings {
     uuid task_id UK "a pending viewing task on the same deal and property at insert"
     timestamptz scheduled_at "always the task's due_at"
@@ -793,6 +797,16 @@ erDiagram
     numeric deposit_amount "EUR > 0; accepted sale offers only; set with deposit_paid_on"
     date deposit_paid_on "the day the deposit was paid"
     date preliminary_contract_on "the предварителен договор; only after a deposit"
+  }
+  mandates {
+    uuid listing_id "the listing it covers; sale and rent have their own"
+    uuid property_id "always the listing's property (set by the guard)"
+    text kind "exclusive | non_exclusive"
+    date starts_on
+    date expires_on "required for exclusive; after starts_on"
+    uuid signed_with "an open party of the property when signed"
+    text notes "0-500"
+    date ended_on "NULL = open; set when ended, renewed or the listing closed"
   }
 ```
 
@@ -842,6 +856,28 @@ erDiagram
   "Капаро" on the deal, property and seller deal timelines. A buyer deal's path adds a Капаро
   milestone after the agency's open stages and before the closing stage: done once one of its
   offers has a paid deposit (`withDepositStep`; not a stage, so the stage doesn't move).
+- **Mandates** (AD-075) are written only by `save_mandate` (new, edit, or a renewal that ends the
+  open one today and inserts a new row) and `end_mandate` (`SECURITY INVOKER`), which set the
+  transaction-local flag `app.mandate_write`; `guard_mandate_write` refuses any other insert or
+  update (`errors.mandate.through_rpc`), fixes the listing and property, keeps an ended mandate
+  read-only and checks `signed_with` is an open party of the property. A listing that becomes
+  `closed` or `withdrawn` ends its open mandate (`trg_end_mandate_on_listing_close`, flag
+  `system`; archiving a property withdraws its listings, so it ends them too). `merge_contacts`
+  moves `signed_with` to the winner (flag `merge`, not audited).
+- **The expiry reminder** (`sync_mandate_reminder`, after a mandate insert or a new `expires_on`
+  or `ended_on`): one pending `follow_up` task with `tasks.mandate_id`, due
+  `mandate_reminder_due(expires_on)` = 14 days before at 10:00 agency time, or tomorrow 10:00 when
+  that has passed (wall-clock in the agency's zone, so DST never shifts it). It is for the
+  property's `assigned_to` (the caller when that isn't an active member), on the property's open
+  (`active` / `nurture`) subject deal when there is one, with `signed_with` as its contact; its
+  title is the caller's `p_reminder_title` ("Подновяване на договор #1042"). A new expiry moves the
+  pending reminder (or creates one if it was done); ending the mandate or clearing the expiry
+  cancels it with the outcome `mandates.outcome.reminderCancelled`.
+- **Mandate audit:** `audit_mandate_changes` writes `mandate` rows: `created` (the kind), a
+  `field_change` per changed term (kind, starts_on, expires_on, signed_with, notes) and one
+  `status_change` `open → ended` whose `metadata.reason` is `ended`, `renewed` or
+  `listing_closed`; `metadata` carries the property, its code, the listing's offer type and the
+  terms, so the property timeline reads it through `metadata.property_id`.
 - **Audit:** `audit_viewing_changes` writes `viewing` rows (created, `scheduled_at`, assignment
   with names, status with interest, feedback and reason); `metadata` holds the deal and the
   property, so the property timeline reads them through `metadata.property_id` and the deal
@@ -1072,6 +1108,21 @@ Only `pending` moves; the rest are final and read-only (F3). A chain is a first 
 counters; rejecting or withdrawing ends it, and the next offer on the link starts a new chain.
 "Изтекла" is `valid_until` before the agency's today, shown on read and never a status.
 
+### 3.10 Mandate
+
+```mermaid
+stateDiagram-v2
+  [*] --> open : save_mandate (new or renewal)
+  open --> open : save_mandate (edit the terms; a new expiry moves the reminder)
+  open --> ended : end_mandate (reason ended)
+  open --> ended : a renewal replaces it (reason renewed)
+  open --> ended : the listing closes or is withdrawn (reason listing_closed)
+  ended --> [*]
+```
+
+Open means `ended_on` is NULL; an ended mandate is read-only (D2) and stays as the listing's
+contract history. Ending cancels the pending reminder.
+
 ---
 
 ## 4. Derived views: Today and Exceptions
@@ -1178,7 +1229,7 @@ The "Enforced by" column tells you which layer to change and test.
 | C1 | Person needs a name; organization needs `company_name` | `CHECK` on `contacts` |
 | C2 | Phones E.164 (any country, BG default region, AD-041), emails lowercase | `normalizePhone()` / Zod on contact methods and inquiry callers; `callerContactMethods()` at conversion |
 | C3 | Duplicate check (phone, email, trigram name) before creating a contact, including at inquiry conversion | `duplicate-detection.ts` (service) |
-| C4 | Merge moves everything to the winner, archives the loser and snapshots it, all or nothing (AD-050) | RPC `merge_contacts` (property parties since `properties`: an overlapping open party of the loser is ended; viewing attendees since `property-deals`: a viewing both attend keeps the winner's row) + `070-atomic-convert-and-merge.sql`, `072-properties.sql`, `111-viewings.sql` |
+| C4 | Merge moves everything to the winner, archives the loser and snapshots it, all or nothing (AD-050) | RPC `merge_contacts` (property parties since `properties`: an overlapping open party of the loser is ended; viewing attendees since `property-deals`: a viewing both attend keeps the winner's row; mandates' `signed_with`, ended ones included) + `070-atomic-convert-and-merge.sql`, `072-properties.sql`, `111-viewings.sql` |
 | C5 | `external_ref` unique per agency | unique index `uq_contacts_agency_external_ref` |
 | I1 | `raw_payload` is never modified | convention (not in update schema) |
 | I2 | Inquiry idempotent on `(agency_id, source_id, external_ref)` | unique index `uq_inquiries_source_external_ref` |
@@ -1251,6 +1302,11 @@ The "Enforced by" column tells you which layer to change and test.
 | F3 | An offer moves only from `pending`; a decided offer is read-only and `decided_at` is set exactly when it leaves `pending`; only the status changes after insert | trigger `trg_guard_offer_write` (`errors.offer.decided`, `errors.offer.through_rpc`), `CHECK offers_decided_at`, column grants + `112-offers.sql` |
 | F4 | Making an offer moves its link `candidate \| viewed → offered`, never backwards; accepting one sets the link `selected`, refused while another link of the deal is `selected` (L7, `errors.offer.other_selected`); neither moves the deal's stage or status | RPCs `make_offer`, `decide_offer` (row lock on the deal) + `112-offers.sql` |
 | F6 | Only an accepted offer on a `sale` listing holds a deposit; the amount (> 0) and its paid date are set together; a contract date needs a deposit; a member sets each deposit field once, an owner or manager corrects it; nothing else on a decided offer changes (`errors.offer.deposit_*`) | `CHECK`s `offers_deposit_paid_together`, `offers_contract_after_deposit`, `offers_deposit_when_accepted`, trigger `trg_guard_offer_write`, RPC `record_deposit`, column grants + `112-offers.sql`; `recordDepositSchema` + `validation.test.ts` |
+| D1 | At most one open mandate per listing (`errors.mandate.open_exists`); a renewal ends the open one today and adds a new row, so the history stays | partial unique index `uq_mandates_one_open`, RPC `save_mandate` + `113-mandates.sql` |
+| D2 | Mandates are written only through `save_mandate` and `end_mandate`, on an `active` or `reserved` listing; an ended mandate is read-only; a listing that becomes `closed` or `withdrawn` ends its open mandate; the listing and property never change | triggers `trg_guard_mandate_write` (`errors.mandate.through_rpc`, `errors.mandate.ended`), `trg_end_mandate_on_listing_close`, column grants, RPC checks (`errors.mandate.listing_closed`) + `113-mandates.sql` |
+| D3 | A mandate with an expiry has exactly one pending reminder task (`follow_up`, `tasks.mandate_id`), due 14 days before at 10:00 agency time or tomorrow 10:00 when that has passed; a new expiry moves it; ending the mandate or clearing the expiry cancels it | trigger `trg_sync_mandate_reminder`, function `mandate_reminder_due`, partial unique index `uq_tasks_mandate_pending` + `113-mandates.sql` |
+| D4 | `signed_with` is an open party of the property when set; ending that party later doesn't end the mandate; a merge moves it to the winner | trigger `trg_guard_mandate_write` (`errors.mandate.signed_with`), RPC `merge_contacts` + `113-mandates.sql` |
+| D5 | An exclusive mandate has an expiry; the expiry is after the start; notes ≤ 500; any member reads and writes the agency's mandates, only owners and managers delete them | `CHECK`s `mandates_exclusive_expiry`, `mandates_expiry_after_start`, RLS on `mandates` + `113-mandates.sql`; `saveMandateSchema` + `validation.test.ts` |
 | F5 | Any member reads the agency's offers and writes them through the RPCs; only owners and managers delete them, and a deleted offer takes its counters | RLS on `offers`, FK `fk_offers_parent` (`CASCADE`) + `112-offers.sql` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |

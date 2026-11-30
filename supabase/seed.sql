@@ -892,3 +892,39 @@ BEGIN
 
   PERFORM set_config('request.jwt.claims', '', true);
 END $$;
+
+-- ==============================================================================
+-- property-deals (Task 11, AD-075). Mandates through save_mandate, as each agency's broker:
+--   #1001's sale listing   exclusive, signed with its owner, started 5 months ago and expiring in
+--                          10 days (AC-8: "Изтичащ ексклузивен договор"); its reminder is due
+--                          tomorrow 10:00, since 14 days before has passed
+--   #1004's sale listing   non-exclusive, no expiry, no reminder
+-- ==============================================================================
+DO $$
+DECLARE
+  v_a RECORD;
+  v_today DATE := (now() AT TIME ZONE 'Europe/Sofia')::date;
+BEGIN
+  FOR v_a IN
+    SELECT * FROM (VALUES
+      ('11111111-4444-4444-4444-444444444444'::uuid, '11111111-9999-0000-0000-000000000001'::uuid,
+       '11111111-9999-0000-0000-000000000004'::uuid, '11111111-5555-5555-5555-555555555552'::uuid),
+      ('22222222-4444-4444-4444-444444444444'::uuid, '22222222-9999-0000-0000-000000000001'::uuid,
+       '22222222-9999-0000-0000-000000000004'::uuid, '22222222-5555-5555-5555-555555555551'::uuid)
+    ) AS t(broker_id, exclusive_property, open_property, owner_id)
+  LOOP
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_a.broker_id, 'role', 'authenticated')::text, true);
+
+    PERFORM public.save_mandate(
+      (SELECT id FROM public.listings WHERE property_id = v_a.exclusive_property AND offer_type = 'sale'),
+      NULL, false, 'exclusive', v_today - 150, v_today + 10, v_a.owner_id, 'Ключ в офиса',
+      'Подновяване на договор #' || (SELECT code FROM public.properties WHERE id = v_a.exclusive_property));
+
+    PERFORM public.save_mandate(
+      (SELECT id FROM public.listings WHERE property_id = v_a.open_property AND offer_type = 'sale'),
+      NULL, false, 'non_exclusive', v_today - 30, NULL, NULL, NULL,
+      'Подновяване на договор #' || (SELECT code FROM public.properties WHERE id = v_a.open_property));
+  END LOOP;
+
+  PERFORM set_config('request.jwt.claims', '', true);
+END $$;

@@ -343,13 +343,13 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
 - **Seed:** an exclusive mandate expiring in 10 days, and a non-exclusive one.
 
 **Acceptance criteria:**
-- [ ] AC-7 in pgTAP: the reminder is due 6 Feb 10:00 for 1 Sep–20 Feb; moving the expiry moves it; closing the listing ends the mandate and cancels the reminder
-- [ ] A second open mandate on a listing is refused; a renewal keeps the old row with `ended_on`
-- [ ] Beta isolation, broker can't delete, `anon` nothing (AC-10, part)
+- [x] AC-7 in pgTAP: the reminder is due 6 Feb 10:00 for 1 Sep–20 Feb; moving the expiry moves it; closing the listing ends the mandate and cancels the reminder
+- [x] A second open mandate on a listing is refused; a renewal keeps the old row with `ended_on`
+- [x] Beta isolation, broker can't delete, `anon` nothing (AC-10, part)
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db` (new `113-mandates.sql`, including a DST-crossing due date)
-- [ ] `npx vitest run src/domain/mandates`
+- [x] `npx supabase db reset`, `npm run test:db` (new `113-mandates.sql`, including a DST-crossing due date)
+- [x] `npx vitest run src/domain/mandates`
 
 **Dependencies:** Task 2 (audit entity types)
 **Files likely touched:** `supabase/migrations/*_mandates.sql`, `supabase/tests/database/{113-mandates,010-rls-catalog}.sql`, `supabase/seed.sql`, `src/domain/mandates/{types,validation,repository}.ts` (+ test), `src/types/database.ts`

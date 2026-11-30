@@ -81,6 +81,18 @@
       "deposit_amount": "Enter a deposit above zero.",
       "deposit_paid_on": "Enter the day the deposit was paid.",
       "deposit_locked": "Only an owner or a manager can change a deposit field once it is set."
+    },
+    "mandate": {
+      "listing_closed": "The listing is closed, so it gets no contract.",
+      "kind": "A contract is exclusive or non-exclusive.",
+      "starts_on": "Enter the contract start date.",
+      "expiry_required": "An exclusive contract has an expiry date.",
+      "expiry_order": "The expiry date is after the start date.",
+      "notes": "The notes are too long (up to 500 characters).",
+      "signed_with": "A contract is signed with an owner or representative of the property.",
+      "open_exists": "The listing already has a current contract. Renew or end it.",
+      "ended": "This contract has ended and can't be changed.",
+      "through_rpc": "Contracts are changed only through their actions."
     }
   },
   "validation": {
@@ -149,7 +161,13 @@
     "offer_amount_cents": "The offer amount has at most two decimals.",
     "deposit_amount_required": "Enter the deposit amount.",
     "deposit_amount_positive": "The deposit must be greater than zero.",
-    "deposit_amount_cents": "The deposit has at most two decimals."
+    "deposit_amount_cents": "The deposit has at most two decimals.",
+    "mandate_starts_on": "Enter the contract start date.",
+    "mandate_expires_on": "Enter a valid expiry date.",
+    "mandate_expiry_required": "An exclusive contract has an expiry date.",
+    "mandate_expiry_order": "The expiry date is after the start date.",
+    "mandate_notes_too_long": "The notes are too long (up to 500 characters).",
+    "mandate_renew_without_mandate": "Only an existing contract can be renewed."
   },
   "ErrorPage": {
     "title": "This page couldn't load",
@@ -2905,6 +2923,11 @@
       "paidOnDate": "paid {date}",
       "contractOnDate": "preliminary contract {date}",
       "noContract": "no preliminary contract yet"
+    }
+  },
+  "mandates": {
+    "outcome": {
+      "reminderCancelled": "The contract ended or was renewed"
     }
   }
 }
