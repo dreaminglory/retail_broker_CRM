@@ -24,6 +24,8 @@ export function MatchRow({ opportunityId, match, opportunityType, viewing }: Mat
   const enums = useTranslations("Enums");
   const format = useFormatter();
   const code = propertyCode(match);
+  // A rejected match keeps no actions (matching); any other can get a viewing (property-deals).
+  const canSchedule = !!viewing && match.link_status !== "rejected";
   const isPlot = match.property_type === "plot";
   const size = isPlot ? match.plot_m2 : match.area_m2;
   const location = [match.area_name, match.settlement_name].filter(Boolean).join(", ");
@@ -58,9 +60,9 @@ export function MatchRow({ opportunityId, match, opportunityType, viewing }: Mat
       </div>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <MatchChips chips={toChips(match.criteria, opportunityType)} />
-        {(!match.link_status || viewing) && (
+        {(!match.link_status || canSchedule) && (
           <div className="flex flex-wrap items-center gap-1">
-            {viewing && (
+            {viewing && canSchedule && (
               <ScheduleViewingOnDeal
                 context={viewing}
                 property={{
