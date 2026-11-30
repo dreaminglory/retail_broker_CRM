@@ -40,3 +40,6 @@ export type OfferWithListing = Offer & {
   offer_type: OfferType;
   listing_price: number;
 };
+
+/** An offer on the property page or a seller deal, with the title of the buyer or tenant deal it is on. */
+export type OfferOnProperty = OfferWithListing & { deal_title: string };

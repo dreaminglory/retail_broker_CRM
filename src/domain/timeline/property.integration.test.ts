@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
 import { ListingService } from '@/domain/listings/service';
+import { OfferService } from '@/domain/offers/service';
 import { OpportunityService } from '@/domain/opportunities/service';
 import { OpportunityPropertyService } from '@/domain/opportunity-properties/service';
 import { PropertyService } from '@/domain/properties/service';
@@ -114,6 +115,49 @@ describeServices('Property timeline against the local stack', () => {
     expect(changes).toHaveLength(1);
     expect(changes[0].type === 'audit' && changes[0].data.metadata?.property_id).toBe(propertyId);
     expect(changes[0].type === 'audit' && typeof changes[0].data.metadata?.property_code).toBe('number');
+  });
+
+  it('shows each offer event once on the buyer deal, the property and the seller deal (FR-OFF-05)', async () => {
+    const { data: stage } = await broker.db.from('stages').select('id').eq('agency_id', broker.agencyId).eq('name', 'New').single();
+    const seller = await new OpportunityService(broker.db).create(broker.agencyId, broker.userId, {
+      title: 'Timeline seller',
+      type: 'seller',
+      stage_id: stage!.id,
+      assigned_to: broker.userId,
+    });
+    cleanup.track('opportunities', seller.id);
+    const { data: subject } = await broker.db
+      .from('opportunity_properties')
+      .insert({ agency_id: broker.agencyId, opportunity_id: seller.id, property_id: propertyId, relation: 'subject' })
+      .select('id')
+      .single();
+    cleanup.track('opportunity_properties', subject!.id);
+
+    const offers = new OfferService(broker.db);
+    const first = await offers.make(broker.agencyId, { opportunity_id: opportunityId, property_id: propertyId, amount: 170000 });
+    cleanup.track('offers', first.id);
+    const counter = await offers.make(broker.agencyId, { opportunity_id: opportunityId, property_id: propertyId, amount: 176000, parent_id: first.id });
+    cleanup.track('offers', counter.id);
+    await offers.decide(broker.agencyId, { offer_id: counter.id, decision: 'accepted' });
+
+    const timeline = new TimelineService(broker.db);
+    const offerEvents = (entries: TimelineEntry[]) =>
+      entries.filter((entry) => entry.type === 'audit' && entry.data.entity_type === 'offer').map(describeEntry);
+    const expected = ['offer:status_change:status:pending:accepted', 'offer:created:pending', 'offer:created:pending'];
+
+    expect(offerEvents(await timeline.getOpportunityTimeline(opportunityId, broker.agencyId))).toEqual(expected);
+    const onProperty = await timeline.getPropertyTimeline(propertyId, broker.agencyId);
+    expect(offerEvents(onProperty)).toEqual(expected);
+    const accepted = onProperty.find((entry) => entry.type === 'audit' && entry.data.entity_type === 'offer' && entry.data.new_value === 'accepted');
+    expect(accepted?.type === 'audit' && accepted.data.opportunity).toEqual({ id: opportunityId, title: 'Timeline buyer' });
+    // The seller deal reads them through its subject property.
+    const onSeller = await timeline.getOpportunityTimeline(seller.id, broker.agencyId);
+    expect(offerEvents(onSeller)).toEqual(expected);
+    // …naming the buyer deal each offer is on; the seller deal's own rows name no deal.
+    const sellerOffer = onSeller.find((entry) => entry.type === 'audit' && entry.data.entity_type === 'offer');
+    expect(sellerOffer?.type === 'audit' && sellerOffer.data.opportunity).toEqual({ id: opportunityId, title: 'Timeline buyer' });
+    const own = onSeller.find((entry) => entry.type === 'audit' && entry.data.entity_type === 'opportunity');
+    expect(own?.type === 'audit' && own.data.opportunity).toBeFalsy();
   });
 
   it('shows another agency nothing', async () => {

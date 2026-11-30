@@ -50,7 +50,21 @@ export type AuditEvent =
       /** The new broker of a reassigned viewing. */
       to: string | null;
     }
+  | {
+      kind: 'offer';
+      event: OfferAuditEvent;
+      propertyId: string | null;
+      code: number | null;
+      /** `sale` or `rent` (the amount is then the monthly rent). */
+      offerType: string | null;
+      /** `client` or `owner`: who made the offer. */
+      side: string | null;
+      amount: number | null;
+    }
   | { kind: 'other' };
+
+/** What happened to an offer (AD-074). A counter-offer is the new offer's `created` row. */
+export type OfferAuditEvent = 'made' | 'countered' | 'accepted' | 'rejected' | 'withdrawn';
 
 /** What happened to a viewing (AD-073). */
 export type ViewingAuditEvent = 'scheduled' | 'rescheduled' | 'reassigned' | 'done' | 'noShow' | 'cancelled';
@@ -167,10 +181,30 @@ function describeInquiryDetails(meta: Record<string, unknown>): AuditEvent {
 
 /**
  * Audit rows the timelines leave out: the backfill's `created` row of a migrated viewing (AD-073,
- * Task 5), since its task is already in the history.
+ * Task 5), since its task is already in the history; and an offer's `countered` row, since the
+ * counter-offer's own `created` row tells it (AD-074), so each offer event shows once.
  */
-export function hiddenOnTimeline(row: Pick<AuditLogEntry, 'entity_type' | 'action' | 'metadata'>): boolean {
+export function hiddenOnTimeline(row: Pick<AuditLogEntry, 'entity_type' | 'action' | 'metadata' | 'new_value'>): boolean {
+  if (row.entity_type === 'offer') return row.action === 'status_change' && row.new_value === 'countered';
   return row.entity_type === 'viewing' && row.action === 'created' && row.metadata?.migrated === true;
+}
+
+const OFFER_DECISIONS: readonly string[] = ['accepted', 'rejected', 'withdrawn'];
+
+function describeOffer(row: AuditLogEntry, meta: Record<string, unknown>): AuditEvent {
+  const base = {
+    kind: 'offer' as const,
+    propertyId: text(meta.property_id),
+    code: num(meta.property_code),
+    offerType: text(meta.offer_type),
+    side: text(meta.side),
+    amount: num(meta.amount),
+  };
+  if (row.action === 'created') return { ...base, event: text(meta.parent_id) ? 'countered' : 'made' };
+  if (row.action === 'status_change' && row.new_value && OFFER_DECISIONS.includes(row.new_value)) {
+    return { ...base, event: row.new_value as OfferAuditEvent };
+  }
+  return { kind: 'other' };
 }
 
 function describeViewing(row: AuditLogEntry, meta: Record<string, unknown>): AuditEvent {
@@ -213,6 +247,8 @@ export function describeAudit(row: AuditLogEntry): AuditEvent {
   const meta = row.metadata ?? {};
 
   if (row.entity_type === 'viewing') return describeViewing(row, meta);
+
+  if (row.entity_type === 'offer') return describeOffer(row, meta);
 
   if (row.entity_type === 'inquiry' && row.field_name === 'details') return describeInquiryDetails(meta);
 

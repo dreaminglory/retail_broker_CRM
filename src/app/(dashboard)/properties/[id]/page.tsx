@@ -19,6 +19,11 @@ import { PropertyOpportunities } from "@/components/domain/properties/property-o
 import { ScheduleViewingDialog } from "@/components/domain/viewings/schedule-viewing-dialog";
 import { ViewingService } from "@/domain/viewings/service";
 import { chipByDeal, doneCount } from "@/domain/viewings/summary";
+import { OfferService } from "@/domain/offers/service";
+import { chipOfferByDeal } from "@/domain/offers/chain";
+import { OffersReadonly } from "@/components/domain/offers/offers-readonly";
+import { getAgencySettings } from "@/domain/agencies/settings";
+import { agencyDateKey } from "@/lib/time/agency-day";
 import { MemberRepository } from "@/domain/members/repository";
 import type { Locale } from "@/i18n/config";
 import { TimelineService } from "@/domain/timeline/service";
@@ -68,7 +73,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
   // Only the open tab's heavy parts load: matches for Buyers and deals, the timeline for History.
   // A tab switch changes `?tab=`, which brings the server content of the new tab.
   const showMatches = property.status === "active" && tab === "deals";
-  const [listings, parties, opportunityLinks, brokers, timeline, matches, viewings] = await Promise.all([
+  const [listings, parties, opportunityLinks, brokers, timeline, matches, viewings, offers, settings] = await Promise.all([
     new ListingService(supabase).listForProperty(property.id, property.agency_id),
     new PropertyPartyService(supabase).listForProperty(property.id, property.agency_id),
     new OpportunityPropertyService(supabase).listForProperty(property.id, property.agency_id),
@@ -83,6 +88,9 @@ export default async function PropertyPage({ params, searchParams }: Props) {
       : null,
     // One query: the overview's count and the Купувачи chips (property-deals).
     tab === "history" ? Promise.resolve([]) : new ViewingService(supabase).listForProperty(property.id, property.agency_id),
+    // The Купувачи chips and the read-only Оферти section (property-deals, FR-OFF-05).
+    tab === "deals" ? new OfferService(supabase).listForProperty(property.id, property.agency_id) : Promise.resolve([]),
+    getAgencySettings(property.agency_id),
   ]);
   const openOffers = [...new Set(listings.filter((listing) => listing.status === "active" || listing.status === "reserved").map((listing) => listing.offer_type))];
   const baseParams = matchBaseParams(query, PROPERTY_MATCH_KEYS, view, matches?.page ?? 1);
@@ -189,6 +197,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
       <PropertyOpportunities
         links={opportunityLinks}
         viewingChips={chipByDeal(viewings)}
+        offerChips={chipOfferByDeal(offers)}
         action={
           property.status === "active" ? (
             <ScheduleViewingDialog
@@ -206,6 +215,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
           ) : undefined
         }
       />
+      <OffersReadonly offers={offers} today={agencyDateKey(settings.timezone)} />
     </>
   );
 

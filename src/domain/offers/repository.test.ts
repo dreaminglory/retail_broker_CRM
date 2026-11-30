@@ -33,11 +33,13 @@ describe('OfferRepository', () => {
     ]);
   });
 
-  it("reads a property's offers by agency and property", async () => {
-    const { db, calls } = fakeDb([]);
-    await new OfferRepository(db).listForProperty('prop-1', 'agency-1');
+  it("reads a property's offers by agency and property, with each deal's title", async () => {
+    const { db, calls } = fakeDb([{ ...row('o1', '220000.00'), opportunity_id: 'd1', deal: { id: 'd1', title: 'Иван купува' } }]);
+    const offers = await new OfferRepository(db).listForProperty('prop-1', 'agency-1');
 
     expect(calls).toContainEqual(['eq', 'agency_id', 'agency-1']);
     expect(calls).toContainEqual(['eq', 'property_id', 'prop-1']);
+    expect(offers[0]).toMatchObject({ id: 'o1', amount: 220000, deal_title: 'Иван купува' });
+    expect(offers[0]).not.toHaveProperty('deal');
   });
 });

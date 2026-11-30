@@ -467,3 +467,52 @@ describe('taskHiddenOnTimeline (property-deals, AD-073)', () => {
     expect(taskHiddenOnTimeline({ viewing: [{ id: 'v', migrated: true }] })).toBe(false);
   });
 });
+
+describe('describeAudit on offer rows (property-deals, AD-074)', () => {
+  const meta = {
+    opportunity_id: 'deal-1',
+    property_id: 'prop-1',
+    property_code: 1042,
+    offer_type: 'sale',
+    side: 'client',
+    amount: 228000,
+  };
+  const offer = { kind: 'offer', propertyId: 'prop-1', code: 1042, offerType: 'sale', side: 'client', amount: 228000 };
+
+  it('reads a first offer as made, with the side and the amount', () => {
+    expect(describeAudit(row({ entity_type: 'offer', action: 'created', new_value: 'pending', metadata: meta }))).toEqual({
+      ...offer,
+      event: 'made',
+    });
+  });
+
+  it('reads an offer that answers another as a counter-offer', () => {
+    expect(
+      describeAudit(row({ entity_type: 'offer', action: 'created', new_value: 'pending', metadata: { ...meta, side: 'owner', parent_id: 'o1' } })),
+    ).toEqual({ ...offer, side: 'owner', event: 'countered' });
+  });
+
+  it('reads the decisions, keeping the amount of the decided offer', () => {
+    for (const [status, event] of [
+      ['accepted', 'accepted'],
+      ['rejected', 'rejected'],
+      ['withdrawn', 'withdrawn'],
+    ]) {
+      expect(
+        describeAudit(row({ entity_type: 'offer', action: 'status_change', field_name: 'status', old_value: 'pending', new_value: status, metadata: meta })),
+      ).toEqual({ ...offer, event });
+    }
+  });
+
+  it('reads a numeric amount stored as text', () => {
+    expect(describeAudit(row({ entity_type: 'offer', action: 'created', metadata: { ...meta, amount: '650.50' } }))).toMatchObject({ amount: 650.5 });
+  });
+
+  it("hides the parent's countered row: the counter's own row tells it, so the event shows once", () => {
+    expect(
+      hiddenOnTimeline(row({ entity_type: 'offer', action: 'status_change', field_name: 'status', new_value: 'countered', metadata: meta })),
+    ).toBe(true);
+    expect(hiddenOnTimeline(row({ entity_type: 'offer', action: 'created', metadata: { ...meta, parent_id: 'o1' } }))).toBe(false);
+    expect(hiddenOnTimeline(row({ entity_type: 'offer', action: 'status_change', new_value: 'accepted', metadata: meta }))).toBe(false);
+  });
+});

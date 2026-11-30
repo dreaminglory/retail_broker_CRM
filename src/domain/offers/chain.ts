@@ -70,3 +70,26 @@ export function offersByProperty<T extends Ordered>(offers: T[]): Map<string, T[
 export function chipOffer<T extends Pick<Offer, 'status'>>(offers: T[]): T | null {
   return offers.find((offer) => offer.status === 'pending' || offer.status === 'accepted') ?? null;
 }
+
+type ByDeal = Ordered & Pick<Offer, 'opportunity_id' | 'status'>;
+
+/**
+ * A property's offers per deal, each newest first (a counter before its parent), the deals in the
+ * order of their latest offer: the read-only Оферти section on the property and the seller deal.
+ */
+export function offersByDeal<T extends ByDeal>(offers: T[]): Map<string, T[]> {
+  const grouped = new Map<string, T[]>();
+  for (const offer of offers) grouped.set(offer.opportunity_id, [...(grouped.get(offer.opportunity_id) ?? []), offer]);
+  for (const [deal, list] of grouped) grouped.set(deal, offersByProperty(list).get(list[0].property_id) ?? list);
+  return grouped;
+}
+
+/** Each deal's chip offer ("Оферта € 228 000") on a property's Купувачи tab. */
+export function chipOfferByDeal<T extends ByDeal>(offers: T[]): Record<string, T> {
+  const chips: Record<string, T> = {};
+  for (const [deal, list] of offersByDeal(offers)) {
+    const chip = chipOffer(list);
+    if (chip) chips[deal] = chip;
+  }
+  return chips;
+}

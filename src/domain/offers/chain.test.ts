@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chipOffer, isExpired, offerRows, offersByProperty, pendingOffer } from './chain';
+import { chipOffer, chipOfferByDeal, isExpired, offerRows, offersByDeal, offersByProperty, pendingOffer } from './chain';
 import type { OfferWithListing } from './types';
 
 const TODAY = '2026-11-30';
@@ -94,5 +94,31 @@ describe('chipOffer', () => {
   it('is the latest pending or accepted offer ("Оферта € 228 000"), else none', () => {
     expect(chipOffer([offer('o3', { status: 'rejected' }), offer('o2', { status: 'accepted', amount: 228000 }), offer('o1')])?.id).toBe('o2');
     expect(chipOffer([offer('o1', { status: 'withdrawn' })])).toBeNull();
+  });
+});
+
+describe('chipOfferByDeal', () => {
+  it("is each deal's chip offer on a property's Купувачи tab, from offers newest first", () => {
+    const chips = chipOfferByDeal([
+      offer('o4', { opportunity_id: 'd2', status: 'rejected' }),
+      offer('o3', { opportunity_id: 'd1', amount: 228000 }),
+      offer('o2', { opportunity_id: 'd1', status: 'countered' }),
+      offer('o1', { opportunity_id: 'd3', status: 'accepted' }),
+    ]);
+    expect(Object.fromEntries(Object.entries(chips).map(([deal, o]) => [deal, o.id]))).toEqual({ d1: 'o3', d3: 'o1' });
+  });
+});
+
+describe('offersByDeal', () => {
+  it("groups a property's offers per deal, newest first, keeping the deals in the order of their latest offer", () => {
+    const grouped = offersByDeal([
+      offer('o3', { opportunity_id: 'd2' }),
+      offer('o2', { opportunity_id: 'd1' }),
+      offer('o1', { opportunity_id: 'd2', status: 'countered' }),
+    ]);
+    expect([...grouped.entries()].map(([deal, list]) => [deal, list.map((o) => o.id)])).toEqual([
+      ['d2', ['o3', 'o1']],
+      ['d1', ['o2']],
+    ]);
   });
 });

@@ -1548,6 +1548,13 @@
         "done": "Viewing {code}",
         "noShow": "The client didn't come to viewing {code}",
         "cancelled": "Viewing {code} cancelled"
+      },
+      "offer": {
+        "made": "Offer on {code}",
+        "countered": "Counter-offer on {code}",
+        "accepted": "Offer accepted on {code}",
+        "rejected": "Offer rejected on {code}",
+        "withdrawn": "Offer withdrawn on {code}"
       }
     },
     "outcomeLabel": "Outcome",
@@ -2860,6 +2867,9 @@
     "perMonth": "{amount} / month",
     "difference": "{amount} ({percent}) to the asking price",
     "expired": "Expired",
-    "validUntilDate": "valid until {date}"
+    "validUntilDate": "valid until {date}",
+    "chip": "Offer {amount}",
+    "sectionTitle": "Offers",
+    "onDeal": "Offers on {title}"
   }
 }

@@ -128,7 +128,7 @@ export function OfferChain({ opportunityId, property, offers, today, editable, l
 }
 
 /** One offer: who, how much against the asking price, until when, on what terms, and its status. */
-function OfferLine({ row, children }: { row: OfferRow; children?: React.ReactNode }) {
+export function OfferLine({ row, children }: { row: OfferRow; children?: React.ReactNode }) {
   const t = useTranslations("Offers");
   const enums = useTranslations("Enums");
   const format = useFormatter();

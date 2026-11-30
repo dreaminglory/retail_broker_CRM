@@ -96,7 +96,7 @@ export default async function OpportunityDetailPage({
         ).owners
       )
     : null;
-  const [stages, leadSources, contacts, tasks, timeline, brokers, settings, propertyLinks, requirement, matches, deactivatedOwners, viewings, owners, offers] = await Promise.all([
+  const [stages, leadSources, contacts, tasks, timeline, brokers, settings, propertyLinks, requirement, matches, deactivatedOwners, viewings, owners, offers, subjectOffers] = await Promise.all([
     new StageRepository(supabase).findActive(agencyId),
     new LeadSourceRepository(supabase).findActive(agencyId),
     // Only the contacts this opportunity links to, with their methods for the call links
@@ -126,6 +126,13 @@ export default async function OpportunityDetailPage({
     ownersPromise,
     // The deal's offers, one query, shown per linked property (property-deals, AD-074).
     hasRequirement ? new OfferService(supabase).listForDeal(id, agencyId) : [],
+    // A seller or landlord deal shows its subject property's offers, read-only (FR-OFF-05).
+    hasRequirement
+      ? []
+      : linksPromise.then(async (links) => {
+          const subject = links.find((link) => link.relation === "subject");
+          return subject ? new OfferService(supabase).listForProperty(subject.property_id, agencyId) : [];
+        }),
   ]);
 
   const baseParams = matchBaseParams(query, DEAL_MATCH_KEYS, view, matches?.page ?? 1);
@@ -174,6 +181,7 @@ export default async function OpportunityDetailPage({
           viewing={viewing}
           viewings={viewings}
           offers={offers}
+          subjectOffers={subjectOffers}
           requirement={requirement}
           initialTab={parseChoice(query.tab, DEAL_TABS, "path")}
           matchesSection={

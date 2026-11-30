@@ -273,14 +273,14 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
   seller deal's timeline reads offer rows by `metadata.property_id` of its subject.
 
 **Acceptance criteria:**
-- [ ] The offer chain shows read-only on the property and the seller deal, with the same amounts and statuses as the buyer deal
-- [ ] Each offer event shows once per timeline (buyer deal, property, seller deal)
-- [ ] Chips match `property-detail.png` and `deal.png`, both locales
+- [x] The offer chain shows read-only on the property and the seller deal, with the same amounts and statuses as the buyer deal
+- [x] Each offer event shows once per timeline (buyer deal, property, seller deal)
+- [x] Chips match `property-detail.png` and `deal.png`, both locales
 
 **Verification:**
-- [ ] `npx vitest run src/domain/timeline`
-- [ ] `npm run test:services` (`timeline/property.integration.test.ts`, a seller-deal case)
-- [ ] Browser: property and seller deal pages
+- [x] `npx vitest run src/domain/timeline`
+- [x] `npm run test:services` (`timeline/property.integration.test.ts`, a seller-deal case)
+- [x] Browser: property and seller deal pages
 
 **Dependencies:** Task 8
 **Files likely touched:** `src/domain/timeline/{audit-event,service}.ts`, `src/components/domain/offers/offers-readonly.tsx`, `src/components/domain/properties/property-opportunities.tsx`, `src/app/(dashboard)/properties/[id]/page.tsx`, `messages/{bg,en}.json`

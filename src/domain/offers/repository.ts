@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/errors';
 import type { OfferType } from '@/domain/listings/types';
-import type { Offer, OfferWithListing } from './types';
+import type { Offer, OfferOnProperty, OfferWithListing } from './types';
 
 type OfferRow = Omit<Offer, 'amount'> & {
   amount: number | string;
@@ -9,6 +9,7 @@ type OfferRow = Omit<Offer, 'amount'> & {
 };
 
 const SELECT = '*, listing:listings!fk_offers_listing(offer_type, price)';
+const SELECT_WITH_DEAL = `${SELECT}, deal:opportunities!fk_offers_opportunity(id, title)`;
 
 /** numeric comes back as a string from PostgREST. */
 function toOffer({ listing, ...row }: OfferRow): OfferWithListing {
@@ -45,15 +46,18 @@ export class OfferRepository {
     return data ? toOffer(data as OfferRow) : null;
   }
 
-  /** A property's offers across deals, newest first. */
-  async listForProperty(propertyId: string, agencyId: string): Promise<OfferWithListing[]> {
+  /** A property's offers across deals, newest first, with each deal's title (one query). */
+  async listForProperty(propertyId: string, agencyId: string): Promise<OfferOnProperty[]> {
     const { data, error } = await this.db
       .from('offers')
-      .select(SELECT)
+      .select(SELECT_WITH_DEAL)
       .eq('agency_id', agencyId)
       .eq('property_id', propertyId)
       .order('created_at', { ascending: false });
     if (error) throw new DomainError('errors.loadFailed', `Failed to fetch offers: ${error.message}`);
-    return ((data ?? []) as OfferRow[]).map(toOffer);
+    return ((data ?? []) as (OfferRow & { deal: { title: string } | null })[]).map(({ deal, ...row }) => ({
+      ...toOffer(row),
+      deal_title: deal?.title ?? '',
+    }));
   }
 }

@@ -87,6 +87,8 @@ export function auditEventTitle(t: Translator, event: AuditEvent): string {
       }
       return t("events.systemUpdate");
     }
+    case "offer":
+      return t(`events.offer.${event.event}`, { code: code(event.code) });
     default:
       return t("events.systemUpdate");
   }
@@ -247,6 +249,26 @@ export function AuditEventBody({ event, data, showDeal }: { event: AuditEvent; d
           )}
           {event.feedback && <p className="text-sm italic [overflow-wrap:anywhere]">„{event.feedback}“</p>}
           {event.reason && <p className="text-sm italic [overflow-wrap:anywhere]">{t("viewingCancelReason", { reason: event.reason })}</p>}
+        </div>
+      );
+    case "offer":
+      // The deal it is on (the property and a seller deal's timeline), and the property on a buyer deal's.
+      return (
+        <div className="space-y-1">
+          {data.opportunity && (
+            <Link href={`/opportunities/${data.opportunity.id}`} className="font-medium text-foreground underline-offset-2 hover:underline">
+              {t("onDeal", { title: data.opportunity.title })}
+            </Link>
+          )}
+          {!showDeal && event.propertyId && (
+            <Link href={`/properties/${event.propertyId}`} className="block font-mono text-foreground underline-offset-2 hover:underline">
+              {code(event.code)}
+            </Link>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {event.side && <Badge variant="outline">{label(tEnum, `offerSide.${event.side}`, event.side)}</Badge>}
+            <span className="font-medium tabular-nums text-foreground">{price(event.amount, event.offerType)}</span>
+          </div>
         </div>
       );
     default:

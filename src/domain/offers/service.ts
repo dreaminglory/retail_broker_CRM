@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/errors';
 import { OfferRepository } from './repository';
-import type { OfferWithListing } from './types';
+import type { OfferOnProperty, OfferWithListing } from './types';
 import { decideOfferSchema, makeOfferSchema, type DecideOfferInput, type MakeOfferInput } from './validation';
 
 /** A key the offer RPCs raise (`errors.offer.pending_exists`, `errors.not_found`). */
@@ -29,7 +29,7 @@ export class OfferService {
     return this.repo.listForDeal(opportunityId, agencyId);
   }
 
-  listForProperty(propertyId: string, agencyId: string): Promise<OfferWithListing[]> {
+  listForProperty(propertyId: string, agencyId: string): Promise<OfferOnProperty[]> {
     return this.repo.listForProperty(propertyId, agencyId);
   }
 

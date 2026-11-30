@@ -824,6 +824,13 @@ erDiagram
   chain newest first (a counter before the offer it answers) with the difference from the asking
   price; it offers "Нова оферта" only while the link has no pending or accepted offer (UI only: the
   database allows a new chain after an acceptance).
+- **Offers elsewhere (FR-OFF-05), read-only:** the property's Оферти section and its seller or
+  landlord deal (through the `subject` link) group the property's offers by buyer deal; the
+  Купувачи tab and the deal's side panel show the latest pending or accepted offer as "Оферта
+  € 228 000", before a viewing chip. Each offer event is one timeline entry on the buyer deal (by
+  `metadata.opportunity_id`), the property (by `metadata.property_id`) and the seller deal (by its
+  subject's `metadata.property_id`): the parent's `countered` row is hidden, since the counter's
+  `created` row tells it (`hiddenOnTimeline`).
 - **Audit:** `audit_viewing_changes` writes `viewing` rows (created, `scheduled_at`, assignment
   with names, status with interest, feedback and reason); `metadata` holds the deal and the
   property, so the property timeline reads them through `metadata.property_id` and the deal

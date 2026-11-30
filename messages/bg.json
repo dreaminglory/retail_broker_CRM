@@ -1548,6 +1548,13 @@
         "done": "Оглед {code}",
         "noShow": "Клиентът не дойде на оглед {code}",
         "cancelled": "Огледът {code} е отменен"
+      },
+      "offer": {
+        "made": "Оферта за {code}",
+        "countered": "Насрещна оферта за {code}",
+        "accepted": "Приета оферта за {code}",
+        "rejected": "Отказана оферта за {code}",
+        "withdrawn": "Оттеглена оферта за {code}"
       }
     },
     "outcomeLabel": "Резултат",
@@ -2860,6 +2867,9 @@
     "perMonth": "{amount} / месец",
     "difference": "{amount} ({percent}) спрямо обявата",
     "expired": "Изтекла",
-    "validUntilDate": "валидна до {date}"
+    "validUntilDate": "валидна до {date}",
+    "chip": "Оферта {amount}",
+    "sectionTitle": "Оферти",
+    "onDeal": "Оферти по {title}"
   }
 }

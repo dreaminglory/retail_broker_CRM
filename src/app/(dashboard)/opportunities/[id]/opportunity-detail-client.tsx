@@ -31,8 +31,9 @@ import { PropertyLinks, SubjectProperty } from "@/components/domain/opportunitie
 import type { DealViewingContext } from "@/components/domain/viewings/schedule-viewing-dialog";
 import { ViewingChip } from "@/components/domain/viewings/viewing-list";
 import type { Viewing } from "@/domain/viewings/types";
-import type { OfferWithListing } from "@/domain/offers/types";
-import { offersByProperty } from "@/domain/offers/chain";
+import type { OfferOnProperty, OfferWithListing } from "@/domain/offers/types";
+import { chipOffer, offersByProperty } from "@/domain/offers/chain";
+import { OfferChip, OffersReadonly } from "@/components/domain/offers/offers-readonly";
 import { agencyDateKey } from "@/lib/time/agency-day";
 import { byProperty, chipViewing } from "@/domain/viewings/summary";
 import type { OpportunityPropertyWithProperty } from "@/domain/opportunity-properties/types";
@@ -94,6 +95,8 @@ interface OpportunityDetailClientProps {
   viewings?: Viewing[];
   /** The deal's offers, newest first (buyer and tenant deals, property-deals). */
   offers?: OfferWithListing[];
+  /** A seller or landlord deal's subject property offers, read-only. */
+  subjectOffers?: OfferOnProperty[];
 }
 
 export function OpportunityDetailClient({
@@ -114,6 +117,7 @@ export function OpportunityDetailClient({
   viewing,
   viewings = [],
   offers = [],
+  subjectOffers = [],
 }: OpportunityDetailClientProps) {
   const t = useTranslations("OpportunityDetail");
   const getStageName = useStageTranslation();
@@ -429,7 +433,10 @@ export function OpportunityDetailClient({
                   />
                 </>
               ) : (
-                <SubjectProperty opportunityId={opportunity.id} links={propertyLinks} />
+                <>
+                  <SubjectProperty opportunityId={opportunity.id} links={propertyLinks} />
+                  <OffersReadonly offers={subjectOffers} today={today} />
+                </>
               )}
             </TabPanel>
           )}
@@ -474,7 +481,9 @@ export function OpportunityDetailClient({
                       </Link>
                     </div>
                     {(() => {
-                      // The latest viewing when there is one (deal.png: "Оглед 20 ное"), else the link's status.
+                      // The latest offer, else the latest viewing (deal.png: "Оферта € 228 000", "Оглед 20 ное"), else the link's status.
+                      const offer = chipOffer(offersByLink.get(link.property.id) ?? []);
+                      if (offer) return <OfferChip offer={offer} />;
                       const latest = chipViewing(viewingsByProperty.get(link.property.id) ?? []);
                       return latest ? (
                         <ViewingChip at={latest.scheduled_at} />
