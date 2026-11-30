@@ -31,13 +31,24 @@ const ID = '11111111-6666-6666-6666-666666666661';
 const list = { searchParams: Promise.resolve({}) };
 const detail = { params: Promise.resolve({ id: ID }), searchParams: Promise.resolve({}) };
 
+// Loaded here, not inside each test: under the parallel coverage run, loading a page's module
+// graph alone can take longer than the 5 s test timeout.
+const [inquiries, contacts, contact, dashboard, opportunities, opportunity] = await Promise.all([
+  import('./inquiries/page'),
+  import('./contacts/page'),
+  import('./contacts/[id]/page'),
+  import('./dashboard/page'),
+  import('./opportunities/page'),
+  import('./opportunities/[id]/page'),
+]);
+
 const pages: [string, () => Promise<unknown>][] = [
-  ['inquiries', async () => (await import('./inquiries/page')).default(list)],
-  ['contacts', async () => (await import('./contacts/page')).default(list)],
-  ['contacts/[id]', async () => (await import('./contacts/[id]/page')).default(detail)],
-  ['dashboard', async () => (await import('./dashboard/page')).default()],
-  ['opportunities', async () => (await import('./opportunities/page')).default(list)],
-  ['opportunities/[id]', async () => (await import('./opportunities/[id]/page')).default(detail)],
+  ['inquiries', () => inquiries.default(list)],
+  ['contacts', () => contacts.default(list)],
+  ['contacts/[id]', () => contact.default(detail)],
+  ['dashboard', () => dashboard.default()],
+  ['opportunities', () => opportunities.default(list)],
+  ['opportunities/[id]', () => opportunity.default(detail)],
 ];
 
 describe('dashboard pages, signed out', () => {
