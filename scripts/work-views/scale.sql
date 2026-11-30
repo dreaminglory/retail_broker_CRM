@@ -8,7 +8,7 @@
 --   * Inquiries: the desk figures' rows; and for a selected known caller the contact lookup, the
 --     caller's deals and match_properties (page of 3) for up to two of them.
 --   * Today (Mine): the week strip's due dates, Overdue and Due today, At risk, the rules.
--- Times are the database's only; PostgREST and the page add their own (see the plan's notes).
+-- Times are the database's only; PostgREST and the page add their own (docs/archive/work-views-plan.md, "Scale check").
 -- Everything runs in one transaction that is rolled back.
 --
 -- LOCAL STACK ONLY. It refuses to run unless the seeded agency 11111111-1111-… exists.
