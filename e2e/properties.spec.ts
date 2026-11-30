@@ -1,4 +1,4 @@
-import { test, expect, dateTimeLocal } from './fixtures';
+import { test, expect, pickDateTime } from './fixtures';
 
 // properties AC-8: the property loop end to end, as a broker, in each project's locale and
 // viewport. New property → sale listing → owner → candidate on the seeded buyer deal →
@@ -60,7 +60,7 @@ test('a broker lists a property, proposes it to a buyer and records the viewing'
   await page.getByRole('button', { name: m.ScheduleViewing.scheduleFor.replace('{code}', code) }).click();
   const viewingDialog = page.getByRole('dialog');
   await viewingDialog.getByLabel(m.ScheduleViewing.titleLabel).fill(viewing);
-  await viewingDialog.getByLabel(m.ScheduleViewing.scheduledAt).fill(dateTimeLocal(1, 10));
+  await pickDateTime(page, m, viewingDialog.getByLabel(m.ScheduleViewing.scheduledAt), 1, 10);
   await viewingDialog.getByRole('button', { name: m.ScheduleViewing.submit }).click();
   await expect(viewingDialog).toBeHidden();
 

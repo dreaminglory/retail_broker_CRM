@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { createTranslator } from 'next-intl';
 import bg from '../messages/bg.json' with { type: 'json' };
 import en from '../messages/en.json' with { type: 'json' };
@@ -44,13 +44,41 @@ async function signIn(page: Page, m: Messages, email: string) {
   await page.waitForURL((url) => !url.pathname.startsWith('/login'));
 }
 
-/** A `datetime-local` value `days` from now at `hour`:00, in the browser's clock. */
-export function dateTimeLocal(days: number, hour: number): string {
+/**
+ * Sets an app date picker (`DateTimePicker`) to `days` from now at `hour`:00, as a user would: it
+ * opens the field, moves to the next month when the day is there, clicks the day by its
+ * accessible name (formatted in the browser, as the picker formats it) and types the exact time.
+ * Without `hour` the field is a date-only picker, which closes on the day's click.
+ */
+export async function pickDateTime(page: Page, m: Messages, field: Locator, days: number, hour?: number): Promise<void> {
   const d = new Date();
   d.setDate(d.getDate() + days);
-  d.setHours(hour, 0, 0, 0);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+  const [year, month, day] = [d.getFullYear(), d.getMonth(), d.getDate()];
+
+  await field.click();
+  const popup = page.locator('[data-slot="popover-content"]').last();
+  await expect(popup).toBeVisible();
+
+  const name = await page.evaluate(
+    ([y, mo, da]) =>
+      new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(Date.UTC(y, mo, da, 12))),
+    [year, month, day] as const,
+  );
+  const dayButton = popup.getByRole('button', { name, exact: true });
+  if (!(await dayButton.isVisible())) await popup.getByRole('button', { name: m.DatePicker.nextMonth }).click();
+  await dayButton.click();
+
+  if (hour === undefined) return;
+  const exact = popup.getByLabel(m.DatePicker.exactTime);
+  await exact.fill(`${String(hour).padStart(2, '0')}:00`);
+  await exact.press('Enter');
+  await expect(popup).toBeHidden();
 }
 
 /**

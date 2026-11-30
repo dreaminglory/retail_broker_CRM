@@ -1,4 +1,4 @@
-import { test, expect, dateTimeLocal, formatMessage, serviceRest } from './fixtures';
+import { test, expect, pickDateTime, formatMessage, serviceRest } from './fixtures';
 
 // Smart lists (spec: smart-lists, Task 14): the overview, saving a list from the deal filters,
 // working it through to "List done", and a shared list a broker sees read-only. Each run works
@@ -54,7 +54,7 @@ test('a broker saves a list from the deal filters and works it through to List d
       await page.getByRole('button', { name: m.OpportunityTaskList.addBtn }).click();
       const taskDialog = page.getByRole('dialog');
       await taskDialog.getByLabel(m.OpportunityTaskList.taskTitleLabel).fill(title);
-      await taskDialog.getByLabel(m.OpportunityTaskList.dueAtLabel).fill(dateTimeLocal(2, 10));
+      await pickDateTime(page, m, taskDialog.getByLabel(m.OpportunityTaskList.dueAtLabel), 2, 10);
       await taskDialog.getByRole('button', { name: m.OpportunityTaskList.submitAdd }).click();
       await expect(taskDialog).toBeHidden();
     }

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, dateTimeLocal, interceptOutboundLinks, lastOutbound, leaveAndReturn } from './fixtures';
+import { test, expect, pickDateTime, interceptOutboundLinks, lastOutbound, leaveAndReturn } from './fixtures';
 
 /** Opens an inquiry in the inquiries page's panel (ui-bright: a row selects it into `?id=`). */
 async function openInquiry(page: Page, caller: string) {
@@ -56,7 +56,7 @@ test('a broker takes an inquiry through to a scheduled next action', async ({ pa
   await page.getByRole('button', { name: m.OpportunityTaskList.addBtn }).click();
   const taskDialog = page.getByRole('dialog');
   await taskDialog.getByLabel(m.OpportunityTaskList.taskTitleLabel).fill(firstTask);
-  await taskDialog.getByLabel(m.OpportunityTaskList.dueAtLabel).fill(dateTimeLocal(2, 10));
+  await pickDateTime(page, m, taskDialog.getByLabel(m.OpportunityTaskList.dueAtLabel), 2, 10);
   await taskDialog.getByRole('button', { name: m.OpportunityTaskList.submitAdd }).click();
   await expect(taskDialog).toBeHidden();
   // The title shows in the task list and in the activity timeline.
@@ -76,7 +76,7 @@ test('a broker takes an inquiry through to a scheduled next action', async ({ pa
   await completeDialog.getByLabel(m.TaskCompleteDialog.fields.outcome.label).fill('Spoke with the caller; wants a viewing.');
   await completeDialog.getByRole('button', { name: m.TaskCompleteDialog.fields.nextTask.schedule }).click();
   await completeDialog.getByLabel(m.TaskCompleteDialog.fields.nextTask.title).fill(nextTask);
-  await completeDialog.getByLabel(m.TaskCompleteDialog.fields.nextTask.dueDate).fill(dateTimeLocal(3, 11));
+  await pickDateTime(page, m, completeDialog.getByLabel(m.TaskCompleteDialog.fields.nextTask.dueDate), 3, 11);
   await completeDialog.getByRole('button', { name: m.TaskCompleteDialog.actions.submit }).click();
   await expect(completeDialog).toBeHidden();
 
@@ -102,7 +102,7 @@ test('a broker completes a task with a next action on the opportunity page', asy
   await page.getByRole('button', { name: m.OpportunityTaskList.addBtn }).click();
   const taskDialog = page.getByRole('dialog');
   await taskDialog.getByLabel(m.OpportunityTaskList.taskTitleLabel).fill(firstTask);
-  await taskDialog.getByLabel(m.OpportunityTaskList.dueAtLabel).fill(dateTimeLocal(2, 10));
+  await pickDateTime(page, m, taskDialog.getByLabel(m.OpportunityTaskList.dueAtLabel), 2, 10);
   await taskDialog.getByRole('button', { name: m.OpportunityTaskList.submitAdd }).click();
   await expect(taskDialog).toBeHidden();
 
@@ -111,7 +111,7 @@ test('a broker completes a task with a next action on the opportunity page', asy
   await completeDialog.getByLabel(m.TaskCompleteDialog.fields.outcome.label).fill('Left a voicemail.');
   await completeDialog.getByRole('button', { name: m.TaskCompleteDialog.fields.nextTask.schedule }).click();
   await completeDialog.getByLabel(m.TaskCompleteDialog.fields.nextTask.title).fill(nextTask);
-  await completeDialog.getByLabel(m.TaskCompleteDialog.fields.nextTask.dueDate).fill(dateTimeLocal(3, 11));
+  await pickDateTime(page, m, completeDialog.getByLabel(m.TaskCompleteDialog.fields.nextTask.dueDate), 3, 11);
   await completeDialog.getByRole('button', { name: m.TaskCompleteDialog.actions.submit }).click();
   await expect(completeDialog).toBeHidden();
 
