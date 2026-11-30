@@ -152,10 +152,10 @@ function useRuleLine() {
 
 export function ExceptionsPageClient({ view, today, brokers, kind, mine }: ExceptionsPageClientProps) {
   const t = useTranslations("ExceptionsPage");
-  // Agency dates (`YYYY-MM-DD`) shown as such: noon UTC keeps the day in any timezone.
-  const day = (key: string) => formatLoc.dateTime(new Date(`${key}T12:00:00Z`), { month: "short", day: "numeric" });
   const data = view.data;
   const formatLoc = useFormatter();
+  // Agency dates (`YYYY-MM-DD`) shown as such, as the mandate chip does: noon UTC, read in UTC.
+  const day = (key: string) => formatLoc.dateTime(new Date(`${key}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" });
   const ago = useRelativeTime();
   const ruleLine = useRuleLine();
 
