@@ -88,14 +88,14 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
   property switches to this dialog. A `viewing` task without a property stays a plain task.
 
 **Acceptance criteria:**
-- [ ] From the property page and from the deal, a broker schedules a viewing and sees it on their Today (AC-1)
-- [ ] The dialog matches the PNG in `bg` and `en` at 1280 and 390 px; no hardcoded strings (AC-12)
-- [ ] No UI path creates a `viewing` task with a property outside the RPC (grep for `task_type: "viewing"` writers)
+- [x] From the property page and from the deal, a broker schedules a viewing and sees it on their Today (AC-1)
+- [x] The dialog matches the PNG in `bg` and `en` at 1280 and 390 px; no hardcoded strings (AC-12)
+- [x] No UI path creates a `viewing` task with a property outside the RPC (grep for `task_type: "viewing"` writers)
 
 **Verification:**
-- [ ] `npx vitest run src/domain/viewings src/components/domain/viewings`
-- [ ] `npm run test:services` (the service filters by agency; the action returns `ActionResult`)
-- [ ] Browser: schedule from `/properties/[id]` and the deal page, in both locales
+- [x] `npx vitest run src/domain/viewings src/components/domain/viewings`
+- [x] `npm run test:services` (the service filters by agency; the action returns `ActionResult`)
+- [x] Browser: schedule from `/properties/[id]` and the deal page, in both locales
 
 **Dependencies:** Task 2
 **Files likely touched:** `src/domain/viewings/service.ts` (+ `service.integration.test.ts`), `src/app/(dashboard)/opportunities/[id]/viewings/actions.ts`, `src/components/domain/viewings/schedule-viewing-dialog.tsx` (replaces `properties/schedule-viewing-button.tsx`), `src/components/domain/opportunities/property-links.tsx`, `src/components/domain/tasks/task-complete-dialog.tsx`, `messages/{bg,en}.json`

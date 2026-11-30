@@ -22,16 +22,19 @@ import {
 import type { OpportunityPropertyWithProperty, PropertyLinkStatus } from "@/domain/opportunity-properties/types";
 import { PROPERTY_LINK_STATUSES } from "@/domain/opportunity-properties/validation";
 import type { ActionResult } from "@/lib/actions";
+import { ScheduleViewingOnDeal, type DealViewingContext } from "@/components/domain/viewings/schedule-viewing-dialog";
 
 type PropertyLinksProps = {
   opportunityId: string;
   links: OpportunityPropertyWithProperty[];
+  /** Scheduling a viewing per candidate link (property-deals); absent on a closed deal. */
+  viewing?: DealViewingContext;
 };
 
 const initialState: ActionResult = { success: false, error: "" };
 
 /** Candidate properties on a buyer or tenant deal, with their status (rules 5–6). */
-export function PropertyLinks({ opportunityId, links }: PropertyLinksProps) {
+export function PropertyLinks({ opportunityId, links, viewing }: PropertyLinksProps) {
   const t = useTranslations("PropertyLinks");
   const enums = useTranslations("Enums");
   const [adding, setAdding] = useState(false);
@@ -88,7 +91,19 @@ export function PropertyLinks({ opportunityId, links }: PropertyLinksProps) {
                     <p className="text-xs text-muted-foreground">{t("rejectedBecause", { reason: link.rejected_reason })}</p>
                   )}
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
+                  {viewing && link.property.status === "active" && link.status !== "rejected" && (
+                    <ScheduleViewingOnDeal
+                      context={viewing}
+                      property={{
+                        id: link.property.id,
+                        code,
+                        label: [code, propertyHeadline(enums, link.property), link.property.area_name ?? link.property.settlement_name]
+                          .filter(Boolean)
+                          .join(" · "),
+                      }}
+                    />
+                  )}
                   <Select
                     value={link.status ?? "candidate"}
                     disabled={pending}

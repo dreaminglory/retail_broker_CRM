@@ -20,6 +20,8 @@ import { PropertyMatchesSection } from "@/components/domain/matching/property-ma
 import { MATCH_PREVIEW_SIZE } from "@/components/domain/matching/match-list-controls";
 import { DEAL_MATCH_KEYS, matchBaseParams, parseMatchView } from "@/components/domain/matching/match-params";
 import type { Locale } from "@/i18n/config";
+import { ViewingService } from "@/domain/viewings/service";
+import type { DealViewingContext } from "@/components/domain/viewings/schedule-viewing-dialog";
 import { OpportunityDetailClient } from "./opportunity-detail-client";
 import { DEAL_TABS } from "./deal-tabs";
 import { parseChoice } from "@/lib/url-state";
@@ -106,6 +108,24 @@ export default async function OpportunityDetailPage({
 
   const baseParams = matchBaseParams(query, DEAL_MATCH_KEYS, view, matches?.page ?? 1);
 
+  // Scheduling a viewing from the Имоти tab and the match rows (property-deals): an active buyer
+  // or tenant deal; the owners of every property shown there, in one query.
+  const viewing: DealViewingContext | undefined =
+    hasRequirement && opportunity.status === "active"
+      ? {
+          deal: { id: opportunity.id, title: opportunity.title },
+          brokers,
+          defaultBrokerId: user?.id ?? null,
+          clients: contacts.map((contact) => ({ contact_id: contact.id, name: contact.display_name ?? "" })),
+          owners: (
+            await new ViewingService(supabase).attendeeOptions(agencyId, [], [
+              ...propertyLinks.map((link) => link.property_id),
+              ...(matches?.rows ?? []).map((match) => match.property_id),
+            ])
+          ).owners,
+        }
+      : undefined;
+
   const queueList = await queueListPromise;
   const queueListName =
     queueList?.kind === "built-in" ? (await getTranslations())(queueList.list.nameKey as never) : queueList?.list.name ?? "";
@@ -137,6 +157,7 @@ export default async function OpportunityDetailPage({
           currentUserId={user?.id}
           timeZone={settings.timezone}
           propertyLinks={propertyLinks}
+          viewing={viewing}
           requirement={requirement}
           initialTab={parseChoice(query.tab, DEAL_TABS, "path")}
           matchesSection={
@@ -148,6 +169,7 @@ export default async function OpportunityDetailPage({
                 matches={matches}
                 view={view}
                 baseParams={baseParams}
+                viewing={viewing}
               />
             ) : null
           }

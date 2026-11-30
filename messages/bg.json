@@ -54,7 +54,8 @@
       "complete_through_viewing": "Приключете огледа с обратна връзка, не като обикновена задача.",
       "task_locked": "Сделката, имотът, видът и датата на задачата за оглед не могат да се променят тук.",
       "move_through_task": "Часът и брокерът на огледа се сменят от задачата му.",
-      "closed": "Огледът вече е приключен."
+      "closed": "Огледът вече е приключен.",
+      "needs_time": "Изберете дата и час на огледа."
     }
   },
   "validation": {
@@ -1006,6 +1007,12 @@
       "mortgage": "Ипотечен кредит",
       "mixed": "Смесено",
       "unknown": "Не е известно"
+    },
+    "viewingAttendeeRole": {
+      "client": "клиент",
+      "owner": "собственик",
+      "co_broker": "брокер-партньор",
+      "other": "друг"
     }
   },
   "ContactMethodList": {
@@ -2222,19 +2229,6 @@
     "addToDeal": "Добави към тази сделка",
     "addToDealFor": "Добави към {title}"
   },
-  "PropertyViewing": {
-    "schedule": "Насрочи оглед",
-    "deal": "Сделка",
-    "dealPlaceholder": "Изберете сделка",
-    "noDeals": "Първо добавете имота като кандидат към сделка с купувач или наемател.",
-    "title": "Заглавие",
-    "defaultTitle": "Оглед {code}",
-    "dueAt": "Дата и час",
-    "assignedTo": "Възложена на",
-    "submit": "Насрочи",
-    "saving": "Запазване…",
-    "scheduled": "Огледът е насрочен"
-  },
   "requirements": {
     "range": {
       "between": "{min}–{max}",
@@ -2708,5 +2702,23 @@
     "nextMonth": "Следващ месец",
     "clear": "Изчисти датата",
     "done": "Готово"
+  },
+  "ScheduleViewing": {
+    "schedule": "Насрочи оглед",
+    "scheduleFor": "Насрочи оглед на {code}",
+    "deal": "Сделка",
+    "dealPlaceholder": "Изберете сделка",
+    "noDeals": "Първо добавете имота като кандидат към сделка с купувач или наемател.",
+    "titleLabel": "Заглавие",
+    "defaultTitle": "Оглед {code}",
+    "scheduledAt": "Дата и час",
+    "assignedTo": "Възложена на",
+    "duration": "Продължителност",
+    "minutes": "{count} мин",
+    "attendees": "Участници",
+    "cancel": "Отказ",
+    "submit": "Насрочи",
+    "saving": "Запазване…",
+    "scheduled": "Огледът е насрочен"
   }
 }

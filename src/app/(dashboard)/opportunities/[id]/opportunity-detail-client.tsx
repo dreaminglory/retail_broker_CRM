@@ -28,6 +28,7 @@ import { TaskList } from "@/components/domain/opportunities/task-list";
 import { CloseOpportunityDialog } from "@/components/domain/opportunities/close-opportunity-dialog";
 import { OpportunityActivity } from "./opportunity-activity";
 import { PropertyLinks, SubjectProperty } from "@/components/domain/opportunities/property-links";
+import type { DealViewingContext } from "@/components/domain/viewings/schedule-viewing-dialog";
 import type { OpportunityPropertyWithProperty } from "@/domain/opportunity-properties/types";
 import { RequirementSection } from "@/components/domain/requirements/requirement-section";
 import type { Requirement } from "@/domain/requirements/types";
@@ -81,6 +82,8 @@ interface OpportunityDetailClientProps {
   matchesSection?: ReactNode;
   /** The open tab, from `?tab=` (spec ui-bright: Път is the default). */
   initialTab: DealTab;
+  /** Scheduling a viewing on a linked property (property-deals); absent on a closed or seller deal. */
+  viewing?: DealViewingContext;
 }
 
 export function OpportunityDetailClient({
@@ -98,6 +101,7 @@ export function OpportunityDetailClient({
   matchesSection,
   requirement,
   initialTab,
+  viewing,
 }: OpportunityDetailClientProps) {
   const t = useTranslations("OpportunityDetail");
   const getStageName = useStageTranslation();
@@ -394,7 +398,7 @@ export function OpportunityDetailClient({
               {hasRequirementTab ? (
                 <>
                   {matchesSection}
-                  <PropertyLinks opportunityId={opportunity.id} links={propertyLinks} />
+                  <PropertyLinks opportunityId={opportunity.id} links={propertyLinks} viewing={viewing} />
                 </>
               ) : (
                 <SubjectProperty opportunityId={opportunity.id} links={propertyLinks} />

@@ -54,7 +54,8 @@
       "complete_through_viewing": "Complete the viewing with feedback, not as a plain task.",
       "task_locked": "A viewing task's deal, property, type and date can't be changed here.",
       "move_through_task": "Move or reassign a viewing through its task.",
-      "closed": "This viewing is already finished."
+      "closed": "This viewing is already finished.",
+      "needs_time": "Pick a date and time for the viewing."
     }
   },
   "validation": {
@@ -1006,6 +1007,12 @@
       "mortgage": "Mortgage",
       "mixed": "Mixed",
       "unknown": "Unknown"
+    },
+    "viewingAttendeeRole": {
+      "client": "client",
+      "owner": "owner",
+      "co_broker": "co-broker",
+      "other": "other"
     }
   },
   "ContactMethodList": {
@@ -2222,19 +2229,6 @@
     "addToDeal": "Add to this deal",
     "addToDealFor": "Add to {title}"
   },
-  "PropertyViewing": {
-    "schedule": "Schedule viewing",
-    "deal": "Deal",
-    "dealPlaceholder": "Choose a deal",
-    "noDeals": "Add this property as a candidate on a buyer or tenant deal first.",
-    "title": "Title",
-    "defaultTitle": "Viewing {code}",
-    "dueAt": "Date and time",
-    "assignedTo": "Assigned to",
-    "submit": "Schedule",
-    "saving": "Saving…",
-    "scheduled": "Viewing scheduled"
-  },
   "requirements": {
     "range": {
       "between": "{min}–{max}",
@@ -2708,5 +2702,23 @@
     "nextMonth": "Next month",
     "clear": "Clear date",
     "done": "Done"
+  },
+  "ScheduleViewing": {
+    "schedule": "Schedule viewing",
+    "scheduleFor": "Schedule a viewing of {code}",
+    "deal": "Deal",
+    "dealPlaceholder": "Choose a deal",
+    "noDeals": "Add this property as a candidate on a buyer or tenant deal first.",
+    "titleLabel": "Title",
+    "defaultTitle": "Viewing {code}",
+    "scheduledAt": "Date and time",
+    "assignedTo": "Assigned to",
+    "duration": "Duration",
+    "minutes": "{count} min",
+    "attendees": "Attendees",
+    "cancel": "Cancel",
+    "submit": "Schedule",
+    "saving": "Saving…",
+    "scheduled": "Viewing scheduled"
   }
 }

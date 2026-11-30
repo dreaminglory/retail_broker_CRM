@@ -13,6 +13,9 @@ type AttendeeRow = {
 
 type ViewingRow = Viewing & { attendees: AttendeeRow[] };
 
+/** A contact the schedule dialog offers as an attendee. */
+export type ContactOption = { contact_id: string; name: string };
+
 const SELECT =
   '*, attendees:viewing_attendees!fk_viewing_attendees_viewing(id, viewing_id, contact_id, user_id, role, contact:contacts!fk_viewing_attendees_contact(display_name))';
 
@@ -48,6 +51,12 @@ export class ViewingRepository {
     return this.withNames((data ?? []) as ViewingRow[]);
   }
 
+  async findById(id: string, agencyId: string): Promise<Viewing | null> {
+    const { data, error } = await this.db.from('viewings').select('*').eq('agency_id', agencyId).eq('id', id).maybeSingle();
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch viewing: ${error.message}`);
+    return (data as Viewing | null) ?? null;
+  }
+
   /** The viewing of a task, if it has one (the completion dialog routes on this). */
   async findByTask(taskId: string, agencyId: string): Promise<Viewing | null> {
     const { data, error } = await this.db
@@ -58,6 +67,57 @@ export class ViewingRepository {
       .maybeSingle();
     if (error) throw new DomainError('errors.loadFailed', `Failed to fetch viewing: ${error.message}`);
     return (data as Viewing | null) ?? null;
+  }
+
+  /**
+   * The contacts each deal brings to a viewing as clients: its primary contact first, then its
+   * participants. One query for all the deals.
+   */
+  async clientOptions(opportunityIds: string[], agencyId: string): Promise<Record<string, ContactOption[]>> {
+    if (opportunityIds.length === 0) return {};
+    const { data, error } = await this.db
+      .from('opportunities')
+      .select(
+        'id, primary:contacts!opportunities_primary_contact_id_fkey(id, display_name), participants:opportunity_participants(contact:contacts!opportunity_participants_contact_id_fkey(id, display_name))',
+      )
+      .eq('agency_id', agencyId)
+      .in('id', opportunityIds);
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch viewing clients: ${error.message}`);
+
+    type Row = {
+      id: string;
+      primary: { id: string; display_name: string | null } | null;
+      participants: { contact: { id: string; display_name: string | null } | null }[];
+    };
+    const options: Record<string, ContactOption[]> = {};
+    for (const row of (data ?? []) as unknown as Row[]) {
+      const contacts = [row.primary, ...row.participants.map((p) => p.contact)].filter((c): c is NonNullable<typeof c> => !!c);
+      options[row.id] = contacts
+        .filter((c, i) => contacts.findIndex((other) => other.id === c.id) === i)
+        .map((c) => ({ contact_id: c.id, name: c.display_name ?? '' }));
+    }
+    return options;
+  }
+
+  /** The open owner-side parties (owner, co-owner, representative) of each property, who may attend. */
+  async ownerOptions(propertyIds: string[], agencyId: string): Promise<Record<string, ContactOption[]>> {
+    if (propertyIds.length === 0) return {};
+    const { data, error } = await this.db
+      .from('property_parties')
+      .select('property_id, contact:contacts!fk_property_parties_contact(id, display_name)')
+      .eq('agency_id', agencyId)
+      .in('property_id', propertyIds)
+      .in('role', ['owner', 'co_owner', 'representative'])
+      .is('ended_at', null)
+      .order('created_at');
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch property owners: ${error.message}`);
+
+    const options: Record<string, ContactOption[]> = {};
+    for (const row of (data ?? []) as unknown as { property_id: string; contact: { id: string; display_name: string | null } | null }[]) {
+      if (!row.contact) continue;
+      (options[row.property_id] ??= []).push({ contact_id: row.contact.id, name: row.contact.display_name ?? '' });
+    }
+    return options;
   }
 
   /** Member attendees have no join to `profiles` (they reference auth.users): one lookup for all. */

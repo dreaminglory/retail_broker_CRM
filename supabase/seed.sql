@@ -815,6 +815,7 @@ END $$;
 -- property-deals (Task 2, AD-073). Viewings through schedule_viewing, as each agency's broker,
 -- on its buyer deal (Alpha Opp 1 / Beta Opp 2); the deal's primary contact attends as client.
 --   tomorrow 11:00                         scheduled (AC-1-like); creates the candidate link
+-- On properties that are not seeded matches of the deal, so the matching lists keep their rows.
 --   yesterday 17:00                        still scheduled: "без обратна връзка" (AC-9)
 --   in 3 days, then its task cancelled     cancelled with the task's reason
 -- Done and no-show viewings follow with complete_viewing (Task 4).
@@ -828,11 +829,11 @@ BEGIN
   FOR v_a IN
     SELECT * FROM (VALUES
       ('11111111-4444-4444-4444-444444444444'::uuid, '11111111-6666-6666-6666-666666666661'::uuid,
-       '11111111-9999-0000-0000-000000000011'::uuid, '11111111-9999-0000-0000-000000000004'::uuid,
-       '11111111-9999-0000-0000-000000000013'::uuid),
+       '11111111-9999-0000-0000-000000000004'::uuid, '11111111-9999-0000-0000-000000000006'::uuid,
+       '11111111-9999-0000-0000-000000000003'::uuid),
       ('22222222-4444-4444-4444-444444444444'::uuid, '22222222-6666-6666-6666-666666666662'::uuid,
-       '22222222-9999-0000-0000-000000000011'::uuid, '22222222-9999-0000-0000-000000000004'::uuid,
-       '22222222-9999-0000-0000-000000000013'::uuid)
+       '22222222-9999-0000-0000-000000000004'::uuid, '22222222-9999-0000-0000-000000000006'::uuid,
+       '22222222-9999-0000-0000-000000000003'::uuid)
     ) AS t(broker_id, deal_id, tomorrow_property, past_property, cancelled_property)
   LOOP
     PERFORM set_config('request.jwt.claims', json_build_object('sub', v_a.broker_id, 'role', 'authenticated')::text, true);

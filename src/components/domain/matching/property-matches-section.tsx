@@ -7,6 +7,7 @@ import type { OpportunityType } from "@/domain/opportunities/types";
 import { LinkedToggle, MATCH_PREVIEW_SIZE, MatchListFooter } from "./match-list-controls";
 import { DEAL_MATCH_KEYS, type MatchView } from "./match-params";
 import { MatchRow } from "./match-row";
+import type { DealViewingContext } from "@/components/domain/viewings/schedule-viewing-dialog";
 
 const ANCHOR = "opportunity-matches";
 
@@ -19,10 +20,12 @@ type PropertyMatchesSectionProps = {
   view: MatchView;
   /** The page's other search params, kept on every link of the section. */
   baseParams: Record<string, string>;
+  /** Scheduling a viewing from a row (property-deals). */
+  viewing?: DealViewingContext;
 };
 
 /** The properties that fit a buyer or tenant deal, best first (spec: matching, Screens). */
-export function PropertyMatchesSection({ opportunityId, opportunityType, hasRequirement, matches, view, baseParams }: PropertyMatchesSectionProps) {
+export function PropertyMatchesSection({ opportunityId, opportunityType, hasRequirement, matches, view, baseParams, viewing }: PropertyMatchesSectionProps) {
   const t = useTranslations("matching");
   const controls = { view, keys: DEAL_MATCH_KEYS, baseParams, anchor: ANCHOR };
   const rows = view.all ? matches.rows : matches.rows.slice(0, MATCH_PREVIEW_SIZE);
@@ -56,7 +59,7 @@ export function PropertyMatchesSection({ opportunityId, opportunityType, hasRequ
         <>
           <ul className="divide-y">
             {rows.map((match) => (
-              <MatchRow key={match.property_id} opportunityId={opportunityId} match={match} opportunityType={opportunityType} />
+              <MatchRow key={match.property_id} opportunityId={opportunityId} match={match} opportunityType={opportunityType} viewing={viewing} />
             ))}
           </ul>
           <MatchListFooter {...controls} matches={matches} />

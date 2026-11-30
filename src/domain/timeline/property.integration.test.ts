@@ -55,6 +55,7 @@ describeServices('Property timeline against the local stack', () => {
 
     const task = await new TaskService(broker.db, { timezone: 'Europe/Sofia' }).create(broker.agencyId, broker.userId, {
       title: 'Viewing #timeline',
+      due_at: '2030-01-10T10:00',
       task_type: 'viewing',
       opportunity_id: opportunityId,
       property_id: propertyId,

@@ -16,7 +16,8 @@ import { CONFIG_ROLES, hasRole } from "@/lib/roles";
 import { PropertyPartyService } from "@/domain/property-parties/service";
 import { OpportunityPropertyService } from "@/domain/opportunity-properties/service";
 import { PropertyOpportunities } from "@/components/domain/properties/property-opportunities";
-import { ScheduleViewingButton } from "@/components/domain/properties/schedule-viewing-button";
+import { ScheduleViewingDialog } from "@/components/domain/viewings/schedule-viewing-dialog";
+import { ViewingService } from "@/domain/viewings/service";
 import { MemberRepository } from "@/domain/members/repository";
 import type { Locale } from "@/i18n/config";
 import { TimelineService } from "@/domain/timeline/service";
@@ -86,6 +87,10 @@ export default async function PropertyPage({ params, searchParams }: Props) {
   const viewingDeals = opportunityLinks
     .filter((link) => link.relation === "candidate" && link.opportunity.status === "active")
     .map((link) => ({ id: link.opportunity.id, title: link.opportunity.title }));
+  const attendeeOptions =
+    tab === "deals" && property.status === "active"
+      ? await new ViewingService(supabase).attendeeOptions(property.agency_id, viewingDeals.map((deal) => deal.id), [property.id])
+      : { clients: {}, owners: {} };
 
   const t = await getTranslations("PropertyDetail");
   const enums = await getTranslations("Enums");
@@ -177,11 +182,17 @@ export default async function PropertyPage({ params, searchParams }: Props) {
         links={opportunityLinks}
         action={
           property.status === "active" ? (
-            <ScheduleViewingButton
-              propertyId={property.id}
-              code={propertyCode(property)}
+            <ScheduleViewingDialog
+              property={{
+                id: property.id,
+                code: propertyCode(property),
+                label: [propertyCode(property), headline, place, property.area_m2 ? m2(property.area_m2) : null].filter(Boolean).join(" · "),
+              }}
               deals={viewingDeals}
               brokers={brokers}
+              defaultBrokerId={membership?.userId ?? null}
+              clients={attendeeOptions.clients}
+              owners={attendeeOptions.owners[property.id] ?? []}
             />
           ) : undefined
         }

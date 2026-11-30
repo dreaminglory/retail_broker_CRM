@@ -57,11 +57,11 @@ test('a broker lists a property, proposes it to a buyer and records the viewing'
   await page.goto(`${propertyUrl}?tab=deals`);
   const deals = page.locator('section[aria-labelledby="property-opportunities"]');
   await expect(deals.getByText(m.Enums.propertyLinkStatus.candidate)).toBeVisible();
-  await page.getByRole('button', { name: m.PropertyViewing.schedule }).click();
+  await page.getByRole('button', { name: m.ScheduleViewing.scheduleFor.replace('{code}', code) }).click();
   const viewingDialog = page.getByRole('dialog');
-  await viewingDialog.getByLabel(m.PropertyViewing.title).fill(viewing);
-  await viewingDialog.getByLabel(m.PropertyViewing.dueAt).fill(dateTimeLocal(1, 10));
-  await viewingDialog.getByRole('button', { name: m.PropertyViewing.submit }).click();
+  await viewingDialog.getByLabel(m.ScheduleViewing.titleLabel).fill(viewing);
+  await viewingDialog.getByLabel(m.ScheduleViewing.scheduledAt).fill(dateTimeLocal(1, 10));
+  await viewingDialog.getByRole('button', { name: m.ScheduleViewing.submit }).click();
   await expect(viewingDialog).toBeHidden();
 
   // 6. Complete it on the deal, with the next action.
