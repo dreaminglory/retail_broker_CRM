@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditLogEntry } from '@/domain/audit/types';
-import { describeAudit } from './audit-event';
+import { describeAudit, hiddenOnTimeline } from './audit-event';
 
 function row(values: Partial<AuditLogEntry>): AuditLogEntry {
   return {
@@ -386,5 +386,17 @@ describe('describeAudit: assignment names and reason (AD-068)', () => {
     );
 
     expect(event).toEqual({ kind: 'assignment', from: 'Ana Petrova', to: 'Boris Ivanov', reason: 'member_deactivated' });
+  });
+});
+
+describe('hiddenOnTimeline (property-deals, AD-073)', () => {
+  it("hides the backfill's created row of a migrated viewing: the task is already in the history", () => {
+    expect(hiddenOnTimeline(row({ entity_type: 'viewing', action: 'created', metadata: { migrated: true } }))).toBe(true);
+  });
+
+  it('keeps a scheduled viewing and every other row', () => {
+    expect(hiddenOnTimeline(row({ entity_type: 'viewing', action: 'created', metadata: { migrated: false } }))).toBe(false);
+    expect(hiddenOnTimeline(row({ entity_type: 'viewing', action: 'status_change', metadata: { migrated: true } }))).toBe(false);
+    expect(hiddenOnTimeline(row({ entity_type: 'opportunity', action: 'created' }))).toBe(false);
   });
 });

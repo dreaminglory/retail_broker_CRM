@@ -1,6 +1,6 @@
 -- spec: property-deals (AD-073). Viewings: schema, RLS, schedule_viewing, the task sync and audit.
 BEGIN;
-SELECT plan(65);
+SELECT plan(77);
 
 -- Setup as the superuser. Ids: 111 + kind + n.
 --   users     ...111000000001 broker A, ...02 broker A2, ...03 manager A, ...04 broker B
@@ -452,6 +452,86 @@ SELECT pg_temp.act_as('111000000004');
 SELECT throws_ok(
   $$ SELECT complete_viewing(current_setting('test.offered')::uuid, 'done', 'low', NULL) $$,
   'P0001', 'errors.not_found', 'another agency can''t complete an Alpha viewing'
+);
+
+-- ── Task 5: backfill of viewing tasks from before the module (AC-4) ──────────
+-- Legacy viewing tasks in every state, inserted as the superuser (as they were before the
+-- module), then the migration's backfill run again here.
+
+RESET ROLE;
+INSERT INTO tasks (id, agency_id, opportunity_id, property_id, title, task_type, status, due_at, outcome, completed_at, assigned_to, created_at) VALUES
+  ('00000000-0000-0000-0000-111600000001', '00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111300000001', '00000000-0000-0000-0000-111400000004',
+   'Legacy pending', 'viewing', 'pending', now() + interval '8 days', NULL, NULL, '00000000-0000-0000-0000-111000000001', now() - interval '20 days'),
+  ('00000000-0000-0000-0000-111600000002', '00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111300000001', '00000000-0000-0000-0000-111400000004',
+   'Legacy done', 'viewing', 'completed', now() - interval '9 days', 'Liked it, wants parking', now() - interval '9 days', '00000000-0000-0000-0000-111000000001', now() - interval '20 days'),
+  ('00000000-0000-0000-0000-111600000003', '00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111300000001', '00000000-0000-0000-0000-111400000004',
+   'Legacy cancelled', 'viewing', 'cancelled', now() - interval '5 days', 'Client ill', NULL, '00000000-0000-0000-0000-111000000001', now() - interval '20 days'),
+  ('00000000-0000-0000-0000-111600000004', '00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111300000001', '00000000-0000-0000-0000-111400000004',
+   'Legacy done, key outcome', 'viewing', 'completed', now() - interval '4 days', 'phoneLoop.cancelledByDismiss', now() - interval '4 days', '00000000-0000-0000-0000-111000000001', now() - interval '20 days'),
+  ('00000000-0000-0000-0000-111600000005', '00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111300000001', NULL,
+   'Legacy without property', 'viewing', 'pending', now() + interval '3 days', NULL, NULL, '00000000-0000-0000-0000-111000000001', now() - interval '20 days'),
+  ('00000000-0000-0000-0000-111600000006', '00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111300000001', '00000000-0000-0000-0000-111400000004',
+   'Legacy pending, no date', 'viewing', 'pending', NULL, NULL, NULL, '00000000-0000-0000-0000-111000000001', now() - interval '20 days');
+
+SELECT cmp_ok(backfill_viewings_from_tasks(), '>=', 4, 'the backfill runs over every legacy viewing task in the database');
+SELECT is(
+  (SELECT count(*)::int FROM viewings WHERE task_id::text LIKE '00000000-0000-0000-0000-1116%'),
+  4, 'one viewing per dated legacy viewing task with a property'
+);
+SELECT results_eq(
+  $$ SELECT t.title, v.status, v.interest, v.feedback, v.cancel_reason, v.migrated, v.scheduled_at = t.due_at, v.duration_minutes
+     FROM viewings v JOIN tasks t ON t.id = v.task_id
+     WHERE t.id::text LIKE '00000000-0000-0000-0000-1116%' ORDER BY t.id $$,
+  $$ VALUES ('Legacy pending'::text, 'scheduled'::text, NULL::text, NULL::text, NULL::text, true, true, 45::smallint),
+            ('Legacy done', 'done', NULL, 'Liked it, wants parking', NULL, true, true, 45::smallint),
+            ('Legacy cancelled', 'cancelled', NULL, NULL, 'Client ill', true, true, 45::smallint),
+            ('Legacy done, key outcome', 'done', NULL, NULL, NULL, true, true, 45::smallint) $$,
+  'statuses map pending → scheduled, completed → done, cancelled → cancelled; an i18n-key outcome is no feedback'
+);
+SELECT is(
+  (SELECT completed_at FROM viewings WHERE task_id = '00000000-0000-0000-0000-111600000002'),
+  (SELECT completed_at FROM tasks WHERE id = '00000000-0000-0000-0000-111600000002'),
+  'a done viewing keeps the task''s completion time'
+);
+SELECT is(
+  (SELECT count(*)::int FROM viewings WHERE task_id IN ('00000000-0000-0000-0000-111600000005', '00000000-0000-0000-0000-111600000006')),
+  0, 'a viewing task without a property, or pending without a date, stays a plain task'
+);
+SELECT results_eq(
+  $$ SELECT a.contact_id, a.role FROM viewing_attendees a JOIN viewings v ON v.id = a.viewing_id
+     WHERE v.task_id = '00000000-0000-0000-0000-111600000001' $$,
+  $$ VALUES ('00000000-0000-0000-0000-111200000001'::uuid, 'client'::text) $$,
+  'the deal''s primary contact attends as client'
+);
+SELECT results_eq(
+  $$ SELECT action, metadata->>'migrated' FROM audit_log l JOIN viewings v ON v.id = l.entity_id
+     WHERE l.entity_type = 'viewing' AND v.task_id = '00000000-0000-0000-0000-111600000002' $$,
+  $$ VALUES ('created'::text, 'true'::text) $$,
+  'the backfill is audited once per viewing as created with migrated = true'
+);
+SELECT is(backfill_viewings_from_tasks(), 0, 'running the backfill again adds nothing');
+
+-- The migrated pending viewing behaves like any other.
+SELECT pg_temp.act_as('111000000001');
+UPDATE tasks SET due_at = now() + interval '9 days' WHERE id = '00000000-0000-0000-0000-111600000001';
+SELECT is(
+  (SELECT scheduled_at FROM viewings WHERE task_id = '00000000-0000-0000-0000-111600000001'),
+  (SELECT due_at FROM tasks WHERE id = '00000000-0000-0000-0000-111600000001'),
+  'moving a migrated viewing''s task moves the viewing'
+);
+SELECT throws_ok(
+  $$ UPDATE tasks SET status = 'completed', outcome = 'x', completed_at = now() WHERE id = '00000000-0000-0000-0000-111600000001' $$,
+  'P0001', 'errors.viewing.complete_through_viewing', 'a migrated scheduled viewing completes through complete_viewing only'
+);
+SELECT throws_ok(
+  $$ INSERT INTO viewings (agency_id, opportunity_id, property_id, task_id, scheduled_at, migrated)
+     VALUES ('00000000-0000-0000-0000-11110000000a', '00000000-0000-0000-0000-111300000001',
+             '00000000-0000-0000-0000-111400000004', '00000000-0000-0000-0000-111600000006', now(), true) $$,
+  '42501', NULL, 'a member can''t insert a migrated viewing'
+);
+SELECT throws_ok(
+  $$ SELECT backfill_viewings_from_tasks() $$,
+  '42501', NULL, 'members can''t run the backfill'
 );
 
 SELECT * FROM finish();

@@ -79,6 +79,7 @@ describeServices('ViewingService against the local stack', () => {
     expect(listed[0]).toMatchObject({ id: result.viewingId, status: 'scheduled', duration_minutes: 45 });
     const { data: opp } = await broker.db.from('opportunities').select('next_action_at').eq('id', deal.id).single();
     expect(opp!.next_action_at).toBe('2030-03-04T09:00:00+00:00');
+// Task lists carry the viewing, so completion routes to the viewing dialog (AD-073).    const [listed2] = (await tasks.list(broker.agencyId, { opportunityId: deal.id })).filter((t) => t.id === result.task.id);    expect(listed2.viewing).toEqual({ id: result.viewingId, status: 'scheduled' });    const call = await tasks.create(broker.agencyId, broker.userId, { title: 'Call', task_type: 'call', opportunity_id: deal.id });    cleanup.track('tasks', call.id);    expect((await tasks.list(broker.agencyId, { opportunityId: deal.id })).find((t) => t.id === call.id)?.viewing).toBeNull();
   });
 
   it('refuses a seller deal with a translated key (AC-2)', async () => {

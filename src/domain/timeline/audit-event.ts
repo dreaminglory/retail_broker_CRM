@@ -148,6 +148,14 @@ function describeInquiryDetails(meta: Record<string, unknown>): AuditEvent {
   return { kind: 'inquiryDetails', changes };
 }
 
+/**
+ * Audit rows the timelines leave out: the backfill's `created` row of a migrated viewing (AD-073,
+ * Task 5), since its task is already in the history.
+ */
+export function hiddenOnTimeline(row: Pick<AuditLogEntry, 'entity_type' | 'action' | 'metadata'>): boolean {
+  return row.entity_type === 'viewing' && row.action === 'created' && row.metadata?.migrated === true;
+}
+
 export function describeAudit(row: AuditLogEntry): AuditEvent {
   const meta = row.metadata ?? {};
 

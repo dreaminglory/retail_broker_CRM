@@ -152,13 +152,13 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
   answer 2).
 
 **Acceptance criteria:**
-- [ ] Every seeded viewing task with a property has exactly one viewing with the mapped status; those without a property are unchanged (AC-4)
-- [ ] Running the migration's insert a second time adds nothing
-- [ ] The timeline of a migrated deal shows no duplicate or "created" entry for the backfill
+- [x] Every seeded viewing task with a property has exactly one viewing with the mapped status; those without a property are unchanged (AC-4)
+- [x] Running the migration's insert a second time adds nothing
+- [x] The timeline of a migrated deal shows no duplicate or "created" entry for the backfill
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db` (seed tasks in each state before the backfill; L13 still holds)
-- [ ] `npm run test:services` (`viewing.integration.test.ts` still passes, updated where it asserted the task path)
+- [x] `npx supabase db reset`, `npm run test:db` (seed tasks in each state before the backfill; L13 still holds)
+- [x] `npm run test:services` (`viewing.integration.test.ts` still passes, updated where it asserted the task path)
 
 **Dependencies:** Task 4
 **Files likely touched:** `supabase/migrations/*_viewing_backfill.sql`, `supabase/tests/database/111-viewings.sql`, `src/domain/tasks/viewing.integration.test.ts`, `src/domain/timeline/service.ts`

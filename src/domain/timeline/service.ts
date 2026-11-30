@@ -10,6 +10,8 @@ import type {
 } from './types';
 import { ProfileRepository } from '@/domain/profiles/repository';
 import type { Profile } from '@/domain/profiles/types';
+import type { AuditLogEntry } from '@/domain/audit/types';
+import { hiddenOnTimeline } from './audit-event';
 
 /**
  * Most inquiries read for one deal. A deal has a handful, and they are sorted by each entry's own
@@ -385,7 +387,7 @@ export class TimelineService {
     audits: Array<Record<string, unknown>>,
     profilesMap: Map<string, Profile>
   ): TimelineAudit[] {
-    return audits.map((a) => {
+    return audits.filter((a) => !hiddenOnTimeline(a as unknown as AuditLogEntry)).map((a) => {
       const performedBy = a.performed_by as string | null;
       const profile = performedBy ? profilesMap.get(performedBy) : undefined;
       const author: AuthorInfo | null = profile

@@ -56,6 +56,15 @@ function pendingWriteResult(data: unknown, error: { code?: string; message: stri
 /** The viewing's property, embedded in task lists (spec: properties). */
 const PROPERTY_EMBED = 'property:properties!fk_tasks_property(id, code, address)';
 
+/** The task's viewing, if it has one (AD-073): such a task completes through the viewing. */
+const VIEWING_EMBED = 'viewing:viewings!fk_viewings_task(id, status)';
+
+/** PostgREST returns the reverse embed as a list (the FK isn't the unique key); a task has one. */
+function withViewing<T extends { viewing?: unknown }>(row: T): T {
+  const viewing = Array.isArray(row.viewing) ? (row.viewing[0] ?? null) : (row.viewing ?? null);
+  return { ...row, viewing };
+}
+
 /** Today's call tasks: who to call and on which number (spec phone-loop rule 1). */
 const CALL_PHONE_EMBED =
   'contact:contacts!tasks_contact_id_fkey(display_name, contact_methods(type, value, is_primary)), inquiry:inquiries!fk_tasks_inquiry(caller_name, caller_phone)';
@@ -85,7 +94,7 @@ export class TaskRepository {
 
     let query = this.db
       .from('tasks')
-      .select(`*, ${PROPERTY_EMBED}`)
+      .select(`*, ${PROPERTY_EMBED}, ${VIEWING_EMBED}`)
       .eq('agency_id', agencyId)
       .order('due_at', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: true })
@@ -109,7 +118,7 @@ export class TaskRepository {
 
     const { data, error } = await query;
     if (error) throw new DomainError('errors.loadFailed', `Failed to fetch tasks: ${error.message}`);
-    return (data ?? []) as Task[];
+    return ((data ?? []) as Task[]).map(withViewing);
   }
 
   async findById(id: string, agencyId: string): Promise<Task | null> {
@@ -156,7 +165,7 @@ export class TaskRepository {
   ): Promise<Task[]> {
     let query = this.db
       .from('tasks')
-      .select(`*, opportunities(title, status, stages(name)), ${PROPERTY_EMBED}`)
+      .select(`*, opportunities(title, status, stages(name)), ${PROPERTY_EMBED}, ${VIEWING_EMBED}`)
       .eq('agency_id', agencyId)
       .eq('status', 'pending')
       .lt('due_at', range.before)
@@ -180,7 +189,7 @@ export class TaskRepository {
 
     // Map joined fields to flat TaskWithOpportunity structure
     return rows.map((row) => ({
-      ...row,
+      ...withViewing(row),
       opportunity_title: row.opportunities?.title ?? null,
       opportunity_stage: row.opportunities?.stages?.name ?? null,
       opportunity_status: row.opportunities?.status ?? null,
