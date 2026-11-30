@@ -29,10 +29,38 @@ function env(name: string): string {
   return value;
 }
 
+/** Kong's answer when its upstream closed the connection before reading the request. */
+const UNSENT_MESSAGE = 'An invalid response was received from the upstream server';
+const UNSENT_RETRIES = 2;
+
+/**
+ * The local stack's Kong keeps idle connections to PostgREST for 60 s, and PostgREST closes them
+ * after 60 s idle. Now and then Kong sends a request on a connection PostgREST is closing at that
+ * moment: PostgREST never reads it, and Kong answers 502 with UNSENT_MESSAGE. Under a full
+ * `npm run test:services` run that failed about one test in two runs, each time a different one.
+ * Only that answer is sent again (the request was never handled); any other one, a 502 from
+ * PostgREST itself included, is returned as it is.
+ */
+export function retryUnsentRequests(inner: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    const body = init?.body;
+    const resendable = body === undefined || body === null || typeof body === 'string';
+    for (let attempt = 0; ; attempt++) {
+      const response = await inner(input, init);
+      if (response.status !== 502 || !resendable || attempt === UNSENT_RETRIES) return response;
+      const text = await response.clone().text();
+      if (!text.includes(UNSENT_MESSAGE)) return response;
+    }
+  };
+}
+
 function newClient(key: string): SupabaseClient {
   const url = env('SUPABASE_TEST_URL');
   assertLocalUrl(url);
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: retryUnsentRequests(fetch) },
+  });
 }
 
 /** A seeded login, or a member a test made with the seeded password. */
