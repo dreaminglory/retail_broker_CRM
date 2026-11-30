@@ -203,7 +203,8 @@
     "loading": "Зареждане...",
     "myAgency": "Моята агенция",
     "settings": "Настройки",
-    "signOut": "Изход"
+    "signOut": "Изход",
+    "onViewingUntil": "На оглед до {time}"
   },
   "Metadata": {
     "root": {

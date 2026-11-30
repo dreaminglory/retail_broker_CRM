@@ -453,12 +453,12 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
   `lead-flow`.
 
 **Acceptance criteria:**
-- [ ] AC-11: shown only inside the window (Vitest with a fixed `now`, both edges)
-- [ ] Both locales, collapsed and expanded sidebar
+- [x] AC-11: shown only inside the window (Vitest with a fixed `now`, both edges)
+- [x] Both locales, collapsed and expanded sidebar
 
 **Verification:**
-- [ ] `npx vitest run src/domain/viewings`
-- [ ] Browser: seed a viewing now, see the chip
+- [x] `npx vitest run src/domain/viewings`
+- [x] Browser: seed a viewing now, see the chip
 
 **Dependencies:** Task 2
 **Files likely touched:** `src/domain/viewings/{repository,current}.ts` (+ test), `src/app/(dashboard)/layout.tsx`, `src/components/layout/sidebar-user.tsx`, `messages/{bg,en}.json`

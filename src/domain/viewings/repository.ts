@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/errors';
+import { MAX_VIEWING_MINUTES, onViewingUntil, type CurrentViewingRow } from './current';
 import type { Viewing, ViewingAttendee, ViewingAttendeeRole, ViewingWithAttendees } from './types';
 
 type AttendeeRow = {
@@ -26,6 +27,24 @@ const SELECT =
  */
 export class ViewingRepository {
   constructor(private readonly db: SupabaseClient) {}
+
+  /**
+   * "На оглед до …" (property-deals Task 15): the end of the member's scheduled viewing running at
+   * `now`, or null. One query on idx_viewings_agency_scheduled: starts in the last 4 hours (the
+   * longest a viewing runs) up to now; `onViewingUntil` keeps the one still on.
+   */
+  async currentFor(userId: string, agencyId: string, now: Date = new Date()): Promise<string | null> {
+    const { data, error } = await this.db
+      .from('viewings')
+      .select('scheduled_at, duration_minutes, status')
+      .eq('agency_id', agencyId)
+      .eq('assigned_to', userId)
+      .eq('status', 'scheduled')
+      .lte('scheduled_at', now.toISOString())
+      .gt('scheduled_at', new Date(now.getTime() - MAX_VIEWING_MINUTES * 60_000).toISOString());
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch the current viewing: ${error.message}`);
+    return onViewingUntil((data ?? []) as CurrentViewingRow[], now);
+  }
 
   /** A deal's viewings, newest first, with attendee names: one query plus one for member names. */
   async listForDeal(opportunityId: string, agencyId: string): Promise<ViewingWithAttendees[]> {

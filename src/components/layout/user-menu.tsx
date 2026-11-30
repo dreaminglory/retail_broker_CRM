@@ -1,9 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, Settings } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 
 import { createSupabaseBrowser } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,21 @@ import { initials } from "@/lib/initials";
 import type { ShellUser } from "./shell-types";
 
 /**
+ * The layout's "На оглед" end while it is still ahead: the chip goes back to the role at that
+ * minute, even though the layout itself does not re-render on navigation.
+ */
+function useOnViewingUntil(until: string | null): string | null {
+  const [endedFor, setEndedFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (until === null) return;
+    // setTimeout caps at 2^31-1 ms; a viewing never runs that long.
+    const timer = setTimeout(() => setEndedFor(until), Math.max(0, new Date(until).getTime() - Date.now()));
+    return () => clearTimeout(timer);
+  }, [until]);
+  return until !== null && endedFor !== until ? until : null;
+}
+
+/**
  * The user block at the foot of the sidebar (name, role, settings), opening the
  * profile menu that used to sit in the header: settings and sign out.
  */
@@ -29,6 +45,12 @@ export function UserMenu({ user, collapsed = false }: { user: ShellUser; collaps
   const t = useTranslations("header");
   const tNav = useTranslations("nav");
   const tRoles = useTranslations("SettingsTeam.roles");
+  const format = useFormatter();
+  const until = useOnViewingUntil(user.onViewingUntil);
+  // In agency time (AC-11): "На оглед до 11:30" instead of the role line.
+  const onViewing = until
+    ? t("onViewingUntil", { time: format.dateTime(new Date(until), { hour: "2-digit", minute: "2-digit", timeZone: user.timeZone }) })
+    : null;
 
   async function handleSignOut() {
     const supabase = createSupabaseBrowser();
@@ -46,14 +68,28 @@ export function UserMenu({ user, collapsed = false }: { user: ShellUser; collaps
           collapsed && "justify-center p-1.5",
         )}
       >
-        <Avatar className="size-8">
-          <AvatarFallback className="text-xs">{initials(user.fullName)}</AvatarFallback>
-        </Avatar>
+        <span className="relative shrink-0" title={collapsed && onViewing ? onViewing : undefined}>
+          <Avatar className="size-8">
+            <AvatarFallback className="text-xs">{initials(user.fullName)}</AvatarFallback>
+          </Avatar>
+          {onViewing && (
+            <span
+              className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-sidebar bg-at-risk"
+              data-testid="on-viewing-dot"
+              aria-hidden
+            />
+          )}
+        </span>
+        {collapsed && onViewing && <span className="sr-only">{onViewing}</span>}
         {!collapsed && (
           <>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-body-strong text-ink">{user.fullName}</span>
-              <span className="block truncate text-small text-muted-foreground">{tRoles(user.role)}</span>
+              {onViewing ? (
+                <span className="block truncate text-small font-medium text-at-risk-ink" data-testid="on-viewing">{onViewing}</span>
+              ) : (
+                <span className="block truncate text-small text-muted-foreground">{tRoles(user.role)}</span>
+              )}
             </span>
             <Settings className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </>

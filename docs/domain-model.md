@@ -1115,6 +1115,12 @@ that is still `scheduled` is "без обратна връзка"; nothing chang
 follow-up ("Обратна връзка след оглед", the next agency day 10:00) is an ordinary task created
 after the completion (AD-014): if it fails, the viewing stays done.
 
+While a `scheduled` viewing assigned to a member runs (`scheduled_at <= now < scheduled_at +
+duration`), the sidebar user chip shows "На оглед до HH:MM" in agency time instead of the role
+(`ViewingRepository.currentFor`, one query on `idx_viewings_agency_scheduled`, then the pure
+`onViewingUntil`; overlapping viewings run to the later end). It is derived only: there is no
+manual status, and the chip goes back to the role at the end minute without a reload.
+
 ### 3.9 Offer
 
 ```mermaid
