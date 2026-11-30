@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Locale } from "@/i18n/config";
 import { RequirementService } from "@/domain/requirements/service";
@@ -53,11 +54,13 @@ export default async function OpportunitiesPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  // The layout redirects too, but a page renders in parallel with it: a stale session lands here.
+  if (!user) redirect("/login");
 
   const { data: membership } = await supabase
     .from("agency_memberships")
     .select("agency_id, role")
-    .eq("user_id", user!.id)
+    .eq("user_id", user.id)
     .eq("status", "active")
     .single();
 
@@ -93,7 +96,7 @@ export default async function OpportunitiesPage({
   );
 
   // Fetch all required data in parallel; the rows' summary lines (FR-REQ-05) as soon as the page is in.
-  const viewer = { userId: user!.id, agencyId, role: membership?.role ?? "" };
+  const viewer = { userId: user.id, agencyId, role: membership?.role ?? "" };
   const [paged, requirementSummaries, stages, leadSources, brokers, editingList] = await Promise.all([
     pagedPromise,
     pagedPromise.then((paged) => new RequirementService(supabase).getSummaries(paged.rows, agencyId, locale)),

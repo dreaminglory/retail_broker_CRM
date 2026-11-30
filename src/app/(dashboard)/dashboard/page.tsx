@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getAgencySettings } from "@/domain/agencies/settings";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import Link from "next/link";
@@ -27,6 +28,8 @@ export default async function DashboardPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  // The layout redirects too, but a page renders in parallel with it: a stale session lands here.
+  if (!user) redirect("/login");
 
   const fullName =
     user?.user_metadata?.full_name ?? user?.email ?? "there";
@@ -35,7 +38,7 @@ export default async function DashboardPage() {
   const { data: membership } = await supabase
     .from("agency_memberships")
     .select("role, agency_id, agencies(name)")
-    .eq("user_id", user!.id)
+    .eq("user_id", user.id)
     .eq("status", "active")
     .single();
 
@@ -48,9 +51,9 @@ export default async function DashboardPage() {
   const inquiryService = new InquiryService(supabase);
 
   const [{ overdue, dueToday }, atRisk, newInquiries] = await Promise.all([
-    taskService.listToday(agencyId, user!.id),
-    taskService.listAtRisk(agencyId, user!.id),
-    inquiryService.list(agencyId, { status: "new", assignedTo: user!.id }),
+    taskService.listToday(agencyId, user.id),
+    taskService.listAtRisk(agencyId, user.id),
+    inquiryService.list(agencyId, { status: "new", assignedTo: user.id }),
   ]);
 
   const totalUrgent = overdue.length + newInquiries.length;

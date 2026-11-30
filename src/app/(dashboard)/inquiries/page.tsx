@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Locale } from "@/i18n/config";
 import { createSupabaseServer } from "@/lib/supabase/server";
@@ -44,11 +45,13 @@ export default async function InquiriesPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  // The layout redirects too, but a page renders in parallel with it: a stale session lands here.
+  if (!user) redirect("/login");
 
   const { data: membership } = await supabase
     .from("agency_memberships")
     .select("agency_id, role")
-    .eq("user_id", user!.id)
+    .eq("user_id", user.id)
     .eq("status", "active")
     .single();
 
@@ -66,7 +69,7 @@ export default async function InquiriesPage({
   }
 
   // Fetch all required data in parallel
-  const viewer = { userId: user!.id, agencyId, role: membership?.role ?? "" };
+  const viewer = { userId: user.id, agencyId, role: membership?.role ?? "" };
   // Master-detail (spec ui-bright): the list always loads; `?id=` adds the selected inquiry for
   // the panel, through the same lookup the deep link used (agency-scoped; unknown → no panel).
   const settingsLoad = getAgencySettings(agencyId);

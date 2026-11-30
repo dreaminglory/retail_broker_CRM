@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { OpportunityService } from "@/domain/opportunities/service";
 import { StageRepository } from "@/domain/stages/repository";
@@ -42,11 +42,13 @@ export default async function OpportunityDetailPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  // The layout redirects too, but a page renders in parallel with it: a stale session lands here.
+  if (!user) redirect("/login");
 
   const { data: membership } = await supabase
     .from("agency_memberships")
     .select("agency_id, role")
-    .eq("user_id", user!.id)
+    .eq("user_id", user.id)
     .eq("status", "active")
     .single();
 
@@ -58,7 +60,7 @@ export default async function OpportunityDetailPage({
   const queue = parseQueueView(query, id);
   const queueListPromise = queue
     ? new SmartListService(supabase).resolve(
-        { userId: user!.id, agencyId, role: membership?.role ?? "" },
+        { userId: user.id, agencyId, role: membership?.role ?? "" },
         queue.listId,
         resolveListScope(membership?.role ?? "", queue.scope)
       )
