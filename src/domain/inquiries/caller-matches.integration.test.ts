@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ContactService } from '@/domain/contacts/service';
+import { ListingService } from '@/domain/listings/service';
 import { MatchingService } from '@/domain/matching/service';
 import { OpportunityService } from '@/domain/opportunities/service';
+import { PropertyService } from '@/domain/properties/service';
 import { RequirementService } from '@/domain/requirements/service';
 import { SettlementService } from '@/domain/settlements/service';
 import { createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
@@ -52,8 +54,11 @@ describeServices('InquiryService.findCallerMatches against the local stack (FR-I
     return contact.id;
   }
 
-  /** A buyer deal for the contact whose requirement fits the seeded Sofia inventory. */
-  async function createBuyerDeal(contactId: string, withRequirement = true) {
+  /**
+   * A buyer deal for the contact whose requirement fits the seeded Sofia inventory, or, with
+   * `budget`, only the properties listed at that price (budget_must).
+   */
+  async function createBuyerDeal(contactId: string, withRequirement = true, budget?: number) {
     const deal = await new OpportunityService(alpha.db).create(alpha.agencyId, alpha.userId, {
       title: 'WV caller deal',
       type: 'buyer',
@@ -64,8 +69,8 @@ describeServices('InquiryService.findCallerMatches against the local stack (FR-I
     cleanup.track('opportunities', deal.id);
     if (withRequirement) {
       await new RequirementService(alpha.db).save(alpha.agencyId, deal.id, {
-        budget_min: null,
-        budget_max: 190_000,
+        budget_min: budget ? budget - 5_000 : null,
+        budget_max: budget ? budget + 5_000 : 190_000,
         property_types: [],
         rooms_min: null,
         rooms_max: null,
@@ -73,7 +78,7 @@ describeServices('InquiryService.findCallerMatches against the local stack (FR-I
         construction: [],
         financing: 'unknown',
         wishes: null,
-        budget_must: false,
+        budget_must: budget !== undefined,
         location_must: false,
         type_must: false,
         locations: [{ settlement_id: sofiaId, area_id: null }],
@@ -113,29 +118,31 @@ describeServices('InquiryService.findCallerMatches against the local stack (FR-I
     let phone: string;
     let dealId: string;
 
+    // A price no other suite lists at: the deal matches its own four properties only, so suites that
+    // add and remove Alpha's Sofia properties during a full run cannot change its matches.
+    const PRICE = 653_000;
+
     beforeAll(async () => {
       phone = uniqueMobile();
-      dealId = await createBuyerDeal(await createContact(phone));
-    });
+      dealId = await createBuyerDeal(await createContact(phone), true, PRICE);
+      for (let i = 0; i < 4; i++) {
+        const property = await new PropertyService(alpha.db).create(alpha.agencyId, alpha.userId, {
+          type: 'apartment',
+          rooms: 2,
+          settlement_id: sofiaId,
+          address: `ул. Обаждане ${i + 1}`,
+        });
+        cleanup.track('properties', property.id);
+        await new ListingService(alpha.db).create(alpha.agencyId, alpha.userId, { property_id: property.id, offer_type: 'sale', price: PRICE });
+      }
+    }, 30_000);
 
     it('lists the same top properties, in the same order, as the deal (AC-1)', async () => {
       const inquiry = await createInquiry(phone);
-      const matching = new MatchingService(alpha.db);
-      const readDeal = () => matching.forOpportunity(dealId, alpha.agencyId, 'bg');
-      const sameRows = (a: Awaited<ReturnType<typeof readDeal>>, b: Awaited<ReturnType<typeof readDeal>>) =>
-        a.total === b.total && a.rows.slice(0, 3).every((row, i) => row.property_id === b.rows[i]?.property_id);
+      const deal = await new MatchingService(alpha.db).forOpportunity(dealId, alpha.agencyId, 'bg');
+      const groups = await new InquiryService(alpha.db).findCallerMatches(inquiry, alpha.agencyId, 'bg');
 
-      // Other suites add and remove Alpha properties during a full run, so compare only against
-      // a deal read that is the same before and after the inquiry's read.
-      let groups: Awaited<ReturnType<InquiryService['findCallerMatches']>> = [];
-      let deal = await readDeal();
-      for (let attempt = 0; attempt < 5; attempt++) {
-        groups = await new InquiryService(alpha.db).findCallerMatches(inquiry, alpha.agencyId, 'bg');
-        const after = await readDeal();
-        if (sameRows(deal, after)) break;
-        deal = after;
-      }
-
+      expect(deal.total).toBe(4);
       expect(groups).toHaveLength(1);
       expect(groups[0].opportunityId).toBe(dealId);
       expect(groups[0].total).toBe(deal.total);
