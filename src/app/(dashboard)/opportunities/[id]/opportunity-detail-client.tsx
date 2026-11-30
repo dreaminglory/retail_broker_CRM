@@ -37,6 +37,7 @@ import { OfferChip, OffersReadonly } from "@/components/domain/offers/offers-rea
 import { agencyDateKey } from "@/lib/time/agency-day";
 import { byProperty, chipViewing } from "@/domain/viewings/summary";
 import type { OpportunityPropertyWithProperty } from "@/domain/opportunity-properties/types";
+import { viewedPropertyLinks } from "@/domain/opportunity-properties/viewed";
 import { RequirementSection } from "@/components/domain/requirements/requirement-section";
 import type { Requirement } from "@/domain/requirements/types";
 import { requirementEditable } from "@/domain/requirements/validation";
@@ -172,8 +173,8 @@ export function OpportunityDetailClient({
     (deactivatedOwnerName ? enums("deactivatedMember", { name: deactivatedOwnerName }) : undefined);
   const phone = primaryContact ? contactPhone(primaryContact) : null;
   const email = primaryContact ? contactEmail(primaryContact) : null;
-  // Viewed properties (deal.png's right column): the linked ones, offered or seen.
-  const viewed = propertyLinks.filter((link) => link.status !== "rejected");
+  // Viewed properties (deal.png's right column): the candidates offered or seen.
+  const viewed = viewedPropertyLinks(propertyLinks);
   const viewingsByProperty = byProperty(viewings);
   const offersByLink = offersByProperty(offers);
   // The agency's today, for "Изтекла" (computed on read, AD-074).
