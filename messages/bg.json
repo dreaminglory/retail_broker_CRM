@@ -1049,6 +1049,17 @@
       "done": "Проведен",
       "cancelled": "Отменен",
       "no_show": "Неявяване"
+    },
+    "offerSide": {
+      "client": "Клиент",
+      "owner": "Собственик"
+    },
+    "offerStatus": {
+      "pending": "Чака отговор",
+      "accepted": "Приета",
+      "rejected": "Отказана",
+      "withdrawn": "Оттеглена",
+      "countered": "Насрещна"
     }
   },
   "ContactMethodList": {
@@ -2799,5 +2810,56 @@
     "chip": "Оглед {date}",
     "count": "Огледи",
     "countHint": "Проведени огледи на имота"
+  },
+  "Offers": {
+    "new": "Нова оферта",
+    "newFor": "Нова оферта за {code}",
+    "newTitle": "Нова оферта",
+    "counter": "Насрещна оферта",
+    "counterFor": "Насрещна оферта за {code}",
+    "counterTitle": "{side, select, owner {Насрещна оферта от собственика} other {Насрещна оферта от клиента}}",
+    "made": "Офертата е записана",
+    "countered": "Насрещната оферта е записана",
+    "amount": "Сума, EUR",
+    "amountRent": "Месечен наем, EUR",
+    "askingHint": "Цена по обявата: {price}",
+    "validUntil": "Валидна до",
+    "validUntilNone": "Без срок",
+    "conditions": "Условия",
+    "conditionsPlaceholder": "Кредит, срок, какво остава в жилището…",
+    "cancel": "Отказ",
+    "saving": "Записване…",
+    "submitNew": "Запиши офертата",
+    "submitCounter": "Запиши насрещната оферта",
+    "listLabel": "Оферти за {code}",
+    "accept": "Приеми",
+    "reject": "Откажи",
+    "withdraw": "Оттегли",
+    "decided": {
+      "accepted": "Офертата е приета; имотът е избран за сделката",
+      "rejected": "Офертата е отказана",
+      "withdrawn": "Офертата е оттеглена"
+    },
+    "confirm": {
+      "accepted": {
+        "title": "Да се приеме ли офертата?",
+        "description": "Имотът става избраният за сделката. След това офертата не може да се променя.",
+        "action": "Приеми"
+      },
+      "rejected": {
+        "title": "Да се откаже ли офертата?",
+        "description": "Веригата оферти приключва. По-късно може да се направи нова оферта.",
+        "action": "Откажи"
+      },
+      "withdrawn": {
+        "title": "Да се оттегли ли офертата?",
+        "description": "Веригата оферти приключва. По-късно може да се направи нова оферта.",
+        "action": "Оттегли"
+      }
+    },
+    "perMonth": "{amount} / месец",
+    "difference": "{amount} ({percent}) спрямо обявата",
+    "expired": "Изтекла",
+    "validUntilDate": "валидна до {date}"
   }
 }

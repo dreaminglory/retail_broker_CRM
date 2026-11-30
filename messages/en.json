@@ -1049,6 +1049,17 @@
       "done": "Done",
       "cancelled": "Cancelled",
       "no_show": "No-show"
+    },
+    "offerSide": {
+      "client": "Client",
+      "owner": "Owner"
+    },
+    "offerStatus": {
+      "pending": "Awaiting answer",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "withdrawn": "Withdrawn",
+      "countered": "Countered"
     }
   },
   "ContactMethodList": {
@@ -2799,5 +2810,56 @@
     "chip": "Viewing {date}",
     "count": "Viewings",
     "countHint": "Viewings that took place"
+  },
+  "Offers": {
+    "new": "New offer",
+    "newFor": "New offer on {code}",
+    "newTitle": "New offer",
+    "counter": "Counter-offer",
+    "counterFor": "Counter-offer on {code}",
+    "counterTitle": "{side, select, owner {Counter-offer from the owner} other {Counter-offer from the client}}",
+    "made": "Offer recorded",
+    "countered": "Counter-offer recorded",
+    "amount": "Amount, EUR",
+    "amountRent": "Monthly rent, EUR",
+    "askingHint": "Asking price: {price}",
+    "validUntil": "Valid until",
+    "validUntilNone": "No deadline",
+    "conditions": "Conditions",
+    "conditionsPlaceholder": "Mortgage, deadline, what stays in the flat…",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "submitNew": "Record offer",
+    "submitCounter": "Record counter-offer",
+    "listLabel": "Offers on {code}",
+    "accept": "Accept",
+    "reject": "Reject",
+    "withdraw": "Withdraw",
+    "decided": {
+      "accepted": "Offer accepted; the property is selected for the deal",
+      "rejected": "Offer rejected",
+      "withdrawn": "Offer withdrawn"
+    },
+    "confirm": {
+      "accepted": {
+        "title": "Accept this offer?",
+        "description": "The property becomes the deal's selected one. The offer can't be changed afterwards.",
+        "action": "Accept"
+      },
+      "rejected": {
+        "title": "Reject this offer?",
+        "description": "The offer chain ends. A new offer can still be made later.",
+        "action": "Reject"
+      },
+      "withdrawn": {
+        "title": "Withdraw this offer?",
+        "description": "The offer chain ends. A new offer can still be made later.",
+        "action": "Withdraw"
+      }
+    },
+    "perMonth": "{amount} / month",
+    "difference": "{amount} ({percent}) to the asking price",
+    "expired": "Expired",
+    "validUntilDate": "valid until {date}"
   }
 }

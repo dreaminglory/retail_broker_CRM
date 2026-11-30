@@ -39,6 +39,12 @@ export class OfferRepository {
     return ((data ?? []) as OfferRow[]).map(toOffer);
   }
 
+  async findById(id: string, agencyId: string): Promise<OfferWithListing | null> {
+    const { data, error } = await this.db.from('offers').select(SELECT).eq('agency_id', agencyId).eq('id', id).maybeSingle();
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch offer: ${error.message}`);
+    return data ? toOffer(data as OfferRow) : null;
+  }
+
   /** A property's offers across deals, newest first. */
   async listForProperty(propertyId: string, agencyId: string): Promise<OfferWithListing[]> {
     const { data, error } = await this.db

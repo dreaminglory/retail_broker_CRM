@@ -1,3 +1,4 @@
+import type { ListingStatus, OfferType } from '@/domain/listings/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/errors';
 import type { Property } from '@/domain/properties/types';
@@ -10,7 +11,9 @@ import type {
 } from './types';
 
 export type LinkWithPropertyRow = OpportunityProperty & {
-  property: Pick<Property, 'id' | 'code' | 'type' | 'rooms' | 'area_m2' | 'address' | 'status' | 'settlement_id' | 'area_id'>;
+  property: Pick<Property, 'id' | 'code' | 'type' | 'rooms' | 'area_m2' | 'address' | 'status' | 'settlement_id' | 'area_id'> & {
+    listings: { offer_type: OfferType; price: number | string; status: ListingStatus }[];
+  };
 };
 
 /**
@@ -40,7 +43,7 @@ export class OpportunityPropertyRepository {
     const { data, error } = await this.db
       .from('opportunity_properties')
       .select(
-        '*, property:properties!fk_opportunity_properties_property(id, code, type, rooms, area_m2, address, status, settlement_id, area_id)',
+        '*, property:properties!fk_opportunity_properties_property(id, code, type, rooms, area_m2, address, status, settlement_id, area_id, listings:listings!fk_listings_property(offer_type, price, status))',
       )
       .eq('agency_id', agencyId)
       .eq('opportunity_id', opportunityId)

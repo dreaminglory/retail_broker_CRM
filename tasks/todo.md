@@ -249,14 +249,14 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
   conditions.
 
 **Acceptance criteria:**
-- [ ] A broker runs AC-5 end to end in the UI; error keys show as translated toasts
-- [ ] The "Изтекла" label follows `valid_until` with a fixed `now` (Vitest)
-- [ ] Both locales, 1280 and 390 px
+- [x] A broker runs AC-5 end to end in the UI; error keys show as translated toasts
+- [x] The "Изтекла" label follows `valid_until` with a fixed `now` (Vitest)
+- [x] Both locales, 1280 and 390 px
 
 **Verification:**
-- [ ] `npx vitest run src/domain/offers src/components/domain/offers` (chain view model: latest, expired, difference)
-- [ ] `npm run test:services` (`OfferService` agency filter)
-- [ ] Browser: the deal page against `deal.png`
+- [x] `npx vitest run src/domain/offers src/components/domain/offers` (chain view model: latest, expired, difference)
+- [x] `npm run test:services` (`OfferService` agency filter)
+- [x] Browser: the deal page against `deal.png`
 
 **Dependencies:** Task 7
 **Files likely touched:** `src/domain/offers/{service,chain}.ts` (+ tests), `src/app/(dashboard)/opportunities/[id]/offers/actions.ts`, `src/components/domain/offers/{offer-chain,offer-dialog}.tsx`, `src/components/domain/opportunities/property-links.tsx`, `messages/{bg,en}.json`

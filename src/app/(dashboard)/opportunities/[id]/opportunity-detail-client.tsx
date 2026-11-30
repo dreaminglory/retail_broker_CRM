@@ -31,6 +31,9 @@ import { PropertyLinks, SubjectProperty } from "@/components/domain/opportunitie
 import type { DealViewingContext } from "@/components/domain/viewings/schedule-viewing-dialog";
 import { ViewingChip } from "@/components/domain/viewings/viewing-list";
 import type { Viewing } from "@/domain/viewings/types";
+import type { OfferWithListing } from "@/domain/offers/types";
+import { offersByProperty } from "@/domain/offers/chain";
+import { agencyDateKey } from "@/lib/time/agency-day";
 import { byProperty, chipViewing } from "@/domain/viewings/summary";
 import type { OpportunityPropertyWithProperty } from "@/domain/opportunity-properties/types";
 import { RequirementSection } from "@/components/domain/requirements/requirement-section";
@@ -60,7 +63,7 @@ import { Badge } from "@/components/ui/badge";
 import { ContactLinks } from "@/components/domain/calls/contact-links";
 import { contactEmail, contactPhone } from "@/domain/tasks/call-phone";
 import { propertyCode, propertyHeadline } from "@/components/domain/properties/property-labels";
-import { useTranslations, useFormatter } from "next-intl";
+import { useTranslations, useFormatter, useNow } from "next-intl";
 import { useStageTranslation } from "@/lib/i18n/use-stage-translation";
 
 interface OpportunityDetailClientProps {
@@ -89,6 +92,8 @@ interface OpportunityDetailClientProps {
   viewing?: DealViewingContext;
   /** The deal's viewings, newest first (buyer and tenant deals). */
   viewings?: Viewing[];
+  /** The deal's offers, newest first (buyer and tenant deals, property-deals). */
+  offers?: OfferWithListing[];
 }
 
 export function OpportunityDetailClient({
@@ -108,6 +113,7 @@ export function OpportunityDetailClient({
   initialTab,
   viewing,
   viewings = [],
+  offers = [],
 }: OpportunityDetailClientProps) {
   const t = useTranslations("OpportunityDetail");
   const getStageName = useStageTranslation();
@@ -162,6 +168,9 @@ export function OpportunityDetailClient({
   // Viewed properties (deal.png's right column): the linked ones, offered or seen.
   const viewed = propertyLinks.filter((link) => link.status !== "rejected");
   const viewingsByProperty = byProperty(viewings);
+  const offersByLink = offersByProperty(offers);
+  // The agency's today, for "Изтекла" (computed on read, AD-074).
+  const today = agencyDateKey(timeZone, useNow());
   
   const formatter = new Intl.NumberFormat("bg-BG", {
     style: "currency",
@@ -405,7 +414,19 @@ export function OpportunityDetailClient({
               {hasRequirementTab ? (
                 <>
                   {matchesSection}
-                  <PropertyLinks opportunityId={opportunity.id} links={propertyLinks} viewing={viewing} viewings={viewingsByProperty} brokers={brokers} />
+                  <PropertyLinks
+                    opportunityId={opportunity.id}
+                    links={propertyLinks}
+                    viewing={viewing}
+                    viewings={viewingsByProperty}
+                    brokers={brokers}
+                    offers={{
+                      byProperty: offersByLink,
+                      offerType: opportunity.type === "tenant" ? "rent" : "sale",
+                      today,
+                      editable: opportunity.status === "active" || opportunity.status === "nurture",
+                    }}
+                  />
                 </>
               ) : (
                 <SubjectProperty opportunityId={opportunity.id} links={propertyLinks} />

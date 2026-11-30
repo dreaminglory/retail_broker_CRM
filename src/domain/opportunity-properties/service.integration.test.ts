@@ -69,6 +69,13 @@ describeServices('OpportunityPropertyService against the local stack', () => {
       [b.code, 'candidate'],
     ]);
     expect(onOpportunity[0].property).toMatchObject({ settlement_name: 'Sofia', address: 'ул. Тестова 1', status: 'active' });
+    // The open listings, for the offer dialog's asking price (property-deals, FR-OFF-01).
+    expect(onOpportunity.map((link) => link.open_listings)).toEqual([[], []]);
+
+    const seeded = await links.listForOpportunity('11111111-6666-6666-6666-666666666661', broker.agencyId, 'en');
+    expect(seeded.find((link) => link.property_id === '11111111-9999-0000-0000-000000000001')?.open_listings).toEqual([
+      { offer_type: 'sale', price: 185000 },
+    ]);
 
     const onProperty = await links.listForProperty(a.id, broker.agencyId);
     expect(onProperty).toEqual([

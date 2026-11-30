@@ -820,7 +820,10 @@ erDiagram
   link `candidate | viewed → offered`. `decide_offer` accepts, rejects or withdraws a pending offer;
   accepting locks the deal, refuses while another link is `selected` and selects this one, without
   moving the deal's stage or status (spec A5). Each change is one `offer` audit row whose metadata
-  carries the deal, the property, the side and the amount.
+  carries the deal, the property, the side and the amount. The deal's Имоти tab shows each link's
+  chain newest first (a counter before the offer it answers) with the difference from the asking
+  price; it offers "Нова оферта" only while the link has no pending or accepted offer (UI only: the
+  database allows a new chain after an acceptance).
 - **Audit:** `audit_viewing_changes` writes `viewing` rows (created, `scheduled_at`, assignment
   with names, status with interest, feedback and reason); `metadata` holds the deal and the
   property, so the property timeline reads them through `metadata.property_id` and the deal
