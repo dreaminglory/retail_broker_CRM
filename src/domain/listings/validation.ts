@@ -27,9 +27,18 @@ export function pricePerSquareMeter(
 
 /**
  * A EUR amount (AD-037) up to `max`: "185 000", "185000", "650,50". Spaces are thousand
- * separators, a comma is the decimal mark.
+ * separators, a comma is the decimal mark. `messages` names the amount in the errors (an offer, a
+ * deposit); a listing's price by default.
  */
-export function moneySchema(max: number) {
+export type MoneyMessages = { required: string; positive: string; cents: string };
+
+const PRICE_MESSAGES: MoneyMessages = {
+  required: 'validation.price_required',
+  positive: 'validation.price_positive',
+  cents: 'validation.price_cents',
+};
+
+export function moneySchema(max: number, messages: MoneyMessages = PRICE_MESSAGES) {
   return z.preprocess(
     (value) => {
       if (typeof value !== 'string') return value;
@@ -37,10 +46,10 @@ export function moneySchema(max: number) {
       return text === '' ? undefined : Number(text);
     },
     z
-      .number({ required_error: 'validation.price_required', invalid_type_error: 'validation.price_required' })
-      .positive('validation.price_positive')
+      .number({ required_error: messages.required, invalid_type_error: messages.required })
+      .positive(messages.positive)
       .max(max, 'validation.number_too_large')
-      .multipleOf(0.01, 'validation.price_cents'),
+      .multipleOf(0.01, messages.cents),
   );
 }
 

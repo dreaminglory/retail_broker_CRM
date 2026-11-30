@@ -89,3 +89,21 @@ describe('recordDepositSchema (FR-OFF-04)', () => {
     expect(recordDepositSchema.safeParse({ ...base, preliminary_contract_on: '2026-13-01' }).success).toBe(false);
   });
 });
+
+describe('amount messages', () => {
+  const messageFor = (result: { success: boolean; error?: { issues: { path: (string | number)[]; message: string }[] } }, field: string) =>
+    result.error?.issues.find((issue) => issue.path[0] === field)?.message;
+
+  it("speaks of the offer's amount, not a listing's price", () => {
+    expect(messageFor(makeOfferSchema.safeParse({ ...valid, amount: '' }), 'amount')).toBe('validation.offer_amount_required');
+    expect(messageFor(makeOfferSchema.safeParse({ ...valid, amount: '0' }), 'amount')).toBe('validation.offer_amount_positive');
+    expect(messageFor(makeOfferSchema.safeParse({ ...valid, amount: '1,005' }), 'amount')).toBe('validation.offer_amount_cents');
+  });
+
+  it("speaks of the deposit's amount", () => {
+    const base = { offer_id: PARENT, deposit_paid_on: '2026-11-28' };
+    expect(messageFor(recordDepositSchema.safeParse({ ...base, deposit_amount: '' }), 'deposit_amount')).toBe('validation.deposit_amount_required');
+    expect(messageFor(recordDepositSchema.safeParse({ ...base, deposit_amount: '-1' }), 'deposit_amount')).toBe('validation.deposit_amount_positive');
+    expect(messageFor(recordDepositSchema.safeParse({ ...base, deposit_amount: '1,005' }), 'deposit_amount')).toBe('validation.deposit_amount_cents');
+  });
+});

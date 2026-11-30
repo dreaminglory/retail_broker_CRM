@@ -17,6 +17,18 @@ export const OFFER_MAX_AMOUNT = 9_999_999_999.99;
 
 export const OFFER_CONDITIONS_MAX = 1000;
 
+const OFFER_AMOUNT_MESSAGES = {
+  required: 'validation.offer_amount_required',
+  positive: 'validation.offer_amount_positive',
+  cents: 'validation.offer_amount_cents',
+};
+
+const DEPOSIT_AMOUNT_MESSAGES = {
+  required: 'validation.deposit_amount_required',
+  positive: 'validation.deposit_amount_positive',
+  cents: 'validation.deposit_amount_cents',
+};
+
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 const isDateKey = (value: string) => DATE_KEY.test(value) && addDaysToKey(value, 0) === value;
@@ -32,7 +44,7 @@ const validUntil = z
 export const makeOfferSchema = z.object({
   opportunity_id: z.string().uuid(),
   property_id: z.string().uuid(),
-  amount: moneySchema(OFFER_MAX_AMOUNT),
+  amount: moneySchema(OFFER_MAX_AMOUNT, OFFER_AMOUNT_MESSAGES),
   valid_until: validUntil,
   conditions: z
     .string()
@@ -56,7 +68,7 @@ export type DecideOfferInput = z.input<typeof decideOfferSchema>;
 /** The deposit on an accepted sale offer (FR-OFF-04): amount and paid date; the contract date can follow. */
 export const recordDepositSchema = z.object({
   offer_id: z.string().uuid(),
-  deposit_amount: moneySchema(OFFER_MAX_AMOUNT),
+  deposit_amount: moneySchema(OFFER_MAX_AMOUNT, DEPOSIT_AMOUNT_MESSAGES),
   deposit_paid_on: z.string({ required_error: 'validation.deposit_paid_on' }).refine(isDateKey, { message: 'validation.deposit_paid_on' }),
   preliminary_contract_on: z
     .string()
