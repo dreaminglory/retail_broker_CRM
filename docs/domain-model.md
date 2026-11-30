@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 100th migration
-(`20261130000009_mandate_renewal_audit.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 101st migration
+(`20261201000001_mandate_review_fixes.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -871,14 +871,22 @@ erDiagram
   property's `assigned_to` (the caller when that isn't an active member), on the property's open
   (`active` / `nurture`) subject deal when there is one, with `signed_with` as its contact; its
   title is the caller's `p_reminder_title` ("Подновяване на договор #1042"). A new expiry moves the
-  pending reminder (or creates one if it was done); ending the mandate or clearing the expiry
-  cancels it with the outcome `mandates.outcome.reminderCancelled`.
+  pending reminder (or creates one if it was done); ending the mandate, clearing the expiry or
+  deleting the mandate (`trg_cancel_mandate_reminder_on_delete`, also when the property's delete
+  cascades) cancels it with the outcome `mandates.outcome.reminderCancelled`. A new active
+  responsible broker on the property takes the pending reminders the previous one held (any, when
+  there was none); one handed to someone else stays theirs
+  (`trg_mandate_reminders_follow_property`).
 - **Mandate audit:** `audit_mandate_changes` writes `mandate` rows: `created` (the kind; a
-  renewal's row names the mandate it replaces in `metadata.renews`), a `field_change` per changed
-  term (kind, starts_on, expires_on, signed_with, notes) and one `status_change` `open → ended`
+  renewal's row names the mandate it replaces in `metadata.renews`, from the flag
+  `app.mandate_renews` that `save_mandate` sets), one `field_change` per edit (rule 7: one
+  timeline entry) with every changed term (kind, starts_on, expires_on, signed_with, notes) as
+  `metadata.changes` `{field: {old, new}}` and `field_name` `expires_on` when the expiry moved
+  (old and new value the expiry), else `terms`, and one `status_change` `open → ended`
   whose `metadata.reason` is `ended`, `renewed` or `listing_closed`; `metadata` carries the
   property, its code, the listing's offer type and the terms, so the property timeline reads it
-  through `metadata.property_id` (`describeAudit` → `mandate`). A renewed mandate's end is hidden
+  through `metadata.property_id`, and so does the timeline of a deal whose subject the property is
+  (`describeAudit` → `mandate`). A renewed mandate's end is hidden
   there (`hiddenOnTimeline`), so a renewal shows once, as "Подновен договор".
 - **Mandates on the property page (FR-MAN-01…04):** the header shows each open listing's open
   mandate ("ексклузивен до 20 февруари"; the listing type is added when sale and rent both have
@@ -1313,7 +1321,7 @@ The "Enforced by" column tells you which layer to change and test.
 | F6 | Only an accepted offer on a `sale` listing holds a deposit; the amount (> 0) and its paid date are set together; a contract date needs a deposit; a member sets each deposit field once, an owner or manager corrects it; nothing else on a decided offer changes (`errors.offer.deposit_*`) | `CHECK`s `offers_deposit_paid_together`, `offers_contract_after_deposit`, `offers_deposit_when_accepted`, trigger `trg_guard_offer_write`, RPC `record_deposit`, column grants + `112-offers.sql`; `recordDepositSchema` + `validation.test.ts` |
 | D1 | At most one open mandate per listing (`errors.mandate.open_exists`); a renewal ends the open one today and adds a new row, so the history stays | partial unique index `uq_mandates_one_open`, RPC `save_mandate` + `113-mandates.sql` |
 | D2 | Mandates are written only through `save_mandate` and `end_mandate`, on an `active` or `reserved` listing; an ended mandate is read-only; a listing that becomes `closed` or `withdrawn` ends its open mandate; the listing and property never change | triggers `trg_guard_mandate_write` (`errors.mandate.through_rpc`, `errors.mandate.ended`), `trg_end_mandate_on_listing_close`, column grants, RPC checks (`errors.mandate.listing_closed`) + `113-mandates.sql` |
-| D3 | A mandate with an expiry has exactly one pending reminder task (`follow_up`, `tasks.mandate_id`), due 14 days before at 10:00 agency time or tomorrow 10:00 when that has passed; a new expiry moves it; ending the mandate or clearing the expiry cancels it | trigger `trg_sync_mandate_reminder`, function `mandate_reminder_due`, partial unique index `uq_tasks_mandate_pending` + `113-mandates.sql` |
+| D3 | A mandate with an expiry has exactly one pending reminder task (`follow_up`, `tasks.mandate_id`), due 14 days before at 10:00 agency time or tomorrow 10:00 when that has passed; a new expiry moves it; ending the mandate, clearing the expiry or deleting the mandate cancels it; it follows a new responsible broker on the property | triggers `trg_sync_mandate_reminder`, `trg_cancel_mandate_reminder_on_delete`, `trg_mandate_reminders_follow_property`, function `mandate_reminder_due`, partial unique index `uq_tasks_mandate_pending` + `113-mandates.sql` |
 | D4 | `signed_with` is an open party of the property when set; ending that party later doesn't end the mandate; a merge moves it to the winner | trigger `trg_guard_mandate_write` (`errors.mandate.signed_with`), RPC `merge_contacts` + `113-mandates.sql` |
 | D5 | An exclusive mandate has an expiry; the expiry is after the start; notes ≤ 500; any member reads and writes the agency's mandates, only owners and managers delete them | `CHECK`s `mandates_exclusive_expiry`, `mandates_expiry_after_start`, RLS on `mandates` + `113-mandates.sql`; `saveMandateSchema` + `validation.test.ts` |
 | F5 | Any member reads the agency's offers and writes them through the RPCs; only owners and managers delete them, and a deleted offer takes its counters | RLS on `offers`, FK `fk_offers_parent` (`CASCADE`) + `112-offers.sql` |

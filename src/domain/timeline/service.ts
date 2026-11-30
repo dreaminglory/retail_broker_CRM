@@ -191,13 +191,14 @@ export class TimelineService {
 
     if (tasksError) throw new DomainError('errors.loadFailed', `Timeline tasks fetch failed: ${tasksError.message}`);
 
-    // A seller or landlord deal shows the offers on its subject property (AD-074, FR-OFF-05).
+    // A seller or landlord deal shows the offers and the mandates on its subject property
+    // (AD-074 FR-OFF-05, AD-075 rule 7).
     const subjectIds = await this.getSubjectPropertyIds(opportunityId, agencyId);
     const auditFilters = [
       `and(entity_type.eq.opportunity,entity_id.eq.${opportunityId})`,
       // Its viewings' and offers' rows (metadata.opportunity_id, idx_audit_deal_events).
       `and(entity_type.in.(viewing,offer),metadata->>opportunity_id.eq.${opportunityId})`,
-      ...subjectIds.map((propertyId) => `and(entity_type.eq.offer,metadata->>property_id.eq.${propertyId})`),
+      ...subjectIds.map((propertyId) => `and(entity_type.in.(offer,mandate),metadata->>property_id.eq.${propertyId})`),
     ];
 
     const { data: auditData, error: auditError } = await this.db

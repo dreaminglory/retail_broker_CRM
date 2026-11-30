@@ -1,7 +1,7 @@
 -- spec: property-deals (AD-075). Mandates: schema, RLS, save_mandate, end_mandate, the guard, the
 -- expiry reminder task, the listing close and audit.
 BEGIN;
-SELECT plan(54);
+SELECT plan(63);
 
 -- Setup as the superuser. Ids: 113 + kind + n.
 --   users     ...113000000001 broker A, ...02 manager A, ...03 broker B, ...04 broker A2
@@ -190,6 +190,30 @@ SELECT results_eq(
   'the expiry change is one audit row'
 );
 
+-- An edit of several terms is one timeline entry (rule 7): one row, every change in metadata.
+SELECT lives_ok(
+  format($$ SELECT save_mandate('00000000-0000-0000-0000-113500000001', %L, false, 'exclusive',
+       current_date - 60, current_date + 150, '00000000-0000-0000-0000-113200000001', 'Нов ключ', 'ignored') $$,
+    current_setting('test.m1')),
+  'an edit of the start, the expiry and the notes is saved'
+);
+SELECT is(
+  (SELECT count(*)::int FROM audit_log
+   WHERE entity_type = 'mandate' AND entity_id = current_setting('test.m1')::uuid AND action = 'field_change'),
+  2, 'an edit of several terms adds one audit row'
+);
+SELECT results_eq(
+  $$ SELECT field_name, old_value::date = current_date + 120, new_value::date = current_date + 150,
+            (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(metadata->'changes') k),
+            metadata->'changes'->'notes'->>'old', metadata->'changes'->'notes'->>'new'
+     FROM audit_log
+     WHERE entity_type = 'mandate' AND entity_id = current_setting('test.m1')::uuid AND action = 'field_change'
+       AND (SELECT count(*) FROM jsonb_object_keys(metadata->'changes')) = 3 $$,
+  $$ VALUES ('expires_on'::text, true, true, ARRAY['expires_on', 'notes', 'starts_on']::text[],
+             'Ексклузив с ключ'::text, 'Нов ключ'::text) $$,
+  'the row names the expiry (it moves the reminder) and holds each change with its old and new value'
+);
+
 -- ── Validation (i18n keys) ───────────────────────────────────────────────────
 
 SELECT throws_ok(
@@ -347,6 +371,26 @@ SELECT is(
   (SELECT count(*)::int FROM mandates WHERE signed_with = '00000000-0000-0000-0000-113200000001'),
   0, 'the merge moves signed_with to the winner, ended mandates included'
 );
+
+-- ── The reminder follows the property's responsible broker (FR-MAN-03) ───────
+
+UPDATE properties SET assigned_to = '00000000-0000-0000-0000-113000000002'
+WHERE id = '00000000-0000-0000-0000-113400000001';
+SELECT results_eq(
+  $$ SELECT assigned_to FROM tasks WHERE mandate_id = current_setting('test.m3')::uuid AND status = 'pending' $$,
+  $$ VALUES ('00000000-0000-0000-0000-113000000002'::uuid) $$,
+  'a new responsible broker takes the pending reminder'
+);
+UPDATE tasks SET assigned_to = '00000000-0000-0000-0000-113000000001'
+WHERE mandate_id = current_setting('test.m3')::uuid AND status = 'pending';
+UPDATE properties SET assigned_to = '00000000-0000-0000-0000-113000000004'
+WHERE id = '00000000-0000-0000-0000-113400000001';
+SELECT results_eq(
+  $$ SELECT assigned_to FROM tasks WHERE mandate_id = current_setting('test.m3')::uuid AND status = 'pending' $$,
+  $$ VALUES ('00000000-0000-0000-0000-113000000001'::uuid) $$,
+  'a reminder handed to someone else stays theirs'
+);
+
 SELECT pg_temp.act_as('113000000001');
 
 -- ── Closing the listing ends the mandate (AC-7) ──────────────────────────────
@@ -408,6 +452,39 @@ SELECT results_eq(
      ORDER BY mandate_id NULLS FIRST LIMIT 1 $$,
   $$ VALUES (NULL::uuid) $$,
   'deleting a mandate keeps its reminder task, unlinked'
+);
+
+-- Deleting a mandate cancels its pending reminder, as ending it does.
+SELECT lives_ok(
+  format($$ SELECT save_mandate('00000000-0000-0000-0000-113500000003', %L, false, 'non_exclusive',
+       current_date - 30, current_date + 60, NULL, NULL, 'Подновяване на договор #T2') $$, current_setting('test.m4')),
+  'an expiry gives the mandate a pending reminder again'
+);
+SELECT set_config('test.r4',
+  (SELECT id FROM tasks WHERE mandate_id = current_setting('test.m4')::uuid AND status = 'pending')::text, true);
+DELETE FROM mandates WHERE id = current_setting('test.m4')::uuid;
+SELECT results_eq(
+  $$ SELECT status, outcome, mandate_id FROM tasks WHERE id = current_setting('test.r4')::uuid $$,
+  $$ VALUES ('cancelled'::text, 'mandates.outcome.reminderCancelled'::text, NULL::uuid) $$,
+  'deleting a mandate cancels its pending reminder'
+);
+
+-- And when the property goes, taking its mandates with it.
+SELECT set_config('test.m5', save_mandate(
+  '00000000-0000-0000-0000-113500000003', NULL, false, 'exclusive',
+  current_date, current_date + 90, NULL, NULL, 'Подновяване на договор #T2')::text, true);
+SELECT set_config('test.r5',
+  (SELECT id FROM tasks WHERE mandate_id = current_setting('test.m5')::uuid AND status = 'pending')::text, true);
+RESET ROLE;
+DELETE FROM opportunity_properties WHERE property_id = '00000000-0000-0000-0000-113400000002';
+SELECT lives_ok(
+  $$ DELETE FROM properties WHERE id = '00000000-0000-0000-0000-113400000002' $$,
+  'a property with an open mandate and its reminder can be deleted'
+);
+SELECT results_eq(
+  $$ SELECT status FROM tasks WHERE id = current_setting('test.r5')::uuid $$,
+  $$ VALUES ('cancelled'::text) $$,
+  'the deleted property''s reminder is cancelled'
 );
 
 SELECT * FROM finish();

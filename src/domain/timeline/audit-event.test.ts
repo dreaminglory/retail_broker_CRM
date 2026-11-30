@@ -585,8 +585,23 @@ describe('describeAudit on mandate rows (property-deals, AD-075)', () => {
       ),
     ).toEqual({ ...mandate, expiresOn: '2027-03-31', event: 'expiryMoved' });
     expect(
-      describeAudit(row({ entity_type: 'mandate', action: 'field_change', field_name: 'notes', old_value: null, new_value: 'Ключ', metadata: meta })),
+      describeAudit(
+        row({ entity_type: 'mandate', action: 'field_change', field_name: 'terms', metadata: { ...meta, changes: { notes: { old: null, new: 'Ключ' } } } }),
+      ),
     ).toEqual({ ...mandate, event: 'changed' });
+    // One edit of several terms that include the expiry is one row named for the expiry.
+    expect(
+      describeAudit(
+        row({
+          entity_type: 'mandate',
+          action: 'field_change',
+          field_name: 'expires_on',
+          old_value: '2027-02-20',
+          new_value: '2027-03-31',
+          metadata: { ...meta, expires_on: '2027-03-31', changes: { expires_on: { old: '2027-02-20', new: '2027-03-31' }, notes: { old: null, new: 'Ключ' } } },
+        }),
+      ),
+    ).toEqual({ ...mandate, expiresOn: '2027-03-31', event: 'expiryMoved' });
   });
 
   it('reads an end by hand and by the listing closing', () => {
