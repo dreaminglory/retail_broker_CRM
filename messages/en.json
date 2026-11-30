@@ -45,6 +45,16 @@
       "delete_has_opportunities": "This stage has {count} opportunities. Move them to another stage first.",
       "last_lost_stage": "Your pipeline needs at least one Lost stage.",
       "last_won_stage": "Your pipeline needs at least one Won stage."
+    },
+    "viewing": {
+      "deal_type": "Viewings are scheduled on buyer or tenant deals only.",
+      "no_open_listing": "The property has no open listing for this kind of deal.",
+      "title": "Enter a title for the viewing.",
+      "attendee": "Each attendee is either a contact or a team member.",
+      "complete_through_viewing": "Complete the viewing with feedback, not as a plain task.",
+      "task_locked": "A viewing task's deal, property, type and date can't be changed here.",
+      "move_through_task": "Move or reassign a viewing through its task.",
+      "closed": "This viewing is already finished."
     }
   },
   "validation": {
@@ -101,7 +111,8 @@
     "requirement_criterion_required": "Add at least a budget, a location, a property type, rooms or an area.",
     "min_above_max": "“From” is more than “to”.",
     "must_without_criterion": "Only a filled-in criterion can be a must-have.",
-    "location_covered": "The whole settlement already covers its areas. Remove one of them."
+    "location_covered": "The whole settlement already covers its areas. Remove one of them.",
+    "viewing_duration": "The duration is 15 to 240 minutes."
   },
   "ErrorPage": {
     "title": "This page couldn't load",
@@ -599,7 +610,12 @@
   },
   "settings": {
     "title": "Settings",
-    "groups": {"personal":"Personal","agency":"Agency","work":"Work","data":"Data"},
+    "groups": {
+      "personal": "Personal",
+      "agency": "Agency",
+      "work": "Work",
+      "data": "Data"
+    },
     "description": "Manage your agency and preferences.",
     "overview": "Overview",
     "overviewDesc": "Quickly access your account and agency configuration.",
@@ -637,7 +653,13 @@
   },
   "auth": {
     "language": "Language",
-    "hero": {"headline":"Every deal has an owner, a next step and the whole history.","point1":"Today: who to call and what is overdue","point2":"Portal inquiries get an owner within minutes","point3":"Buyers and properties that fit each other","footer":"© {year} BrokerCRM · For real estate agencies"},
+    "hero": {
+      "headline": "Every deal has an owner, a next step and the whole history.",
+      "point1": "Today: who to call and what is overdue",
+      "point2": "Portal inquiries get an owner within minutes",
+      "point3": "Buyers and properties that fit each other",
+      "footer": "© {year} BrokerCRM · For real estate agencies"
+    },
     "login": {
       "title": "Welcome back",
       "subtitle": "Sign in to your BrokerCRM account",
@@ -1595,7 +1617,12 @@
       "title": "Owner deactivated",
       "description": "Open work still assigned to someone who can no longer sign in",
       "tasks": "{count, plural, =0 {no pending tasks} one {# pending task} other {# pending tasks}}",
-      "kinds": { "deal": "Deal", "inquiry": "Inquiry", "property": "Property", "task": "Task" },
+      "kinds": {
+        "deal": "Deal",
+        "inquiry": "Inquiry",
+        "property": "Property",
+        "task": "Task"
+      },
       "owner": "{name} · deactivated",
       "unknownCaller": "Unknown caller",
       "reassignPlaceholder": "Reassign to…"
@@ -1795,7 +1822,10 @@
     "floorHint": "Ground floor = floor 1"
   },
   "ContactDetailPage": {
-    "tabs": { "label": "Contact sections", "overview": "Overview" },
+    "tabs": {
+      "label": "Contact sections",
+      "overview": "Overview"
+    },
     "back": "Contacts",
     "archived": "Archived",
     "importedFrom": "Imported from {fileName}",
@@ -1952,7 +1982,11 @@
     "ownerFromOpportunity": "{name} will be added as the owner."
   },
   "PropertyDetail": {
-    "tabs": { "label": "Property sections", "overview": "Overview", "deals": "Buyers and deals" },
+    "tabs": {
+      "label": "Property sections",
+      "overview": "Overview",
+      "deals": "Buyers and deals"
+    },
     "backToList": "Properties",
     "title": "{headline}, {place}",
     "archived": "Archived",

@@ -60,14 +60,14 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
   `cancelled`, and one in the past still `scheduled`, all created through the RPC.
 
 **Acceptance criteria:**
-- [ ] Scheduling creates exactly one viewing, one task and (when missing) one candidate link; the deal's `next_action_at` equals the viewing time (AC-1)
-- [ ] Rescheduling or reassigning the task moves the viewing; cancelling the task cancels the viewing; a plain completion of a scheduled viewing's task is refused (AC-2)
-- [ ] A seller deal, an archived property and a property without a fitting open listing are refused with translated keys (AC-2)
-- [ ] A Beta member can't read or write Alpha viewings or attendees; a broker can't delete; `anon` sees nothing (AC-10, part)
+- [x] Scheduling creates exactly one viewing, one task and (when missing) one candidate link; the deal's `next_action_at` equals the viewing time (AC-1)
+- [x] Rescheduling or reassigning the task moves the viewing; cancelling the task cancels the viewing; a plain completion of a scheduled viewing's task is refused (AC-2)
+- [x] A seller deal, an archived property and a property without a fitting open listing are refused with translated keys (AC-2)
+- [x] A Beta member can't read or write Alpha viewings or attendees; a broker can't delete; `anon` sees nothing (AC-10, part)
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db` (new `111-viewings.sql`, catalog)
-- [ ] `npx vitest run src/domain/viewings`
+- [x] `npx supabase db reset`, `npm run test:db` (new `111-viewings.sql`, catalog)
+- [x] `npx vitest run src/domain/viewings`
 
 **Dependencies:** Task 1
 **Files likely touched:** `supabase/migrations/*_viewings.sql`, `supabase/tests/database/{111-viewings,010-rls-catalog}.sql`, `supabase/seed.sql`, `src/domain/viewings/{types,validation,repository}.ts` (+ `validation.test.ts`), `src/types/database.ts`

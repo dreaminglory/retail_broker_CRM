@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 91st migration
-(`20261129000006_snooze_window_dst.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 92nd migration
+(`20261130000001_viewings.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -749,6 +749,47 @@ erDiagram
   no DELETE, rows go with the deal. **Read by Exceptions only**: Today, the deal list, Smart Lists
   and the digest never read it (`snooze-boundary.test.ts`).
 
+### 2.12 Property deals
+
+`spec/property-deals.md`, AD-073…075. **Being built** (module `property-deals`): viewings so far;
+offers and mandates land with their migrations.
+
+```mermaid
+erDiagram
+  opportunities ||--o{ viewings : "buyer or tenant deal (CASCADE)"
+  properties ||--o{ viewings : "RESTRICT"
+  tasks ||--|| viewings : "its one viewing task (CASCADE)"
+  viewings ||--o{ viewing_attendees : "CASCADE"
+  contacts ||--o{ viewing_attendees : "client, owner, other"
+  viewings {
+    uuid task_id UK "a pending viewing task on the same deal and property at insert"
+    timestamptz scheduled_at "always the task's due_at"
+    smallint duration_minutes "15-240, default 45"
+    uuid assigned_to "always the task's assignee"
+    text status "scheduled | done | cancelled | no_show"
+    text interest "high | medium | low | none; set exactly when done (migrated: may be NULL)"
+    text feedback "0-2,000"
+    text cancel_reason "0-500"
+    boolean migrated "backfilled from a viewing task (Task 5)"
+  }
+  viewing_attendees {
+    uuid contact_id "or user_id, exactly one"
+    uuid user_id "an active member"
+    text role "client | owner | co_broker | other"
+  }
+```
+
+- **Writes:** `schedule_viewing` (`SECURITY INVOKER`) checks the deal type, the property, an open
+  listing fitting the deal (buyer → sale, tenant → rent; `active` or `reserved`) and the members,
+  then inserts the missing candidate link (`source = 'viewing'`), the task, the viewing and its
+  attendees (by default the deal's primary contact as `client`).
+- **The task drives the time and the broker** (`sync_viewing_from_task`, after a task update):
+  a new `due_at` or `assigned_to` is copied to the viewing, a cancelled task cancels it with the
+  task's outcome as the reason. Only a viewing RPC completes it (V3).
+- **Audit:** `audit_viewing_changes` writes `viewing` rows (created, `scheduled_at`, assignment
+  with names, status with interest, feedback and reason); `metadata` holds the deal and the
+  property, so the property timeline reads them through `metadata.property_id`.
+
 ---
 
 ## 3. Lifecycles
@@ -1032,7 +1073,7 @@ The "Enforced by" column tells you which layer to change and test.
 | C1 | Person needs a name; organization needs `company_name` | `CHECK` on `contacts` |
 | C2 | Phones E.164 (any country, BG default region, AD-041), emails lowercase | `normalizePhone()` / Zod on contact methods and inquiry callers; `callerContactMethods()` at conversion |
 | C3 | Duplicate check (phone, email, trigram name) before creating a contact, including at inquiry conversion | `duplicate-detection.ts` (service) |
-| C4 | Merge moves everything to the winner, archives the loser and snapshots it, all or nothing (AD-050) | RPC `merge_contacts` (property parties since `properties`: an overlapping open party of the loser is ended) + `070-atomic-convert-and-merge.sql`, `072-properties.sql` |
+| C4 | Merge moves everything to the winner, archives the loser and snapshots it, all or nothing (AD-050) | RPC `merge_contacts` (property parties since `properties`: an overlapping open party of the loser is ended; viewing attendees since `property-deals`: a viewing both attend keeps the winner's row) + `070-atomic-convert-and-merge.sql`, `072-properties.sql`, `111-viewings.sql` |
 | C5 | `external_ref` unique per agency | unique index `uq_contacts_agency_external_ref` |
 | I1 | `raw_payload` is never modified | convention (not in update schema) |
 | I2 | Inquiry idempotent on `(agency_id, source_id, external_ref)` | unique index `uq_inquiries_source_external_ref` |
@@ -1093,6 +1134,12 @@ The "Enforced by" column tells you which layer to change and test.
 | S3 | A member holds at most 50 smart lists, at most 5 of them opportunity lists with `has_new_matches` | triggers `smart_lists_limit` (`smartLists.errors.limit`) and `smart_lists_match_limit` (`smartLists.errors.matchListLimit`) + `090-smart-lists.sql`, `095-smart-list-review-fixes.sql` |
 | X1 | Exception rules: one row per agency and rule key, read by members, written by owners and managers in their own name, never deleted; thresholds within each rule's range, `owner_deactivated` always enabled; a missing row is the default from `rules.ts`, and an out-of-range or unknown value read back falls back to it (AD-070) | PK, `CHECK`s and RLS on `exception_rules` + `110-work-views.sql` §1; `resolveRules` + `rules.test.ts`, `rules.integration.test.ts` |
 | X2 | A snooze is on a deal item only (`deal_no_next_action` / `deal_stale`), never on a rule saved as critical, runs from after now to day +31 (at most 31 days and 1 hour, for the October clock change), holds a reason of at most 200 characters, is one open per deal, ends once (by the caller, at now), and is written and read by owners and managers of the deal's agency only; it touches Exceptions only (AD-071) | composite FK, `CHECK`s, `uq_exception_snoozes_open`, triggers `exception_snoozes_insert` / `exception_snoozes_end`, RLS and column grants on `exception_snoozes` + `110-work-views.sql` §2; `snoozeSchema` / `snoozeDateError`; `snooze-boundary.test.ts` |
+| V1 | A viewing has exactly one task, a pending `viewing` task on the same deal and property when it is created; deleting the task deletes the viewing; the task's deal, property, type and due date can't change or be cleared, and a finished viewing task can't reopen (AD-073) | `uq_viewings_task`, composite FK `fk_viewings_task` (`CASCADE`), triggers `trg_guard_viewing_write` (insert) and `trg_sync_viewing_from_task` (`errors.viewing.task_locked`) + `111-viewings.sql` |
+| V2 | A viewing's time and broker are always its task's: moving or reassigning the task moves the viewing, a direct change that differs is refused, and a cancelled task cancels its scheduled viewing | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.move_through_task`) + `111-viewings.sql` |
+| V3 | A scheduled viewing's task is never completed plainly (`errors.viewing.complete_through_viewing`); a done, no-show or cancelled viewing is read-only | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.closed`) + `111-viewings.sql` |
+| V4 | Viewings are on buyer or tenant deals only, of an active property with an `active` or `reserved` listing whose type fits the deal (buyer → sale, tenant → rent), shown by an active member; scheduling adds the missing candidate link | RPC `schedule_viewing` + `111-viewings.sql`; not a constraint, so a direct insert is held only by V1 and L12 |
+| V5 | `interest` is set exactly when `done` (a migrated `done` may lack it); duration 15–240; feedback ≤ 2,000; an attendee is a contact or a member, never both, once per viewing; members can't write `migrated` or a status on insert | `CHECK`s, partial unique indexes, column grants on `viewings` and `viewing_attendees` + `111-viewings.sql`; `viewingSchemas` + `validation.test.ts` |
+| V6 | Any member reads and writes the agency's viewings and attendees; only owners and managers delete them | RLS on `viewings`, `viewing_attendees` + `111-viewings.sql` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |
