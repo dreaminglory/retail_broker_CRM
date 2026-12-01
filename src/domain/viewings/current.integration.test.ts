@@ -4,6 +4,7 @@ import { ListingService } from '@/domain/listings/service';
 import { OpportunityService } from '@/domain/opportunities/service';
 import { PropertyService } from '@/domain/properties/service';
 import { SettlementService } from '@/domain/settlements/service';
+import { nextChangeAt, onViewingUntil } from './current';
 import { ViewingRepository } from './repository';
 import { ViewingService } from './service';
 
@@ -11,7 +12,7 @@ import { ViewingService } from './service';
  * "На оглед" on the local stack (property-deals Task 15, AC-11): the member's own scheduled
  * viewing, read in one query at a fixed `now` years ahead so no other suite's viewing is in it.
  */
-describeServices('ViewingRepository.currentFor against the local stack', () => {
+describeServices('ViewingRepository.aroundNowFor against the local stack', () => {
   const cleanup = createRowCleanup();
   let broker: TestSession;
   let broker2: TestSession;
@@ -42,14 +43,29 @@ describeServices('ViewingRepository.currentFor against the local stack', () => {
 
   afterAll(() => cleanup.run());
 
+  // What the chip shows from a layout loaded at `now`: on now, or when it next changes.
+  const loadedAt = async (iso: string, db = repo, session = broker) => {
+    const now = new Date(iso);
+    const rows = await db.aroundNowFor(session.userId, session.agencyId, now);
+    return { until: onViewingUntil(rows, now), next: nextChangeAt(rows, now) };
+  };
+
   it('is the end of the member\'s viewing inside its window, null outside it (AC-11)', async () => {
-    expect(await repo.currentFor(broker.userId, broker.agencyId, new Date('2031-05-05T07:10:00Z'))).toBe('2031-05-05T07:45:00.000Z');
-    expect(await repo.currentFor(broker.userId, broker.agencyId, new Date('2031-05-05T07:00:00Z'))).toBe('2031-05-05T07:45:00.000Z');
-    expect(await repo.currentFor(broker.userId, broker.agencyId, new Date('2031-05-05T06:59:59Z'))).toBeNull();
-    expect(await repo.currentFor(broker.userId, broker.agencyId, new Date('2031-05-05T07:45:00Z'))).toBeNull();
+    expect((await loadedAt('2031-05-05T07:10:00Z')).until).toBe('2031-05-05T07:45:00.000Z');
+    expect((await loadedAt('2031-05-05T07:00:00Z')).until).toBe('2031-05-05T07:45:00.000Z');
+    expect((await loadedAt('2031-05-05T06:59:59Z')).until).toBeNull();
+    expect(await loadedAt('2031-05-05T07:45:00Z')).toEqual({ until: null, next: null });
+  });
+
+  it('loaded hours before the viewing, turns on at its start', async () => {
+    expect(await loadedAt('2031-05-05T04:00:00Z')).toEqual({ until: null, next: Date.parse('2031-05-05T07:00:00Z') });
+  });
+
+  it('does not load a viewing beyond the lookahead', async () => {
+    expect(await repo.aroundNowFor(broker.userId, broker.agencyId, new Date('2031-05-04T06:59:00Z'))).toEqual([]);
   });
 
   it('is only the member\'s own viewing', async () => {
-    expect(await new ViewingRepository(broker2.db).currentFor(broker2.userId, broker2.agencyId, new Date('2031-05-05T07:10:00Z'))).toBeNull();
+    expect(await loadedAt('2031-05-05T07:10:00Z', new ViewingRepository(broker2.db), broker2)).toEqual({ until: null, next: null });
   });
 });

@@ -39,11 +39,13 @@ export default async function DashboardLayout({
   }
 
   // The post-call prompt offers "today 18:00" by the agency's clock, not the browser's.
-  // "На оглед до …" on the user chip: one query on the member's scheduled viewings (AC-11). A failed
-  // read only leaves the role line in place; it never blocks the app.
-  const [{ timezone }, onViewingUntil] = await Promise.all([
+  // "На оглед до …" on the user chip: one query on the member's scheduled viewings around now
+  // (AC-11); the chip switches itself on and off from them. A failed read only leaves the role line
+  // in place; it never blocks the app.
+  const renderedAt = new Date();
+  const [{ timezone }, viewings] = await Promise.all([
     getAgencySettings(membership.agency_id),
-    new ViewingRepository(supabase).currentFor(user.id, membership.agency_id).catch(() => null),
+    new ViewingRepository(supabase).aroundNowFor(user.id, membership.agency_id, renderedAt).catch(() => []),
   ]);
 
   const t = await getTranslations("header");
@@ -53,7 +55,8 @@ export default async function DashboardLayout({
     fullName: (user.user_metadata?.full_name as string | undefined) || user.email || "",
     email: user.email ?? "",
     role: (membership.role as MemberRole) ?? "broker",
-    onViewingUntil,
+    viewings,
+    renderedAt: renderedAt.toISOString(),
     timeZone: timezone,
   };
 

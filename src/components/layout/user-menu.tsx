@@ -19,21 +19,25 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { initials } from "@/lib/initials";
+import { nextChangeAt, onViewingUntil, type CurrentViewingRow } from "@/domain/viewings/current";
 import type { ShellUser } from "./shell-types";
 
 /**
- * The layout's "На оглед" end while it is still ahead: the chip goes back to the role at that
- * minute, even though the layout itself does not re-render on navigation.
+ * "На оглед до …" from the viewings the layout loaded: on at a viewing's start, off at its end,
+ * even though the layout itself does not re-render on navigation. The first render reads the
+ * layout's `renderedAt` so it matches the server's; a timer then moves `now` to each next change.
  */
-function useOnViewingUntil(until: string | null): string | null {
-  const [endedFor, setEndedFor] = useState<string | null>(null);
+function useOnViewingUntil(viewings: readonly CurrentViewingRow[], renderedAt: string): string | null {
+  const [now, setNow] = useState(() => new Date(renderedAt));
   useEffect(() => {
-    if (until === null) return;
-    // setTimeout caps at 2^31-1 ms; a viewing never runs that long.
-    const timer = setTimeout(() => setEndedFor(until), Math.max(0, new Date(until).getTime() - Date.now()));
+    const next = nextChangeAt(viewings, now);
+    if (next === null) return;
+    // Within the 24 h lookahead, well under setTimeout's 2^31-1 ms cap. Never behind `next`, so
+    // the following check moves on even if the timer fires early.
+    const timer = setTimeout(() => setNow(new Date(Math.max(Date.now(), next))), Math.max(0, next - Date.now()));
     return () => clearTimeout(timer);
-  }, [until]);
-  return until !== null && endedFor !== until ? until : null;
+  }, [viewings, now]);
+  return onViewingUntil(viewings, now);
 }
 
 /**
@@ -46,7 +50,7 @@ export function UserMenu({ user, collapsed = false }: { user: ShellUser; collaps
   const tNav = useTranslations("nav");
   const tRoles = useTranslations("SettingsTeam.roles");
   const format = useFormatter();
-  const until = useOnViewingUntil(user.onViewingUntil);
+  const until = useOnViewingUntil(user.viewings, user.renderedAt);
   // In agency time (AC-11): "На оглед до 11:30" instead of the role line.
   const onViewing = until
     ? t("onViewingUntil", { time: format.dateTime(new Date(until), { hour: "2-digit", minute: "2-digit", timeZone: user.timeZone }) })

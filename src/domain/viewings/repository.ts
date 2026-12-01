@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/errors';
-import { MAX_VIEWING_MINUTES, onViewingUntil, type CurrentViewingRow } from './current';
+import { MAX_VIEWING_MINUTES, VIEWING_LOOKAHEAD_HOURS, type CurrentViewingRow } from './current';
+
+const MINUTE_MS = 60_000;
 import type { Viewing, ViewingAttendee, ViewingAttendeeRole, ViewingWithAttendees } from './types';
 
 type AttendeeRow = {
@@ -29,21 +31,23 @@ export class ViewingRepository {
   constructor(private readonly db: SupabaseClient) {}
 
   /**
-   * "На оглед до …" (property-deals Task 15): the end of the member's scheduled viewing running at
-   * `now`, or null. One query on idx_viewings_agency_scheduled: starts in the last 4 hours (the
-   * longest a viewing runs) up to now; `onViewingUntil` keeps the one still on.
+   * "На оглед до …" (property-deals Task 15): the member's scheduled viewings that are running at
+   * `now` or start within the lookahead, oldest first. One query on idx_viewings_agency_scheduled:
+   * starts from 4 hours back (the longest a viewing runs) to `now` + the lookahead. The layout
+   * loads them once; `onViewingUntil` and `nextChangeAt` turn the chip on and off from them.
    */
-  async currentFor(userId: string, agencyId: string, now: Date = new Date()): Promise<string | null> {
+  async aroundNowFor(userId: string, agencyId: string, now: Date = new Date()): Promise<CurrentViewingRow[]> {
     const { data, error } = await this.db
       .from('viewings')
       .select('scheduled_at, duration_minutes, status')
       .eq('agency_id', agencyId)
       .eq('assigned_to', userId)
       .eq('status', 'scheduled')
-      .lte('scheduled_at', now.toISOString())
-      .gt('scheduled_at', new Date(now.getTime() - MAX_VIEWING_MINUTES * 60_000).toISOString());
-    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch the current viewing: ${error.message}`);
-    return onViewingUntil((data ?? []) as CurrentViewingRow[], now);
+      .gt('scheduled_at', new Date(now.getTime() - MAX_VIEWING_MINUTES * MINUTE_MS).toISOString())
+      .lt('scheduled_at', new Date(now.getTime() + VIEWING_LOOKAHEAD_HOURS * 60 * MINUTE_MS).toISOString())
+      .order('scheduled_at', { ascending: true });
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch the member's viewings: ${error.message}`);
+    return (data ?? []) as CurrentViewingRow[];
   }
 
   /** A deal's viewings, newest first, with attendee names: one query plus one for member names. */
