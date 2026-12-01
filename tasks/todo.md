@@ -192,7 +192,7 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
 **Estimated scope:** M
 
 ## Checkpoint: Viewings
-- [ ] `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:db`, `npm run test:services`, `npm run test:e2e` pass
+- [x] `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:db`, `npm run test:services`, `npm run test:e2e` pass
 - [ ] `/review` of Tasks 1–6
 - [ ] Founder: schedule and complete a viewing on a phone at 390 px, read it back on the property
 
@@ -314,7 +314,7 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
 **Estimated scope:** M
 
 ## Checkpoint: Offers
-- [ ] Full test suites pass (as in the Viewings checkpoint)
+- [x] Full test suites pass (as in the Viewings checkpoint)
 - [ ] `/review` of Tasks 7–10
 - [ ] Founder: an offer chain with a counter, acceptance and a deposit
 
@@ -465,7 +465,7 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
 **Estimated scope:** S
 
 ## Checkpoint: Rules, lists, chip
-- [ ] Full test suites pass
+- [x] Full test suites pass
 - [ ] `/review` of Tasks 11–15
 
 ## Phase 5: Close
