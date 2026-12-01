@@ -761,8 +761,9 @@ erDiagram
 
 ### 2.12 Property deals
 
-`spec/property-deals.md`, AD-073…075. **Being built** (module `property-deals`): viewings, offers, the deposit and
-mandates so far.
+`spec/property-deals.md`, AD-073…075, migrations `20261130000001` to `20261201000003`: viewings,
+offers with the deposit step, and mandates. Their two exception rules are in §2.11 and §4, their
+two built-in lists in §2.10.
 
 ```mermaid
 erDiagram

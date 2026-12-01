@@ -139,6 +139,34 @@ not collide: Phase 3 uses the `…000010+` sequence numbers. Sequential is the d
 | The deal page grows past the FR-LST-08 budget with viewings and offers per link | Med | One query each for viewings and offers per deal (`IN` the link ids); Task 17 checks it on the scale seed |
 | Two new rules widen `getDashboardData` | Low | Each rule is one indexed query, skipped when off; checked in Task 17 |
 
+## Scale check (Task 17, FR-LST-08)
+
+`scripts/property-deals/scale.sql` (2026-12-01, local stack) uses the work-views volume (2,000
+properties with listings, 2,000 buyer/tenant deals with requirements, 5,000 inquiries, tasks) in a
+scratch agency. Through the module's RPCs it adds 2,040 viewings, 1,040 offers (142 with a
+deposit) and 1,000 mandates, plus one busy property that 41 deals view and make offers on. It is
+rolled back. It times the queries each screen makes, as the scratch manager with RLS on, 20 runs.
+
+| Screen | median | p95 | max | rows |
+|---|---|---|---|---|
+| Deal page: viewings (with attendees) and offers | 0.3 ms | 0.5 ms | 1.0 ms | 2 |
+| Property page (busy): viewings, offers with deals, mandates | 0.5 ms | 1.4 ms | 2.1 ms | 83 |
+| Exceptions: the two new sections | 1.5 ms | 1.6 ms | 1.8 ms | 178 |
+| Exceptions: every section | 5.8 ms | 6.8 ms | 6.9 ms | 2,010 |
+| `/lists` page: Огледи без обратна връзка | 76.9 ms | 78.4 ms | 80.2 ms | 20 |
+| `/lists` page: Оферти чакащи отговор | 86.7 ms | 92.2 ms | 94.6 ms | 20 |
+| `/lists` overview: counts of the 2 new lists | 162.9 ms | 170.2 ms | 177.5 ms | 2 |
+| `/lists` overview: counts of 10 lists, `new-matches` left out | 274.3 ms | 285.4 ms | 295.3 ms | 10 |
+| `/lists` overview: counts of all 11 lists | 1,140 ms | 1,157 ms | 1,161 ms | 11 |
+| Layout: the "На оглед" chip (every dashboard page) | 0.1 ms | 0.3 ms | 0.3 ms | 23 |
+
+The deal page, property page, Exceptions and both new list pages are well inside 300 ms. The full
+overview is over 1 s only because of `new-matches`: every scratch deal belongs to the one manager,
+so Mine equals Agency, which is AD-062's accepted exception (~1.1–1.4 s). Without it, the counts
+take 285 ms at p95. The two new lists add about 165 ms to the overview, each one aggregate over
+the agency's viewings or offers. These are database times only: PostgREST and rendering come on
+top. No new miss to raise.
+
 ## Open questions
 
 None blocking. Write the two founder-visible defaults into AD-073 and AD-075 so they can be

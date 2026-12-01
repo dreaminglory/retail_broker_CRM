@@ -502,11 +502,11 @@ Run it in `bg` and `en`, at 1280 and 390 px.
 - **Final sweep:** no hardcoded strings, no new `eslint-suppressions.json` entries.
 
 **Acceptance criteria:**
-- [ ] Domain model, BRD and SPEC.md match what was built
-- [ ] Scale numbers recorded and within budget
+- [x] Domain model, BRD and SPEC.md match what was built
+- [x] Scale numbers recorded and within budget
 
 **Verification:**
-- [ ] `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:db`, `npm run test:services`, `npm run test:e2e`
+- [x] `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:db`, `npm run test:services`, `npm run test:e2e`
 
 **Dependencies:** Task 16
 **Files likely touched:** `docs/domain-model.md`, `docs/BRD.md`, `SPEC.md`, `tasks/plan.md`

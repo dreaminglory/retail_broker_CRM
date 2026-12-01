@@ -192,7 +192,10 @@ run through `20261119000002`. `ui-bright` is Done (2026-11-27, `spec/ui-bright.m
 its migrations are `20261129000004` to `20261129000006`. The `/review` of Phases 1–2 and the
 founder look before Phase 2 are not ticked in its checklist; Phases 3–4 and 5–6 were reviewed.
 `spec/property-deals.md` approved (founder, 2026-11-30); plan approved the same day
-(`tasks/plan.md`, `tasks/todo.md`). Next: `/build` Task 1 on `feat/property-deals`.
+(`tasks/plan.md`, `tasks/todo.md`). All 17 tasks are built on `feat/property-deals` (2026-12-01);
+its migrations are `20261130000001` to `20261201000003`; scale check in `tasks/plan.md`. Next:
+the checklist's open `/review` and founder checkpoints, then `/review` of the whole branch and the
+module close (it stays In progress until then).
 
 ## 6. Pilot evidence
 
