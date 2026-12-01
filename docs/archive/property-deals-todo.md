@@ -194,7 +194,7 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
 ## Checkpoint: Viewings
 - [x] `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:db`, `npm run test:services`, `npm run test:e2e` pass
 - [x] `/review` of Tasks 1–6 (founder confirmed 2026-12-01; fixes in `980736d`)
-- [ ] Founder: schedule and complete a viewing on a phone at 390 px, read it back on the property
+- [x] Founder: schedule and complete a viewing on a phone at 390 px, read it back on the property (founder checked the UI, 2026-12-01)
 
 ## Phase 2: Offers
 
@@ -316,7 +316,7 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
 ## Checkpoint: Offers
 - [x] Full test suites pass (as in the Viewings checkpoint)
 - [x] `/review` of Tasks 7–10 (founder confirmed 2026-12-01; fixes in `d69c940`…`f3f5535`, `42e41f9`)
-- [ ] Founder: an offer chain with a counter, acceptance and a deposit
+- [x] Founder: an offer chain with a counter, acceptance and a deposit (founder checked the UI, 2026-12-01)
 
 ## Phase 3: Mandates
 
@@ -513,5 +513,5 @@ Run it in `bg` and `en`, at 1280 and 390 px.
 **Estimated scope:** S
 
 ## Checkpoint: Complete
-- [ ] All spec acceptance criteria AC-1…AC-12 met
-- [ ] `/review` of the whole branch; then the module close steps in `AGENTS.md` (Workflow 6)
+- [x] All spec acceptance criteria AC-1…AC-12 met (tests per AC in the `docs/BRD.md` rows; E2E `property-deals.spec.ts`)
+- [ ] `/review` of the whole branch; then the module close steps in `AGENTS.md` (Workflow 6) — not run: the founder closed the module without it (2026-12-01); the phase reviews are ticked above
