@@ -27,6 +27,8 @@ const defaults = () => [
   { key: 'deal_no_next_action', enabled: false, threshold: 0, severity: 'attention' },
   { key: 'deal_stale', enabled: true, threshold: 3, severity: 'attention' },
   { key: 'overdue_tasks', enabled: true, threshold: 0, severity: 'attention' },
+  { key: 'deposit_no_contract', enabled: true, threshold: 7, severity: 'critical' },
+  { key: 'mandate_expiring', enabled: true, threshold: 14, severity: 'attention' },
 ];
 
 beforeEach(() => {
@@ -36,12 +38,15 @@ beforeEach(() => {
 });
 
 describe('saveExceptionRulesAction (spec rules 19, 20, AD-070)', () => {
-  it('saves the five rules in the table\'s order, in the caller\'s name, and refreshes the pages that read them', async () => {
+  it('saves all the rules in the table\'s order, in the caller\'s name, and refreshes the pages that read them', async () => {
     expect(await saveExceptionRulesAction(defaults())).toEqual({ success: true, data: undefined });
 
     const [agencyId, userId, rules] = saveAll.mock.calls[0];
     expect([agencyId, userId]).toEqual(['agency-1', 'user-me']);
-    expect(rules.map((r: { key: string }) => r.key)).toEqual(['unassigned_inquiry', 'deal_no_next_action', 'deal_stale', 'overdue_tasks', 'owner_deactivated']);
+    expect(rules.map((r: { key: string }) => r.key)).toEqual([
+      'unassigned_inquiry', 'deal_no_next_action', 'deal_stale', 'overdue_tasks', 'owner_deactivated',
+      'mandate_expiring', 'deposit_no_contract',
+    ]);
     expect(revalidated).toEqual(expect.arrayContaining(['/exceptions', '/inquiries', '/settings/rules', '/today']));
   });
 

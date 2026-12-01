@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { OpportunityService } from "@/domain/opportunities/service";
 import { StageRepository } from "@/domain/stages/repository";
@@ -20,6 +20,10 @@ import { PropertyMatchesSection } from "@/components/domain/matching/property-ma
 import { MATCH_PREVIEW_SIZE } from "@/components/domain/matching/match-list-controls";
 import { DEAL_MATCH_KEYS, matchBaseParams, parseMatchView } from "@/components/domain/matching/match-params";
 import type { Locale } from "@/i18n/config";
+import { ViewingService } from "@/domain/viewings/service";
+import { OfferService } from "@/domain/offers/service";
+import { CONFIG_ROLES, hasRole } from "@/lib/roles";
+import type { DealViewingContext } from "@/components/domain/viewings/schedule-viewing-dialog";
 import { OpportunityDetailClient } from "./opportunity-detail-client";
 import { DEAL_TABS } from "./deal-tabs";
 import { parseChoice } from "@/lib/url-state";
@@ -38,11 +42,13 @@ export default async function OpportunityDetailPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  // The layout redirects too, but a page renders in parallel with it: a stale session lands here.
+  if (!user) redirect("/login");
 
   const { data: membership } = await supabase
     .from("agency_memberships")
     .select("agency_id, role")
-    .eq("user_id", user!.id)
+    .eq("user_id", user.id)
     .eq("status", "active")
     .single();
 
@@ -54,7 +60,7 @@ export default async function OpportunityDetailPage({
   const queue = parseQueueView(query, id);
   const queueListPromise = queue
     ? new SmartListService(supabase).resolve(
-        { userId: user!.id, agencyId, role: membership?.role ?? "" },
+        { userId: user.id, agencyId, role: membership?.role ?? "" },
         queue.listId,
         resolveListScope(membership?.role ?? "", queue.scope)
       )
@@ -71,7 +77,29 @@ export default async function OpportunityDetailPage({
   // requirement has no matches, so the database returns an empty page for it.
   const view = parseMatchView(query);
   const showMatches = hasRequirement && (opportunity.status === "active" || opportunity.status === "nurture");
-  const [stages, leadSources, contacts, tasks, timeline, brokers, settings, propertyLinks, requirement, matches, deactivatedOwners] = await Promise.all([
+  // Scheduling a viewing from the Имоти tab and the match rows (property-deals): an active buyer
+  // or tenant deal. The owners of every property shown there load in one query, as soon as the
+  // links and the matches are in, alongside the rest of the page.
+  const canScheduleViewing = hasRequirement && opportunity.status === "active";
+  const linksPromise = new OpportunityPropertyService(supabase).listForOpportunity(id, agencyId, locale);
+  const matchesPromise = showMatches
+    ? new MatchingService(supabase).forOpportunity(id, agencyId, locale, {
+        includeLinked: view.linked,
+        page: view.all ? view.page : 1,
+        pageSize: view.all ? undefined : MATCH_PREVIEW_SIZE,
+      })
+    : null;
+  const ownersPromise = canScheduleViewing
+    ? Promise.all([linksPromise, matchesPromise]).then(async ([links, found]) =>
+        (
+          await new ViewingService(supabase).attendeeOptions(agencyId, [], [
+            ...links.map((link) => link.property_id),
+            ...(found?.rows ?? []).map((match) => match.property_id),
+          ])
+        ).owners
+      )
+    : null;
+  const [stages, leadSources, contacts, tasks, timeline, brokers, settings, propertyLinks, requirement, matches, deactivatedOwners, viewings, owners, offers, subjectOffers] = await Promise.all([
     new StageRepository(supabase).findActive(agencyId),
     new LeadSourceRepository(supabase).findActive(agencyId),
     // Only the contacts this opportunity links to, with their methods for the call links
@@ -90,21 +118,37 @@ export default async function OpportunityDetailPage({
     new TimelineService(supabase).getOpportunityTimeline(id, agencyId),
     new MemberRepository(supabase).getActiveBrokers(agencyId),
     getAgencySettings(agencyId),
-    new OpportunityPropertyService(supabase).listForOpportunity(id, agencyId, locale),
+    linksPromise,
     // Seller and landlord deals have no requirement (rule 1).
     hasRequirement ? new RequirementService(supabase).getForOpportunity(id, agencyId, locale) : null,
-    showMatches
-      ? new MatchingService(supabase).forOpportunity(id, agencyId, locale, {
-          includeLinked: view.linked,
-          page: view.all ? view.page : 1,
-          pageSize: view.all ? undefined : MATCH_PREVIEW_SIZE,
-        })
-      : null,
+    matchesPromise,
     // An owner deactivated since still shows, labelled (spec data-history rule 13).
     new MemberRepository(supabase).getDeactivatedNames(agencyId, [opportunity.assigned_to]),
+    // The deal's viewings, one query, shown per linked property (property-deals).
+    hasRequirement ? new ViewingService(supabase).listForDeal(id, agencyId) : [],
+    ownersPromise,
+    // The deal's offers, one query, shown per linked property (property-deals, AD-074).
+    hasRequirement ? new OfferService(supabase).listForDeal(id, agencyId) : [],
+    // A seller or landlord deal shows its subject property's offers, read-only (FR-OFF-05).
+    hasRequirement
+      ? []
+      : linksPromise.then(async (links) => {
+          const subject = links.find((link) => link.relation === "subject");
+          return subject ? new OfferService(supabase).listForProperty(subject.property_id, agencyId) : [];
+        }),
   ]);
 
   const baseParams = matchBaseParams(query, DEAL_MATCH_KEYS, view, matches?.page ?? 1);
+
+  const viewing: DealViewingContext | undefined = owners
+    ? {
+        deal: { id: opportunity.id, title: opportunity.title },
+        brokers,
+        defaultBrokerId: user?.id ?? null,
+        clients: contacts.map((contact) => ({ contact_id: contact.id, name: contact.display_name ?? "" })),
+        owners,
+      }
+    : undefined;
 
   const queueList = await queueListPromise;
   const queueListName =
@@ -137,6 +181,11 @@ export default async function OpportunityDetailPage({
           currentUserId={user?.id}
           timeZone={settings.timezone}
           propertyLinks={propertyLinks}
+          viewing={viewing}
+          viewings={viewings}
+          offers={offers}
+          subjectOffers={subjectOffers}
+          canCorrectDeposit={hasRole(membership?.role, CONFIG_ROLES)}
           requirement={requirement}
           initialTab={parseChoice(query.tab, DEAL_TABS, "path")}
           matchesSection={
@@ -148,6 +197,7 @@ export default async function OpportunityDetailPage({
                 matches={matches}
                 view={view}
                 baseParams={baseParams}
+                viewing={viewing}
               />
             ) : null
           }

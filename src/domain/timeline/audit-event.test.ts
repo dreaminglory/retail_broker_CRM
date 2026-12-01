@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditLogEntry } from '@/domain/audit/types';
-import { describeAudit } from './audit-event';
+import { describeAudit, hiddenOnTimeline, taskHiddenOnTimeline } from './audit-event';
 
 function row(values: Partial<AuditLogEntry>): AuditLogEntry {
   return {
@@ -386,5 +386,236 @@ describe('describeAudit: assignment names and reason (AD-068)', () => {
     );
 
     expect(event).toEqual({ kind: 'assignment', from: 'Ana Petrova', to: 'Boris Ivanov', reason: 'member_deactivated' });
+  });
+});
+
+describe('hiddenOnTimeline (property-deals, AD-073)', () => {
+  it("hides the backfill's created row of a migrated viewing: the task is already in the history", () => {
+    expect(hiddenOnTimeline(row({ entity_type: 'viewing', action: 'created', metadata: { migrated: true } }))).toBe(true);
+  });
+
+  it('keeps a scheduled viewing and every other row', () => {
+    expect(hiddenOnTimeline(row({ entity_type: 'viewing', action: 'created', metadata: { migrated: false } }))).toBe(false);
+    expect(hiddenOnTimeline(row({ entity_type: 'viewing', action: 'status_change', metadata: { migrated: true } }))).toBe(false);
+    expect(hiddenOnTimeline(row({ entity_type: 'opportunity', action: 'created' }))).toBe(false);
+  });
+});
+
+describe('describeAudit on viewing rows (property-deals, AD-073)', () => {
+  const meta = { opportunity_id: 'o1', property_id: 'p1', property_code: 1042, scheduled_at: '2026-12-01T09:00:00+00:00', migrated: false };
+
+  it('reads a new viewing as scheduled, with the property and the time', () => {
+    expect(describeAudit(row({ entity_type: 'viewing', action: 'created', new_value: 'scheduled', metadata: meta }))).toEqual({
+      kind: 'viewing',
+      event: 'scheduled',
+      propertyId: 'p1',
+      code: 1042,
+      at: '2026-12-01T09:00:00+00:00',
+      interest: null,
+      feedback: null,
+      reason: null,
+      to: null,
+    });
+  });
+
+  it('reads a moved viewing with its new time', () => {
+    const event = describeAudit(
+      row({ entity_type: 'viewing', action: 'field_change', field_name: 'scheduled_at', new_value: '2026-12-01 12:00:00+00', metadata: meta }),
+    );
+    expect(event).toMatchObject({ kind: 'viewing', event: 'rescheduled', at: '2026-12-01 12:00:00+00' });
+  });
+
+  it('reads a done viewing with its interest and the quote', () => {
+    const event = describeAudit(
+      row({
+        entity_type: 'viewing',
+        action: 'status_change',
+        field_name: 'status',
+        old_value: 'scheduled',
+        new_value: 'done',
+        metadata: { ...meta, interest: 'high', feedback: 'Харесва му, иска паркомясто' },
+      }),
+    );
+    expect(event).toMatchObject({ kind: 'viewing', event: 'done', interest: 'high', feedback: 'Харесва му, иска паркомясто' });
+  });
+
+  it('reads a no-show and a cancellation with its reason', () => {
+    const status = (to: string, extra = {}) =>
+      describeAudit(row({ entity_type: 'viewing', action: 'status_change', field_name: 'status', old_value: 'scheduled', new_value: to, metadata: { ...meta, ...extra } }));
+    expect(status('no_show')).toMatchObject({ kind: 'viewing', event: 'noShow' });
+    expect(status('cancelled', { cancel_reason: 'Болен' })).toMatchObject({ kind: 'viewing', event: 'cancelled', reason: 'Болен' });
+  });
+
+  it('reads a reassigned viewing with the new broker, not as a deal assignment', () => {
+    const event = describeAudit(
+      row({ entity_type: 'viewing', action: 'assignment_change', field_name: 'assigned_to', metadata: { ...meta, new_name: 'Мария', new_email: 'm@x.bg' } }),
+    );
+    expect(event).toMatchObject({ kind: 'viewing', event: 'reassigned', to: 'Мария' });
+  });
+});
+
+describe('taskHiddenOnTimeline (property-deals, AD-073)', () => {
+  it("hides a task its viewing stands for: the viewing's rows tell the story", () => {
+    expect(taskHiddenOnTimeline({ viewing: { id: 'v', migrated: false } })).toBe(true);
+    expect(taskHiddenOnTimeline({ viewing: [{ id: 'v', migrated: false }] })).toBe(true);
+  });
+
+  it('keeps a task without a viewing, and the task of a migrated one (its viewing rows are hidden)', () => {
+    expect(taskHiddenOnTimeline({ viewing: null })).toBe(false);
+    expect(taskHiddenOnTimeline({ viewing: [] })).toBe(false);
+    expect(taskHiddenOnTimeline({})).toBe(false);
+    expect(taskHiddenOnTimeline({ viewing: [{ id: 'v', migrated: true }] })).toBe(false);
+  });
+});
+
+describe('describeAudit on offer rows (property-deals, AD-074)', () => {
+  const meta = {
+    opportunity_id: 'deal-1',
+    property_id: 'prop-1',
+    property_code: 1042,
+    offer_type: 'sale',
+    side: 'client',
+    amount: 228000,
+  };
+  const offer = { kind: 'offer', propertyId: 'prop-1', code: 1042, offerType: 'sale', side: 'client', amount: 228000 };
+
+  it('reads a first offer as made, with the side and the amount', () => {
+    expect(describeAudit(row({ entity_type: 'offer', action: 'created', new_value: 'pending', metadata: meta }))).toEqual({
+      ...offer,
+      event: 'made',
+    });
+  });
+
+  it('reads an offer that answers another as a counter-offer', () => {
+    expect(
+      describeAudit(row({ entity_type: 'offer', action: 'created', new_value: 'pending', metadata: { ...meta, side: 'owner', parent_id: 'o1' } })),
+    ).toEqual({ ...offer, side: 'owner', event: 'countered' });
+  });
+
+  it('reads the decisions, keeping the amount of the decided offer', () => {
+    for (const [status, event] of [
+      ['accepted', 'accepted'],
+      ['rejected', 'rejected'],
+      ['withdrawn', 'withdrawn'],
+    ]) {
+      expect(
+        describeAudit(row({ entity_type: 'offer', action: 'status_change', field_name: 'status', old_value: 'pending', new_value: status, metadata: meta })),
+      ).toEqual({ ...offer, event });
+    }
+  });
+
+  it('reads a numeric amount stored as text', () => {
+    expect(describeAudit(row({ entity_type: 'offer', action: 'created', metadata: { ...meta, amount: '650.50' } }))).toMatchObject({ amount: 650.5 });
+  });
+
+  it("hides the parent's countered row: the counter's own row tells it, so the event shows once", () => {
+    expect(
+      hiddenOnTimeline(row({ entity_type: 'offer', action: 'status_change', field_name: 'status', new_value: 'countered', metadata: meta })),
+    ).toBe(true);
+    expect(hiddenOnTimeline(row({ entity_type: 'offer', action: 'created', metadata: { ...meta, parent_id: 'o1' } }))).toBe(false);
+    expect(hiddenOnTimeline(row({ entity_type: 'offer', action: 'status_change', new_value: 'accepted', metadata: meta }))).toBe(false);
+  });
+});
+
+describe('describeAudit on deposit rows (property-deals, AD-074)', () => {
+  const meta = { opportunity_id: 'deal-1', property_id: 'prop-1', property_code: 1042, offer_type: 'sale', side: 'client', amount: 228000 };
+
+  it('reads a first deposit with its amount, paid date and contract date', () => {
+    expect(
+      describeAudit(
+        row({
+          entity_type: 'offer',
+          action: 'field_change',
+          field_name: 'deposit',
+          new_value: '5000.00',
+          metadata: { ...meta, deposit_amount: 5000, deposit_paid_on: '2026-11-28', first: true },
+        }),
+      ),
+    ).toEqual({
+      kind: 'offerDeposit',
+      event: 'recorded',
+      propertyId: 'prop-1',
+      code: 1042,
+      depositAmount: 5000,
+      paidOn: '2026-11-28',
+      contractOn: null,
+    });
+  });
+
+  it('reads a later save as a change (the contract date added, or a correction)', () => {
+    expect(
+      describeAudit(
+        row({
+          entity_type: 'offer',
+          action: 'field_change',
+          field_name: 'deposit',
+          metadata: { ...meta, deposit_amount: '5000.00', deposit_paid_on: '2026-11-28', preliminary_contract_on: '2026-12-15', first: false },
+        }),
+      ),
+    ).toMatchObject({ kind: 'offerDeposit', event: 'changed', depositAmount: 5000, contractOn: '2026-12-15' });
+  });
+});
+
+describe('describeAudit on mandate rows (property-deals, AD-075)', () => {
+  const meta = {
+    listing_id: 'l-1',
+    property_id: 'prop-1',
+    property_code: 1042,
+    offer_type: 'sale',
+    kind: 'exclusive',
+    starts_on: '2026-09-01',
+    expires_on: '2027-02-20',
+  };
+  const mandate = { kind: 'mandate', mandateKind: 'exclusive', offerType: 'sale', startsOn: '2026-09-01', expiresOn: '2027-02-20' };
+
+  it('reads a new mandate as added, and one that renews another as renewed', () => {
+    expect(describeAudit(row({ entity_type: 'mandate', action: 'created', new_value: 'exclusive', metadata: meta }))).toEqual({
+      ...mandate,
+      event: 'added',
+    });
+    expect(
+      describeAudit(row({ entity_type: 'mandate', action: 'created', new_value: 'exclusive', metadata: { ...meta, renews: 'm-0' } })),
+    ).toEqual({ ...mandate, event: 'renewed' });
+  });
+
+  it('reads a moved expiry with the new date, and other term changes as changed', () => {
+    expect(
+      describeAudit(
+        row({ entity_type: 'mandate', action: 'field_change', field_name: 'expires_on', old_value: '2027-02-20', new_value: '2027-03-31', metadata: { ...meta, expires_on: '2027-03-31' } }),
+      ),
+    ).toEqual({ ...mandate, expiresOn: '2027-03-31', event: 'expiryMoved' });
+    expect(
+      describeAudit(
+        row({ entity_type: 'mandate', action: 'field_change', field_name: 'terms', metadata: { ...meta, changes: { notes: { old: null, new: 'Ключ' } } } }),
+      ),
+    ).toEqual({ ...mandate, event: 'changed' });
+    // One edit of several terms that include the expiry is one row named for the expiry.
+    expect(
+      describeAudit(
+        row({
+          entity_type: 'mandate',
+          action: 'field_change',
+          field_name: 'expires_on',
+          old_value: '2027-02-20',
+          new_value: '2027-03-31',
+          metadata: { ...meta, expires_on: '2027-03-31', changes: { expires_on: { old: '2027-02-20', new: '2027-03-31' }, notes: { old: null, new: 'Ключ' } } },
+        }),
+      ),
+    ).toEqual({ ...mandate, expiresOn: '2027-03-31', event: 'expiryMoved' });
+  });
+
+  it('reads an end by hand and by the listing closing', () => {
+    const ended = (reason: string) =>
+      describeAudit(row({ entity_type: 'mandate', action: 'status_change', field_name: 'status', old_value: 'open', new_value: 'ended', metadata: { ...meta, reason } }));
+    expect(ended('ended')).toEqual({ ...mandate, event: 'ended' });
+    expect(ended('listing_closed')).toEqual({ ...mandate, event: 'listingClosed' });
+  });
+
+  it("hides a renewed mandate's end: the renewal's own row tells it", () => {
+    const end = (reason: string) =>
+      row({ entity_type: 'mandate', action: 'status_change', field_name: 'status', new_value: 'ended', metadata: { ...meta, reason } });
+    expect(hiddenOnTimeline(end('renewed'))).toBe(true);
+    expect(hiddenOnTimeline(end('ended'))).toBe(false);
+    expect(hiddenOnTimeline(row({ entity_type: 'mandate', action: 'created', metadata: meta }))).toBe(false);
   });
 });

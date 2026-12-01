@@ -1,3 +1,4 @@
+import { isOpenListing } from '@/domain/listings/validation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Locale } from '@/i18n/config';
 import { DomainError } from '@/lib/errors';
@@ -40,8 +41,11 @@ export class OpportunityPropertyService {
     const settlementName = new Map(settlements.map((settlement) => [settlement.id, settlement.name]));
     const areaName = new Map(areas.map((area) => [area.id, area.name]));
 
-    return rows.map(({ property: { settlement_id, area_id, ...property }, ...link }) => ({
+    return rows.map(({ property: { settlement_id, area_id, listings, ...property }, ...link }) => ({
       ...link,
+      open_listings: (listings ?? [])
+        .filter((listing) => isOpenListing(listing.status))
+        .map((listing) => ({ offer_type: listing.offer_type, price: Number(listing.price) })),
       property: {
         ...property,
         settlement_name: settlementName.get(settlement_id) ?? '',

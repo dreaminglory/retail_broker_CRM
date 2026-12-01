@@ -8,19 +8,24 @@ import type { OpportunityType } from "@/domain/opportunities/types";
 import { AddCandidateButton } from "./add-candidate-button";
 import { MatchChips } from "./match-chips";
 import { NotSuitableDialog } from "./not-suitable-dialog";
+import { ScheduleViewingOnDeal, type DealViewingContext } from "@/components/domain/viewings/schedule-viewing-dialog";
 
 type MatchRowProps = {
   opportunityId: string;
   match: PropertyMatch;
   opportunityType: OpportunityType;
+  /** "Насрочи оглед" on the row (property-deals); absent on a closed deal. */
+  viewing?: DealViewingContext;
 };
 
 /** One property that fits the deal: what it is, what it costs, how well it fits and why. */
-export function MatchRow({ opportunityId, match, opportunityType }: MatchRowProps) {
+export function MatchRow({ opportunityId, match, opportunityType, viewing }: MatchRowProps) {
   const t = useTranslations("matching");
   const enums = useTranslations("Enums");
   const format = useFormatter();
   const code = propertyCode(match);
+  // A rejected match keeps no actions (matching); any other can get a viewing (property-deals).
+  const canSchedule = !!viewing && match.link_status !== "rejected";
   const isPlot = match.property_type === "plot";
   const size = isPlot ? match.plot_m2 : match.area_m2;
   const location = [match.area_name, match.settlement_name].filter(Boolean).join(", ");
@@ -55,15 +60,27 @@ export function MatchRow({ opportunityId, match, opportunityType }: MatchRowProp
       </div>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <MatchChips chips={toChips(match.criteria, opportunityType)} />
-        {!match.link_status && (
-          <div className="flex items-center gap-1">
-            <NotSuitableDialog opportunityId={opportunityId} propertyId={match.property_id} code={code} />
-            <AddCandidateButton
-              opportunityId={opportunityId}
-              propertyId={match.property_id}
-              label={t("addCandidate")}
-              ariaLabel={t("addCandidateFor", { code })}
-            />
+        {(!match.link_status || canSchedule) && (
+          <div className="flex flex-wrap items-center gap-1">
+            {viewing && canSchedule && (
+              <ScheduleViewingOnDeal
+                context={viewing}
+                property={{
+                  id: match.property_id,
+                  code,
+                  label: [code, propertyHeadline(enums, { type: match.property_type, rooms: match.rooms }), location].filter(Boolean).join(" · "),
+                }}
+              />
+            )}
+            {!match.link_status && <NotSuitableDialog opportunityId={opportunityId} propertyId={match.property_id} code={code} />}
+            {!match.link_status && (
+              <AddCandidateButton
+                opportunityId={opportunityId}
+                propertyId={match.property_id}
+                label={t("addCandidate")}
+                ariaLabel={t("addCandidateFor", { code })}
+              />
+            )}
           </div>
         )}
       </div>

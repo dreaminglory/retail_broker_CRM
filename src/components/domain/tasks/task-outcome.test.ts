@@ -17,3 +17,11 @@ describe('translateOutcome (phone-loop, Phase 1 review)', () => {
     expect(translateOutcome('phoneLoop.sheet.save', lookup(en))).toBe('phoneLoop.sheet.save');
   });
 });
+
+describe('translateOutcome (property-deals, AD-073)', () => {
+  it('translates the outcomes the viewing RPCs write', () => {
+    expect(translateOutcome('viewings.outcome.done', lookup(en))).toBe('Viewing done');
+    expect(translateOutcome('viewings.outcome.noShow', lookup(bg))).toBe('Клиентът не дойде на огледа');
+    expect(translateOutcome('viewings.outcome.cancelled', lookup(en))).toBe('Viewing cancelled');
+  });
+});

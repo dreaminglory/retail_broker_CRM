@@ -71,6 +71,22 @@ export const BUILT_IN_LISTS: readonly BuiltInList[] = [
     filter: { status: ['active', 'nurture'], type: ['buyer', 'tenant'], has_new_matches: true, sort: 'last_touch_asc' },
   },
   {
+    // property-deals FR-VIE-05: a viewing past its time still `scheduled`, oldest viewing first.
+    id: 'viewings-no-feedback',
+    entity: 'opportunity',
+    scope: 'mine',
+    nameKey: 'smartLists.builtIn.viewingsNoFeedback',
+    filter: { status: ['active'], viewing_feedback_due: true, sort: 'viewing_due_asc' },
+  },
+  {
+    // property-deals FR-OFF-06: a `pending` offer, oldest offer first.
+    id: 'offers-pending',
+    entity: 'opportunity',
+    scope: 'mine',
+    nameKey: 'smartLists.builtIn.offersPending',
+    filter: { status: ['active'], offer_pending: true, sort: 'offer_pending_asc' },
+  },
+  {
     id: 'unassigned-deals',
     entity: 'opportunity',
     scope: 'agency-only',

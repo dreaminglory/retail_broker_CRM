@@ -60,6 +60,9 @@ export interface Task {
   /** The viewing's property, when the list query embeds it. */
   property?: TaskProperty | null;
 
+  /** In task lists: the task's viewing, or null (AD-073). A task with one completes through it. */
+  viewing?: { id: string; status: 'scheduled' | 'done' | 'cancelled' | 'no_show' } | null;
+
   /** Today only: the phone a call task offers to call (spec phone-loop rule 1). */
   call_phone?: TaskCallPhone | null;
 

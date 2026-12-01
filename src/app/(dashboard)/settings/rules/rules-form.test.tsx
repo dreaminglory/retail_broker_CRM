@@ -25,7 +25,10 @@ describe('RulesForm (spec rule 19, settings-rules.png)', () => {
     const html = render(<RulesForm rules={defaults} lastChange={null} />);
     const ids = [...html.matchAll(/<li id="([a-z_]+)"/g)].map((m) => m[1]);
 
-    expect(ids).toEqual(['unassigned_inquiry', 'deal_no_next_action', 'deal_stale', 'overdue_tasks', 'owner_deactivated']);
+    expect(ids).toEqual([
+      'unassigned_inquiry', 'deal_no_next_action', 'deal_stale', 'overdue_tasks', 'owner_deactivated',
+      'mandate_expiring', 'deposit_no_contract',
+    ]);
   });
 
   it('shows thresholds with their units, "At once" at 0 and for a rule without a threshold', () => {

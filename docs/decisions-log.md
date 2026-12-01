@@ -767,6 +767,74 @@ managers ask to snooze inquiries or tasks.
 masks, tiny calendar), and brokers mostly book "tomorrow at 10", which now takes two clicks.
 **Revisit if:** brokers need slots outside 07:00–21:00 often, or a range picker is needed.
 
+### AD-073: A viewing is a record with exactly one task
+**Accepted** (founder decision 1, `spec/property-deals.md`, 2026-11-30; plan answers 1 and 2).
+- `viewings` (deal, property, time, duration 15–240, broker, status `scheduled | done |
+  cancelled | no_show`, interest `high | medium | low | none`, feedback ≤ 2,000) with
+  `viewing_attendees` (a contact or a member, never both). `task_id` is unique and points to its
+  `viewing` task; deleting the task deletes the viewing (owner/manager only, T2).
+- **Writes go through `SECURITY INVOKER` RPCs** that update both rows in one transaction:
+  `schedule_viewing` (viewing, attendees, task, and the candidate link when missing),
+  `complete_viewing` (viewing first, then the task, with an i18n outcome key) and `cancel_viewing`.
+- **One sync trigger, task → viewing** (`sync_viewing_from_task`): a changed `due_at` or
+  `assigned_to` moves the viewing, a cancelled task cancels it, and a plain completion of a task
+  whose viewing is still `scheduled` is refused (`errors.viewing.complete_through_viewing`). Guarded
+  with `IS DISTINCT FROM`; no trigger the other way.
+- **L13 moves to the viewing:** `done` sets the link `candidate → viewed`, never backwards;
+  `no_show` and `cancelled` don't. `mark_property_viewed` stays for tasks without a viewing and
+  returns early when the task has one.
+- **Migrated rows** (`migrated = true`, from viewing tasks before the module) may have `interest`
+  NULL when `done`; new ones may not.
+- **Defaults the founder can change:** duration 45 minutes; the optional follow-up task
+  "Обратна връзка след оглед" at the next agency day 10:00, created after completion through
+  `TaskService.create` (soft, AD-014).
+- Adds invariants V1–V6 (`docs/domain-model.md` §5).
+**Why:** viewings must be counted per property and broker, with attendees and interest
+(`manager-insight`), which a task's free-text outcome can't give; the task keeps Today,
+`next_action_at` (O3) and the digest unchanged.
+**Revisit if:** brokers need several properties in one viewing (spec A1).
+
+### AD-074: Offers on the candidate link, with the deposit on the accepted sale offer
+**Accepted** (founder decision 3, `spec/property-deals.md`, 2026-11-30).
+- `offers` sit on a buyer or tenant deal's candidate link, with the open listing whose
+  `offer_type` fits the deal (buyer → sale, tenant → rent), `side` `client | owner`, `amount`
+  (EUR, `numeric(12,2)`, > 0, AD-037), optional `valid_until`, conditions ≤ 1,000.
+- **One `pending` offer per link** (partial unique). A counter-offer is a new row with
+  `parent_id`, on the opposite side; making it sets the parent `countered` in the same RPC.
+  Status moves only from `pending`; decided offers are read-only (trigger).
+- **The first offer** moves the link `candidate | viewed → offered`; **an accepted offer** sets it
+  `selected` under a lock on the deal, refused when another link is already `selected` (L7).
+  Accepting never moves the stage or closes the deal (spec A5).
+- **Deposit:** `deposit_amount`, `deposit_paid_on`, `preliminary_contract_on` only on an accepted
+  offer on a `sale` listing; each set once by a member, correctable by owner/manager. Recording
+  the deposit sets an `active` listing `reserved`. No deposit table (one payment).
+- Expiry ("Изтекла") is computed on read from `valid_until`, never stored as a status.
+- Adds invariants F1–F6 (`docs/domain-model.md` §5).
+**Why:** offers and the deposit live in notes today; nobody sees what waits for an answer or
+whether the preliminary contract followed the deposit.
+**Revisit if:** agencies need partial or refunded deposits, or offers between agencies.
+
+### AD-075: Mandates on listings, with an expiry reminder task
+**Accepted** (founder decisions 2 and 4, `spec/property-deals.md`, 2026-11-30).
+- `mandates` sit on a listing (sale and rent each have their own): `kind` `exclusive |
+  non_exclusive`, `starts_on`, `expires_on` (required for exclusive, after `starts_on`),
+  `signed_with` (an open party of the property), notes ≤ 500, `ended_on`.
+- **One open mandate per listing** (partial unique where `ended_on IS NULL`). Renewal ends the
+  current row and inserts a new one, so the history stays. A listing becoming `closed` or
+  `withdrawn` ends its open mandate (trigger).
+- **The reminder** is one pending `follow_up` task with `tasks.mandate_id`, for the property's
+  responsible broker, on the property's open subject deal when there is one. Default (founder
+  can change): due **14 days before `expires_on` at 10:00** agency time, or tomorrow 10:00 when
+  that has passed. Moving the expiry moves it; ending the mandate cancels it
+  (`mandates.outcome.reminderCancelled`).
+- The `mandate_expiring` exception rule covers exclusive mandates only; non-exclusive ones still
+  get the reminder task.
+- Adds invariants D1–D5 (`docs/domain-model.md` §5).
+**Why:** an exclusive contract that lapses silently loses the listing; one contract per listing
+matches how agencies sign.
+**Revisit if:** brokers ask for a lead time other than 14 days (spec A4), or for commission on
+the mandate (non-goal).
+
 ---
 
 ## Retired

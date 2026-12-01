@@ -156,6 +156,8 @@ active opportunity has an owner, a next action and a complete history.
 | FR-MGR-06 | ✅ A by-broker panel counts open items per member, "Без отговорник" last, and filters the page to one (`?broker=`) (module `work-views`) |
 | FR-MGR-07 | ✅ Owners and managers switch each rule on or off and set its threshold and severity on `/settings/rules`; "Owner deactivated" is always on (module `work-views`, AD-070) |
 | FR-MGR-08 | ✅ A deal item can be snoozed until a date up to 31 days ahead with a reason; it stays on the broker's Today, shows under "Отложени" and returns by itself or with "Върни сега" (module `work-views`, AD-071) |
+| FR-MGR-09 | ✅ Exceptions shows open exclusive mandates expiring within N days (default 14, 1–60, attention), on the property's broker; not snoozable (module `property-deals`). `property-deal-rules.test.ts`, `property-deal-rules.integration.test.ts`, `view.test.ts` |
+| FR-MGR-10 | ✅ Exceptions shows deposits paid N or more days ago with no preliminary contract (default 7, 1–60, critical), on the deal's owner; not snoozable (module `property-deals`). `property-deal-rules.test.ts`, `property-deal-rules.integration.test.ts`, E2E `property-deals.spec.ts` |
 
 ### FR-ACT: Notes and timeline (Sprint 3)
 
@@ -347,6 +349,36 @@ active opportunity has an owner, a next action and a complete history.
 | FR-COM-03 | ✅ "No answer" prefills the outcome and offers a retry (in 1 h, today 18:00 before 17:00 agency time, tomorrow 09:00, none); the retry is a pending call on Today. AC-2: `post-call-state.test.ts`, `calls/service.integration.test.ts`, E2E |
 | FR-COM-04 | ✅ An inquiry records its first contact time once (`contacted_at`, by trigger: first logged call, "Mark contacted" or conversion); the card shows "Contacted after …", the last call and a pending retry; an inquiry's calls follow it to the deal on conversion or join and appear on the deal timeline with their channel. AC-3, AC-4, AC-6, AC-9: `106-phone-loop.sql`, `call-summary.test.ts`, `inquiry-call-line.test.tsx`, `timeline-entry.test.tsx`, E2E |
 | FR-COM-05 | ✅ "Log call" by hand (inquiry card menu, opportunity and contact page headers) with a channel picker, for inbound calls and calls made outside the app; on a contact page the call goes on its one active deal, or a picker when it has several. AC-7 (another agency's inquiry refused): `106-phone-loop.sql`, `calls/service.integration.test.ts`; `call-targets.test.ts`, `post-call-sheet.test.tsx` |
+
+### FR-VIE: Viewings (module `property-deals`)
+
+| ID | Requirement |
+|----|------------|
+| FR-VIE-01 | ✅ A viewing of a buyer or tenant deal's property is scheduled from the deal or the property with attendees (the client by default, the owner, other contacts, members) and exactly one viewing task, which drives its time and broker; scheduling adds the missing candidate link (AD-073). AC-1: `111-viewings.sql`, `viewings/service.integration.test.ts`, `attendees.test.ts`, E2E `properties.spec.ts`, `property-deals.spec.ts` |
+| FR-VIE-02 | ✅ A viewing is completed with interest (required) and feedback, marked no-show, or cancelled; a scheduled viewing's task never completes plainly, and a closed viewing is read-only. AC-2: `111-viewings.sql`, `viewings/validation.test.ts`, `tasks/viewing.integration.test.ts`, `viewing-task.test.ts`, E2E |
+| FR-VIE-03 | ✅ A done viewing marks the link `viewed` (L13) and proposes a follow-up task, by default the next agency day at 10:00. AC-3: `viewings/follow-up.test.ts`, `opportunity-properties/viewed.test.ts`, `viewings/service.integration.test.ts`, E2E |
+| FR-VIE-04 | ✅ Viewing tasks from before the module are viewing records (`migrated`), created once; a task without a property or a due date stays a plain task. AC-4: `111-viewings.sql` (`backfill_viewings_from_tasks`) |
+| FR-VIE-05 | ✅ The built-in Smart List "Огледи без обратна връзка" lists scheduled viewings whose time has passed. AC-9: `114-smart-list-property-deals.sql`, `smart-lists/built-in.test.ts`, `url-filter.test.ts` |
+
+### FR-OFF: Offers and deposit (module `property-deals`)
+
+| ID | Requirement |
+|----|------------|
+| FR-OFF-01 | ✅ Offers and counter-offers on a buyer or tenant deal's property: the client's first, then alternating; one pending offer per link; a decided offer is read-only (AD-074). AC-5: `112-offers.sql`, `offers/service.integration.test.ts`, `offers/chain.test.ts`, E2E `property-deals.spec.ts` |
+| FR-OFF-02 | ✅ The first offer moves the link `candidate \| viewed → offered`, never backwards. `112-offers.sql`, `offers/service.integration.test.ts` |
+| FR-OFF-03 | ✅ Accepting an offer selects the property for the deal, and is refused while another property is selected; the deal's stage and status don't move. `112-offers.sql`, `offers/service.integration.test.ts`, E2E |
+| FR-OFF-04 | ✅ An accepted sale offer records the deposit (amount and paid date) and later the preliminary contract date; a broker sets each once, an owner or manager corrects it; the deposit reserves the listing. AC-6: `112-offers.sql`, `offers/validation.test.ts`, `offers/service.integration.test.ts`, E2E |
+| FR-OFF-05 | ✅ Offers show on the buyer deal, the seller's deal, the property and both timelines. `offers/repository.test.ts`, `timeline-entry.test.tsx`, `timeline/property.integration.test.ts` |
+| FR-OFF-06 | ✅ The built-in Smart List "Оферти чакащи отговор" lists pending offers, oldest first. AC-9: `114-smart-list-property-deals.sql`, `smart-lists/built-in.test.ts` |
+
+### FR-MAN: Mandates (module `property-deals`)
+
+| ID | Requirement |
+|----|------------|
+| FR-MAN-01 | ✅ A listing has at most one open exclusive or non-exclusive mandate, with a start, an expiry (required when exclusive) and who signed it (AD-075). AC-7: `113-mandates.sql`, `mandates/validation.test.ts`, `mandates/service.integration.test.ts`, E2E `property-deals.spec.ts` |
+| FR-MAN-02 | ✅ Renewing ends the open mandate today and adds a new one, so the history stays; closing or withdrawing the listing ends it. `113-mandates.sql`, `mandates/summary.test.ts` |
+| FR-MAN-03 | ✅ The property's responsible broker gets one reminder task 14 days before expiry at 10:00 agency time; a new expiry moves it and ending the mandate cancels it. AC-8: `113-mandates.sql`, `mandates/service.integration.test.ts` |
+| FR-MAN-04 | ✅ The property header shows its open mandate ("ексклузивен до 20 февруари"); the Договор section lists current and past mandates. `mandate-chip.test.tsx`, E2E |
 
 ## 4. Non-functional requirements
 

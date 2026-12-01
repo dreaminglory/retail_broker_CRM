@@ -56,23 +56,23 @@ beforeEach(() => {
 });
 
 describe('overview', () => {
-  it('a broker gets seven lists on mine, without the unassigned ones, even when asking for agency', async () => {
+  it('a broker gets nine lists on mine, without the unassigned ones, even when asking for agency', async () => {
     const overview = await service.overview(broker, 'agency');
 
     expect(overview.scope).toBe('mine');
     expect(overview.canSwitchScope).toBe(false);
     expect(overview.builtIn.map((b) => b.list.id)).not.toContain('unassigned-deals');
-    expect(overview.builtIn).toHaveLength(7);
+    expect(overview.builtIn).toHaveLength(9);
     const sent = repo.counts.mock.calls[0][0] as { key: string; filter: { assigned_to?: string } }[];
     expect(sent.every((item) => item.filter.assigned_to === 'me')).toBe(true);
   });
 
-  it('a manager gets nine lists and the agency scope drops assigned_to except on unassigned lists', async () => {
+  it('a manager gets eleven lists and the agency scope drops assigned_to except on unassigned lists', async () => {
     const overview = await service.overview(manager, 'agency');
 
     expect(overview.scope).toBe('agency');
     expect(overview.canSwitchScope).toBe(true);
-    expect(overview.builtIn).toHaveLength(9);
+    expect(overview.builtIn).toHaveLength(11);
     const sent = repo.counts.mock.calls[0][0] as { key: string; filter: { assigned_to?: string } }[];
     const assigned = Object.fromEntries(sent.map((s) => [s.key, s.filter.assigned_to]));
     expect(assigned['overdue']).toBeUndefined();
@@ -116,7 +116,7 @@ describe('overview', () => {
     const overview = await service.overview(manager, 'agency');
 
     expect(repo.counts).toHaveBeenCalledTimes(2);
-    expect(repo.counts.mock.calls.map((c) => (c[0] as unknown[]).length)).toEqual([100, 29]);
+    expect(repo.counts.mock.calls.map((c) => (c[0] as unknown[]).length)).toEqual([100, 31]);
     expect(overview.saved.every((s) => typeof s.count === 'number')).toBe(true);
   });
 

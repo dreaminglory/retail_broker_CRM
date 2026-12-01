@@ -43,7 +43,11 @@ export interface AtRiskOpportunity {
  * The row a write guarded by `status = 'pending'` returned. No row means someone
  * completed or cancelled the task after the service checked it.
  */
-function pendingWriteResult(data: unknown, error: { message: string } | null, verb: string): Task {
+/** An i18n key a task trigger raises: `properties.errors.archived`, `errors.viewing.task_locked` (AD-073). */
+const TRIGGER_KEY = /^([a-z]+\.errors|errors)(\.[a-z_]+)+$/i;
+
+function pendingWriteResult(data: unknown, error: { code?: string; message: string } | null, verb: string): Task {
+  if (error?.code === 'P0001' && TRIGGER_KEY.test(error.message)) throw new DomainError(error.message);
   if (error) throw new DomainError('errors.saveFailed', `Failed to ${verb} task: ${error.message}`);
   if (!data) throw new DomainError('errors.task_not_pending');
   return data as Task;
@@ -51,6 +55,15 @@ function pendingWriteResult(data: unknown, error: { message: string } | null, ve
 
 /** The viewing's property, embedded in task lists (spec: properties). */
 const PROPERTY_EMBED = 'property:properties!fk_tasks_property(id, code, address)';
+
+/** The task's viewing, if it has one (AD-073): such a task completes through the viewing. */
+const VIEWING_EMBED = 'viewing:viewings!fk_viewings_task(id, status)';
+
+/** PostgREST returns the reverse embed as a list (the FK isn't the unique key); a task has one. */
+function withViewing<T extends { viewing?: unknown }>(row: T): T {
+  const viewing = Array.isArray(row.viewing) ? (row.viewing[0] ?? null) : (row.viewing ?? null);
+  return { ...row, viewing };
+}
 
 /** Today's call tasks: who to call and on which number (spec phone-loop rule 1). */
 const CALL_PHONE_EMBED =
@@ -61,7 +74,7 @@ const DEAL_CONTACT_EMBED =
 
 /** A failed task insert: the i18n keys the task triggers raise (rule 8, AD-032), else saveFailed. */
 function createFailure(error: { code?: string; message: string }): DomainError {
-  if (error.code === 'P0001' && /^[a-z]+\.errors\.\w+$/i.test(error.message)) return new DomainError(error.message);
+  if (error.code === 'P0001' && TRIGGER_KEY.test(error.message)) return new DomainError(error.message);
   return new DomainError('errors.saveFailed', `Failed to create task: ${error.message}`);
 }
 
@@ -81,7 +94,7 @@ export class TaskRepository {
 
     let query = this.db
       .from('tasks')
-      .select(`*, ${PROPERTY_EMBED}`)
+      .select(`*, ${PROPERTY_EMBED}, ${VIEWING_EMBED}`)
       .eq('agency_id', agencyId)
       .order('due_at', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: true })
@@ -105,7 +118,7 @@ export class TaskRepository {
 
     const { data, error } = await query;
     if (error) throw new DomainError('errors.loadFailed', `Failed to fetch tasks: ${error.message}`);
-    return (data ?? []) as Task[];
+    return ((data ?? []) as Task[]).map(withViewing);
   }
 
   async findById(id: string, agencyId: string): Promise<Task | null> {
@@ -152,7 +165,7 @@ export class TaskRepository {
   ): Promise<Task[]> {
     let query = this.db
       .from('tasks')
-      .select(`*, opportunities(title, status, stages(name)), ${PROPERTY_EMBED}`)
+      .select(`*, opportunities(title, status, stages(name)), ${PROPERTY_EMBED}, ${VIEWING_EMBED}`)
       .eq('agency_id', agencyId)
       .eq('status', 'pending')
       .lt('due_at', range.before)
@@ -176,7 +189,7 @@ export class TaskRepository {
 
     // Map joined fields to flat TaskWithOpportunity structure
     return rows.map((row) => ({
-      ...row,
+      ...withViewing(row),
       opportunity_title: row.opportunities?.title ?? null,
       opportunity_stage: row.opportunities?.stages?.name ?? null,
       opportunity_status: row.opportunities?.status ?? null,

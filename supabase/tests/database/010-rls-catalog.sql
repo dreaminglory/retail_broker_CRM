@@ -13,7 +13,9 @@ SELECT tables_are(
           -- smart lists (AD-062)
           'smart_lists',
           -- work views (AD-070)
-          'exception_rules', 'exception_snoozes'],
+          'exception_rules', 'exception_snoozes',
+          -- property deals (AD-073)
+          'viewings', 'viewing_attendees', 'offers', 'mandates'],
     'All expected tables should exist'
 );
 

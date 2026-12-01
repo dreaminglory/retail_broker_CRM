@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Locale } from "@/i18n/config";
 import { RequirementService } from "@/domain/requirements/service";
@@ -30,6 +31,8 @@ interface SearchParams {
   next?: string;
   untouched?: string;
   matches?: string;
+  viewings?: string;
+  offers?: string;
   page?: string;
   /** A saved list being edited ("Edit filters"): the page shows "Update list". */
   list?: string;
@@ -46,18 +49,20 @@ export default async function OpportunitiesPage({
   const stage = params.stage ?? "all";
   const type = params.type ?? "all";
   const page = parsePage(params.page);
-  const { assignedTo, temperature, sourceId, nextAction, noTouchDays, hasNewMatches } =
+  const { assignedTo, temperature, sourceId, nextAction, noTouchDays, hasNewMatches, viewingFeedbackDue, offerPending } =
     parseOpportunityListFilters(params);
 
   const supabase = await createSupabaseServer();
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  // The layout redirects too, but a page renders in parallel with it: a stale session lands here.
+  if (!user) redirect("/login");
 
   const { data: membership } = await supabase
     .from("agency_memberships")
     .select("agency_id, role")
-    .eq("user_id", user!.id)
+    .eq("user_id", user.id)
     .eq("status", "active")
     .single();
 
@@ -87,13 +92,15 @@ export default async function OpportunitiesPage({
       nextAction,
       noTouchDays,
       hasNewMatches,
+      viewingFeedbackDue,
+      offerPending,
       limit,
       offset,
     })
   );
 
   // Fetch all required data in parallel; the rows' summary lines (FR-REQ-05) as soon as the page is in.
-  const viewer = { userId: user!.id, agencyId, role: membership?.role ?? "" };
+  const viewer = { userId: user.id, agencyId, role: membership?.role ?? "" };
   const [paged, requirementSummaries, stages, leadSources, brokers, editingList] = await Promise.all([
     pagedPromise,
     pagedPromise.then((paged) => new RequirementService(supabase).getSummaries(paged.rows, agencyId, locale)),
@@ -128,6 +135,8 @@ export default async function OpportunitiesPage({
         initialNextAction={nextAction ?? "all"}
         initialUntouched={noTouchDays ? String(noTouchDays) : "all"}
         initialMatches={hasNewMatches ? "new" : "all"}
+        initialViewings={viewingFeedbackDue ? "feedback" : "all"}
+        initialOffers={offerPending ? "pending" : "all"}
         editingList={editingList}
         canBulkEdit={hasRole(membership?.role, CONFIG_ROLES)}
       />

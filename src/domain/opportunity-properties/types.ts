@@ -3,6 +3,7 @@
  * Buyer and tenant deals have `candidate` links with a status; seller and landlord deals have
  * one `subject` link without one. Every change is audited on the opportunity (`property_link`).
  */
+import type { OfferType } from '@/domain/listings/types';
 import type { Opportunity } from '@/domain/opportunities/types';
 import type { PropertyListItem } from '@/domain/properties/types';
 
@@ -35,8 +36,11 @@ export type LinkedProperty = Pick<
   'id' | 'code' | 'type' | 'rooms' | 'area_m2' | 'address' | 'status' | 'settlement_name' | 'area_name'
 >;
 
-/** A link on the opportunity page. */
-export type OpportunityPropertyWithProperty = OpportunityProperty & { property: LinkedProperty };
+/** A link on the opportunity page, with its property's open listings (the offer dialog's asking price). */
+export type OpportunityPropertyWithProperty = OpportunityProperty & {
+  property: LinkedProperty;
+  open_listings: { offer_type: OfferType; price: number }[];
+};
 
 /** A link on the property page. */
 export type PropertyOpportunityLink = OpportunityProperty & {

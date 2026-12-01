@@ -54,6 +54,8 @@ describe('parseOpportunityListFilters', () => {
       nextAction: 'overdue',
       noTouchDays: 14,
       hasNewMatches: true,
+      viewingFeedbackDue: false,
+      offerPending: false,
     });
   });
 
@@ -65,7 +67,14 @@ describe('parseOpportunityListFilters', () => {
       nextAction: undefined,
       noTouchDays: undefined,
       hasNewMatches: false,
+      viewingFeedbackDue: false,
+      offerPending: false,
     });
+  });
+
+  it('reads the property-deal filters: viewings=feedback, offers=pending; other values are no filter', () => {
+    expect(parseOpportunityListFilters({ viewings: 'feedback', offers: 'pending' })).toMatchObject({ viewingFeedbackDue: true, offerPending: true });
+    expect(parseOpportunityListFilters({ viewings: 'all', offers: 'yes' })).toMatchObject({ viewingFeedbackDue: false, offerPending: false });
   });
 
   it.each(['all', '', 'not-a-uuid'])('ignores source %j', (source) => {

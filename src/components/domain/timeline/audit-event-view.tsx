@@ -69,6 +69,30 @@ export function auditEventTitle(t: Translator, event: AuditEvent): string {
       return t("events.inquiryDetailsChanged");
     case "inquiryStatus":
       return t("events.inquiryStatusChanged");
+    case "viewing": {
+      const values = { code: code(event.code) };
+      switch (event.event) {
+        case "scheduled":
+          return t("events.viewing.scheduled", values);
+        case "rescheduled":
+          return t("events.viewing.rescheduled", values);
+        case "reassigned":
+          return t("events.viewing.reassigned", values);
+        case "done":
+          return t("events.viewing.done", values);
+        case "noShow":
+          return t("events.viewing.noShow", values);
+        case "cancelled":
+          return t("events.viewing.cancelled", values);
+      }
+      return t("events.systemUpdate");
+    }
+    case "offer":
+      return t(`events.offer.${event.event}`, { code: code(event.code) });
+    case "offerDeposit":
+      return t(`events.offerDeposit.${event.event}`, { code: code(event.code) });
+    case "mandate":
+      return t(`events.mandate.${event.event}`, { kind: event.mandateKind ?? "other" });
     default:
       return t("events.systemUpdate");
   }
@@ -206,6 +230,88 @@ export function AuditEventBody({ event, data, showDeal }: { event: AuditEvent; d
           )}
         </div>
       );
+    case "viewing":
+      return (
+        <div className="space-y-1">
+          {showDeal
+            ? data.opportunity && (
+                <Link href={`/opportunities/${data.opportunity.id}`} className="font-medium text-foreground underline-offset-2 hover:underline">
+                  {t("onDeal", { title: data.opportunity.title })}
+                </Link>
+              )
+            : event.propertyId && (
+                <Link href={`/properties/${event.propertyId}`} className="font-mono text-foreground underline-offset-2 hover:underline">
+                  {code(event.code)}
+                </Link>
+              )}
+          {event.at && (event.event === "scheduled" || event.event === "rescheduled") && (
+            <p className="text-sm tabular-nums">{format.dateTime(new Date(event.at), { dateStyle: "medium", timeStyle: "short" })}</p>
+          )}
+          {event.to && <p className="text-sm">{t("viewingBroker", { name: event.to })}</p>}
+          {event.interest && (
+            <Badge variant="outline">{t("viewingInterest", { interest: label(tEnum, `viewingInterest.${event.interest}`, event.interest) })}</Badge>
+          )}
+          {event.feedback && <p className="text-sm italic [overflow-wrap:anywhere]">„{event.feedback}“</p>}
+          {event.reason && <p className="text-sm italic [overflow-wrap:anywhere]">{t("viewingCancelReason", { reason: event.reason })}</p>}
+        </div>
+      );
+    case "offer":
+      // The deal it is on (the property and a seller deal's timeline), and the property on a buyer deal's.
+      return (
+        <div className="space-y-1">
+          {data.opportunity && (
+            <Link href={`/opportunities/${data.opportunity.id}`} className="font-medium text-foreground underline-offset-2 hover:underline">
+              {t("onDeal", { title: data.opportunity.title })}
+            </Link>
+          )}
+          {!showDeal && event.propertyId && (
+            <Link href={`/properties/${event.propertyId}`} className="block font-mono text-foreground underline-offset-2 hover:underline">
+              {code(event.code)}
+            </Link>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {event.side && <Badge variant="outline">{label(tEnum, `offerSide.${event.side}`, event.side)}</Badge>}
+            <span className="font-medium tabular-nums text-foreground">{price(event.amount, event.offerType)}</span>
+          </div>
+        </div>
+      );
+    case "offerDeposit": {
+      // A date key read as that calendar day.
+      const day = (key: string) => format.dateTime(new Date(`${key}T12:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
+      return (
+        <div className="space-y-1">
+          {data.opportunity && (
+            <Link href={`/opportunities/${data.opportunity.id}`} className="font-medium text-foreground underline-offset-2 hover:underline">
+              {t("onDeal", { title: data.opportunity.title })}
+            </Link>
+          )}
+          {!showDeal && event.propertyId && (
+            <Link href={`/properties/${event.propertyId}`} className="block font-mono text-foreground underline-offset-2 hover:underline">
+              {code(event.code)}
+            </Link>
+          )}
+          <p className="font-medium tabular-nums text-foreground">{price(event.depositAmount, "sale")}</p>
+          {event.paidOn && <p className="text-sm">{t("depositPaidOn", { date: day(event.paidOn) })}</p>}
+          {event.contractOn && <p className="text-sm">{t("depositContractOn", { date: day(event.contractOn) })}</p>}
+        </div>
+      );
+    }
+    case "mandate": {
+      // A date key read as that calendar day.
+      const day = (key: string) => format.dateTime(new Date(`${key}T12:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
+      return (
+        <div className="flex flex-wrap items-center gap-2">
+          {event.offerType && <Badge variant="outline">{label(tEnum, `offerType.${event.offerType}`, event.offerType)}</Badge>}
+          {event.startsOn && (
+            <span className="tabular-nums text-foreground">
+              {event.expiresOn
+                ? t("mandatePeriod", { start: day(event.startsOn), end: day(event.expiresOn) })
+                : t("mandateFrom", { start: day(event.startsOn) })}
+            </span>
+          )}
+        </div>
+      );
+    }
     default:
       return null;
   }

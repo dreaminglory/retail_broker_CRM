@@ -120,7 +120,8 @@ export function RulesForm({ rules, lastChange }: { rules: ResolvedRules; lastCha
                     <span>{t("atOnce")}</span>
                   ) : (
                     <>
-                      <span>{atOnce ? t("atOnce") : t("after")}</span>
+                      {/* An expiry is ahead of today: "within N days", not "after". */}
+                      <span>{atOnce ? t("atOnce") : draft.key === "mandate_expiring" ? t("within") : t("after")}</span>
                       <Input
                         type="number"
                         inputMode="numeric"

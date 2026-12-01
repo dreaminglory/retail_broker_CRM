@@ -5,9 +5,15 @@ import { OpportunityService } from '@/domain/opportunities/service';
 import { OpportunityPropertyService } from '@/domain/opportunity-properties/service';
 import { PropertyService } from '@/domain/properties/service';
 import { SettlementService } from '@/domain/settlements/service';
+import { ListingService } from '@/domain/listings/service';
+import { TaskRepository } from './repository';
 import { TaskService } from './service';
 
-/** Rule 7 through the task service: completing a viewing marks its property viewed (AC-3). */
+/**
+ * Rule 7 on viewing tasks without a viewing record: tasks written before property-deals, or by a
+ * direct writer (the repository here). `mark_property_viewed` keeps L13 for them. A viewing task
+ * with a property made through TaskService is a viewing (AD-073): `viewings/service.integration.test.ts`.
+ */
 describeServices('Viewing tasks with a property against the local stack', () => {
   const cleanup = createRowCleanup();
   let broker: TestSession;
@@ -52,8 +58,9 @@ describeServices('Viewing tasks with a property against the local stack', () => 
     return link;
   }
 
+  /** A legacy viewing task: inserted directly, as before the module. */
   async function scheduleViewing(opportunityId: string, propertyId: string) {
-    const task = await tasks.create(broker.agencyId, broker.userId, {
+    const task = await new TaskRepository(broker.db).create(broker.agencyId, broker.userId, {
       title: 'Viewing',
       task_type: 'viewing',
       opportunity_id: opportunityId,
@@ -101,14 +108,17 @@ describeServices('Viewing tasks with a property against the local stack', () => 
   it('schedules the next task as a viewing of a property', async () => {
     const deal = await createBuyerDeal();
     const property = await createProperty();
+    const listing = await new ListingService(broker.db).create(broker.agencyId, broker.userId, { property_id: property.id, offer_type: 'sale', price: 20000 });
+    cleanup.track('listings', listing.id);
     const call = await tasks.create(broker.agencyId, broker.userId, { title: 'Call', task_type: 'call', opportunity_id: deal.id });
     cleanup.track('tasks', call.id);
 
     const { nextTask } = await tasks.completeWithNext(call.id, broker.agencyId, broker.userId, {
       outcome: 'Wants to see it',
-      next_task: { title: 'Viewing', task_type: 'viewing', opportunity_id: deal.id, property_id: property.id },
+      next_task: { title: 'Viewing', task_type: 'viewing', opportunity_id: deal.id, property_id: property.id, due_at: '2030-01-02T10:00' },
     });
     cleanup.track('tasks', nextTask?.id);
+    await statuses(deal.id);
     expect(nextTask).toMatchObject({ task_type: 'viewing', property_id: property.id });
   });
 

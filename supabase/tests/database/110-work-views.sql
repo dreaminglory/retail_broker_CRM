@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(49);
+SELECT plan(55);
 
 -- work-views (AD-070, AD-071): exception rule settings and snoozes. Setup as the superuser.
 -- Ids: 110 + kind + n. Agency a: manager 1, broker 2, owner 4. Agency b: manager 3.
@@ -107,6 +107,41 @@ SELECT throws_ok(
   'an unknown severity is refused'
 );
 
+-- property-deals (FR-MGR-09, FR-MGR-10): the two rules take 1 to 60 days.
+SELECT lives_ok(
+  $$ INSERT INTO exception_rules (agency_id, rule_key, enabled, threshold, severity, updated_by) VALUES
+       ('00000000-0000-0000-0000-11010000000a', 'mandate_expiring', true, 60, 'attention', '00000000-0000-0000-0000-110000000001'),
+       ('00000000-0000-0000-0000-11010000000a', 'deposit_no_contract', true, 1, 'critical', '00000000-0000-0000-0000-110000000001') $$,
+  'mandate_expiring and deposit_no_contract are rule keys, their range ends accepted'
+);
+SELECT throws_ok(
+  $$ UPDATE exception_rules SET threshold = 0 WHERE rule_key = 'mandate_expiring' $$,
+  '23514', NULL,
+  'a mandate_expiring threshold under 1 day is refused'
+);
+SELECT throws_ok(
+  $$ UPDATE exception_rules SET threshold = 61 WHERE rule_key = 'mandate_expiring' $$,
+  '23514', NULL,
+  'a mandate_expiring threshold over 60 days is refused'
+);
+SELECT throws_ok(
+  $$ UPDATE exception_rules SET threshold = 0 WHERE rule_key = 'deposit_no_contract' $$,
+  '23514', NULL,
+  'a deposit_no_contract threshold under 1 day is refused'
+);
+SELECT throws_ok(
+  $$ UPDATE exception_rules SET threshold = 61 WHERE rule_key = 'deposit_no_contract' $$,
+  '23514', NULL,
+  'a deposit_no_contract threshold over 60 days is refused'
+);
+SELECT throws_ok(
+  $$ INSERT INTO exception_snoozes (agency_id, rule_key, opportunity_id, snoozed_by, snoozed_until) VALUES
+       ('00000000-0000-0000-0000-11010000000a', 'deposit_no_contract', '00000000-0000-0000-0000-110700000001',
+        '00000000-0000-0000-0000-110000000001', now() + interval '1 day') $$,
+  NULL, NULL,
+  'deposit_no_contract is not snoozable (X2)'
+);
+
 -- No DELETE for members: switching a rule off is a row.
 SELECT throws_ok(
   $$ DELETE FROM exception_rules WHERE rule_key = 'deal_stale' $$,
@@ -118,7 +153,7 @@ SELECT throws_ok(
 SELECT pg_temp.act_as('00000000-0000-0000-0000-110000000002');
 SELECT results_eq(
   $$ SELECT count(*)::int FROM exception_rules $$,
-  ARRAY[2],
+  ARRAY[4],
   'a broker reads their agency''s rules'
 );
 SELECT throws_ok(

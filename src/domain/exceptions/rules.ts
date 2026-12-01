@@ -10,6 +10,8 @@ export const RULE_KEYS = [
   'deal_stale',
   'overdue_tasks',
   'owner_deactivated',
+  'mandate_expiring',
+  'deposit_no_contract',
 ] as const;
 
 export type RuleKey = (typeof RULE_KEYS)[number];
@@ -78,6 +80,26 @@ export const RULE_DEFINITIONS: Record<RuleKey, RuleDefinition> = {
     defaultSeverity: 'critical',
     canDisable: false,
   },
+  // property-deals (FR-MGR-09): open exclusive mandates expiring within N agency days.
+  mandate_expiring: {
+    key: 'mandate_expiring',
+    unit: 'days',
+    defaultThreshold: 14,
+    min: 1,
+    max: 60,
+    defaultSeverity: 'attention',
+    canDisable: true,
+  },
+  // property-deals (FR-MGR-10): a deposit paid N or more agency days ago with no preliminary contract.
+  deposit_no_contract: {
+    key: 'deposit_no_contract',
+    unit: 'days',
+    defaultThreshold: 7,
+    min: 1,
+    max: 60,
+    defaultSeverity: 'critical',
+    canDisable: true,
+  },
 };
 
 /** A saved `exception_rules` row, as read. */
@@ -112,7 +134,7 @@ function isSeverity(value: string): value is Severity {
 }
 
 /**
- * The five rules in force: each saved row over its default. A missing row, an unknown key, an
+ * The rules in force: each saved row over its default. A missing row, an unknown key, an
  * out-of-range threshold or an unknown severity falls back to the default for that part, and
  * `owner_deactivated` is always enabled.
  */

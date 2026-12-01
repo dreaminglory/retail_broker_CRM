@@ -23,6 +23,8 @@ export function toListFilter(opts: OpportunityListOptions): OpportunityListFilte
   if (opts.nextAction) filter.next_action = opts.nextAction;
   if (opts.noTouchDays) filter.no_touch_days = opts.noTouchDays;
   if (opts.hasNewMatches) filter.has_new_matches = true;
+  if (opts.viewingFeedbackDue) filter.viewing_feedback_due = true;
+  if (opts.offerPending) filter.offer_pending = true;
   if (opts.search?.trim()) filter.search = opts.search.trim();
   return filter;
 }

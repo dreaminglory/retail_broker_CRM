@@ -11,8 +11,19 @@ const row = (patch: Partial<ExceptionRuleRow> & { rule_key: string }): Exception
 });
 
 describe('rule defaults (AD-070)', () => {
-  it('has the five rules in the settings order', () => {
-    expect(RULE_KEYS).toEqual(['unassigned_inquiry', 'deal_no_next_action', 'deal_stale', 'overdue_tasks', 'owner_deactivated']);
+  it('has the seven rules in the settings order', () => {
+    expect(RULE_KEYS).toEqual([
+      'unassigned_inquiry', 'deal_no_next_action', 'deal_stale', 'overdue_tasks', 'owner_deactivated',
+      'mandate_expiring', 'deposit_no_contract',
+    ]);
+  });
+
+  it('defaults "Expiring exclusive mandate" to 14 days, 1-60, attention (FR-MGR-09)', () => {
+    expect(RULE_DEFINITIONS.mandate_expiring).toMatchObject({ unit: 'days', defaultThreshold: 14, min: 1, max: 60, defaultSeverity: 'attention', canDisable: true });
+  });
+
+  it('defaults "Deposit without contract" to 7 days, 1-60, critical (FR-MGR-10)', () => {
+    expect(RULE_DEFINITIONS.deposit_no_contract).toMatchObject({ unit: 'days', defaultThreshold: 7, min: 1, max: 60, defaultSeverity: 'critical', canDisable: true });
   });
 
   it('defaults "Unassigned inquiry" to 15 minutes, critical (founder decision 2)', () => {

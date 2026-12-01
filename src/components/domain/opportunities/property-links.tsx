@@ -22,16 +22,44 @@ import {
 import type { OpportunityPropertyWithProperty, PropertyLinkStatus } from "@/domain/opportunity-properties/types";
 import { PROPERTY_LINK_STATUSES } from "@/domain/opportunity-properties/validation";
 import type { ActionResult } from "@/lib/actions";
+import { ScheduleViewingOnDeal, type DealViewingContext } from "@/components/domain/viewings/schedule-viewing-dialog";
+import { ViewingList } from "@/components/domain/viewings/viewing-list";
+import type { ActiveBroker } from "@/domain/members/types";
+import type { Viewing } from "@/domain/viewings/types";
+import type { OfferType } from "@/domain/listings/types";
+import type { OfferWithListing } from "@/domain/offers/types";
+import { OfferChain } from "@/components/domain/offers/offer-chain";
 
 type PropertyLinksProps = {
   opportunityId: string;
   links: OpportunityPropertyWithProperty[];
+  /** Scheduling a viewing per candidate link (property-deals); absent on a closed deal. */
+  viewing?: DealViewingContext;
+  /** The deal's viewings per property id, shown under each link. */
+  viewings?: Map<string, Viewing[]>;
+  /** For the broker who showed each viewing. */
+  brokers?: ActiveBroker[];
+  /** The offer chain per candidate link (property-deals, AD-074). */
+  offers?: DealOffers;
+};
+
+export type DealOffers = {
+  /** The deal's offers per property id, newest first. */
+  byProperty: Map<string, OfferWithListing[]>;
+  /** The listing type that fits the deal: buyer → sale, tenant → rent. */
+  offerType: OfferType;
+  /** The agency's today (`YYYY-MM-DD`), for "Изтекла". */
+  today: string;
+  /** An open deal: offers can be made and decided. */
+  editable: boolean;
+  /** Owners and managers correct a deposit field already set. */
+  canCorrectDeposit?: boolean;
 };
 
 const initialState: ActionResult = { success: false, error: "" };
 
 /** Candidate properties on a buyer or tenant deal, with their status (rules 5–6). */
-export function PropertyLinks({ opportunityId, links }: PropertyLinksProps) {
+export function PropertyLinks({ opportunityId, links, viewing, viewings, brokers = [], offers }: PropertyLinksProps) {
   const t = useTranslations("PropertyLinks");
   const enums = useTranslations("Enums");
   const [adding, setAdding] = useState(false);
@@ -87,8 +115,38 @@ export function PropertyLinks({ opportunityId, links }: PropertyLinksProps) {
                   {link.status === "rejected" && link.rejected_reason && (
                     <p className="text-xs text-muted-foreground">{t("rejectedBecause", { reason: link.rejected_reason })}</p>
                   )}
+                  <ViewingList viewings={viewings?.get(link.property.id) ?? []} brokers={brokers} />
+                  {offers && link.relation === "candidate" && (
+                    <OfferChain
+                      opportunityId={opportunityId}
+                      property={{
+                        id: link.property.id,
+                        code,
+                        label: [code, propertyHeadline(enums, link.property), link.property.area_name ?? link.property.settlement_name]
+                          .filter(Boolean)
+                          .join(" · "),
+                      }}
+                      offers={offers.byProperty.get(link.property.id) ?? []}
+                      today={offers.today}
+                      editable={offers.editable && link.status !== "rejected"}
+                      listing={link.open_listings.find((listing) => listing.offer_type === offers.offerType) ?? null}
+                      canCorrectDeposit={offers.canCorrectDeposit}
+                    />
+                  )}
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
+                  {viewing && link.property.status === "active" && link.status !== "rejected" && (
+                    <ScheduleViewingOnDeal
+                      context={viewing}
+                      property={{
+                        id: link.property.id,
+                        code,
+                        label: [code, propertyHeadline(enums, link.property), link.property.area_name ?? link.property.settlement_name]
+                          .filter(Boolean)
+                          .join(" · "),
+                      }}
+                    />
+                  )}
                   <Select
                     value={link.status ?? "candidate"}
                     disabled={pending}

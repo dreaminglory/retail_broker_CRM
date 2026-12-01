@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { z } from "zod";
 import type { Locale } from "@/i18n/config";
@@ -38,11 +39,13 @@ export default async function ContactsPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  // The layout redirects too, but a page renders in parallel with it: a stale session lands here.
+  if (!user) redirect("/login");
 
   const { data: membership } = await supabase
     .from("agency_memberships")
     .select("agency_id, role")
-    .eq("user_id", user!.id)
+    .eq("user_id", user.id)
     .eq("status", "active")
     .single();
 

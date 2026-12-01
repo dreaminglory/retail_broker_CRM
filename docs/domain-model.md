@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 91st migration
-(`20261129000006_snooze_window_dst.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 103rd migration
+(`20261201000003_smart_list_property_deals.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -232,6 +232,7 @@ erDiagram
     text outcome "required to complete"
     timestamptz completed_at
     uuid inquiry_id FK "a call made on an inquiry (AD-065)"
+    uuid mandate_id FK "a mandate's expiry reminder, one pending per mandate (AD-075)"
     text channel "phone | viber | whatsapp (call) | email (email); NULL otherwise"
   }
 ```
@@ -628,7 +629,7 @@ erDiagram
   }
 ```
 
-- **`smart_lists` holds custom lists only.** The nine built-in lists are code
+- **`smart_lists` holds custom lists only.** The eleven built-in lists are code
   (`src/domain/smart-lists/built-in.ts`), not rows. Not audited.
 - **Access:** a personal list is seen and changed by its creator only (a manager can't); only an
   owner or manager can insert or update to `shared = true`; a shared list is seen by the agency
@@ -650,8 +651,14 @@ erDiagram
   today | upcoming`; `overdue`/`today` place a deal by `next_action_at`, its earliest pending
   task, so a deal is in one of the two at most), `no_touch_days` (last touch at least N×24 h ago;
   a whole number ≥ 1, any other value matches nothing), `has_new_matches`,
-  `search` (title, `%` and `_` literal), `sort` (`created_desc` | `last_touch_asc` |
-  `next_action_asc`; ties by `id`). Day windows come from `agencies.settings->>'timezone'` (default `Europe/Sofia`) and
+  `viewing_feedback_due` (a `scheduled` viewing whose `scheduled_at` + duration is before now),
+  `offer_pending` (a `pending` offer), `search` (title, `%` and `_` literal), `sort`
+  (`created_desc` | `last_touch_asc` | `next_action_asc` | `viewing_due_asc` (oldest such viewing)
+  | `offer_pending_asc` (oldest pending offer); the last two only with their key, which Zod
+  enforces and the SQL otherwise ignores for `created_desc`; ties by `id`). The two property-deal
+  keys are one aggregate each over the agency's viewings or offers, joined to the deals
+  (`property-deals` Task 14, `114-smart-list-property-deals.sql`); the deal list takes them as
+  `?viewings=feedback` and `?offers=pending`. Day windows come from `agencies.settings->>'timezone'` (default `Europe/Sofia`) and
   match `getTodayWindows`: overdue before now, today from now to the next agency midnight,
   upcoming from that midnight to midnight + 4 calendar days. A page returns `last_touch`,
   `total_count` (the whole list, before paging and before `p_after`) and `sort_key`
@@ -680,8 +687,9 @@ erDiagram
   `assigned_to` (`me | unassigned | user id`), `source_id[]`, `search` (caller name, phone,
   email or subject; `%` and `_` literal), `sort` (`received_desc` default, ties by `id`
   descending | `received_asc`).
-- **App side** (`src/domain/smart-lists/`): `built-in.ts` is the only definition of the nine
-  built-in lists (filters, scope, i18n key); `SmartListService` decides which lists a viewer sees
+- **App side** (`src/domain/smart-lists/`): `built-in.ts` is the only definition of the eleven
+  built-in lists (filters, scope, i18n key; "Огледи без обратна връзка" and "Оферти чакащи
+  отговор" come from `property-deals`); `SmartListService` decides which lists a viewer sees
   and on which scope (brokers always Mine; the two unassigned lists are owner/manager only) and
   asks for every count of the overview in one `smart_list_counts` call per 100 lists. The
   opportunity list page reads through `smart_list_opportunities` too, so a list and its saved
@@ -703,7 +711,7 @@ erDiagram
 ### 2.11 Exception rules and snoozes
 
 `spec/work-views.md`, AD-070, AD-071. **Built** (module `work-views`): the rules driving
-Exceptions, their settings screen (`/settings/rules`, which upserts all five rows at once with
+Exceptions, their settings screen (`/settings/rules`, which upserts all seven rows at once with
 `saveExceptionRulesAction`, `exceptionRulesSchema` checking each range) and snoozing a deal item.
 
 ```mermaid
@@ -711,7 +719,7 @@ erDiagram
   agencies ||--o{ exception_rules : has
   exception_rules {
     uuid agency_id PK "with rule_key"
-    text rule_key PK "unassigned_inquiry | deal_no_next_action | deal_stale | overdue_tasks | owner_deactivated"
+    text rule_key PK "unassigned_inquiry | deal_no_next_action | deal_stale | overdue_tasks | owner_deactivated | mandate_expiring | deposit_no_contract"
     boolean enabled "owner_deactivated always true"
     int threshold "minutes or days per rule, 0 when none"
     text severity "critical | attention | info"
@@ -732,7 +740,9 @@ erDiagram
 - **A missing row is the rule's default**, defined once in `src/domain/exceptions/rules.ts`
   (`RULE_DEFINITIONS`, `resolveRules`): Unassigned inquiry 15 min critical (0–1,440); Deal
   without next step, no threshold, attention; Stale deal 7 days attention (1–90); Overdue tasks
-  0 days attention (0–30); Owner deactivated, no threshold, critical, always on. No seed, nothing
+  0 days attention (0–30); Owner deactivated, no threshold, critical, always on; Expiring
+  exclusive mandate 14 days attention (1–60) and Deposit without contract 7 days critical (1–60),
+  both from `property-deals` (FR-MGR-09, FR-MGR-10), neither snoozable. No seed, nothing
   in `create_agency_with_owner`. Rows are written when an owner or manager saves the settings.
 - **Access:** members read their agency's rows (the inquiry desk target and Today's card read
   the inquiry threshold); owners and managers insert and update, in their own name
@@ -748,6 +758,163 @@ erDiagram
   (`SECURITY INVOKER` RPCs over RLS, column grants and triggers that hold for direct writes too);
   no DELETE, rows go with the deal. **Read by Exceptions only**: Today, the deal list, Smart Lists
   and the digest never read it (`snooze-boundary.test.ts`).
+
+### 2.12 Property deals
+
+`spec/property-deals.md`, AD-073…075, migrations `20261130000001` to `20261201000003`: viewings,
+offers with the deposit step, and mandates. Their two exception rules are in §2.11 and §4, their
+two built-in lists in §2.10.
+
+```mermaid
+erDiagram
+  opportunities ||--o{ viewings : "buyer or tenant deal (CASCADE)"
+  properties ||--o{ viewings : "RESTRICT"
+  tasks ||--|| viewings : "its one viewing task (CASCADE)"
+  viewings ||--o{ viewing_attendees : "CASCADE"
+  contacts ||--o{ viewing_attendees : "client, owner, other"
+  opportunities ||--o{ offers : "buyer or tenant deal (CASCADE)"
+  properties ||--o{ offers : "RESTRICT"
+  listings ||--o{ offers : "the open listing fitting the deal (RESTRICT)"
+  offers ||--o| offers : "countered by (parent_id, CASCADE)"
+  listings ||--o{ mandates : "CASCADE; one open per listing"
+  contacts |o--o{ mandates : "signed_with (SET NULL)"
+  mandates |o--o{ tasks : "the expiry reminder (mandate_id, SET NULL)"
+  viewings {
+    uuid task_id UK "a pending viewing task on the same deal and property at insert"
+    timestamptz scheduled_at "always the task's due_at"
+    smallint duration_minutes "15-240, default 45"
+    uuid assigned_to "always the task's assignee"
+    text status "scheduled | done | cancelled | no_show"
+    text interest "high | medium | low | none; set exactly when done (migrated: may be NULL)"
+    text feedback "0-2,000"
+    text cancel_reason "0-500"
+    boolean migrated "backfilled from a viewing task (Task 5)"
+  }
+  viewing_attendees {
+    uuid contact_id "or user_id, exactly one"
+    uuid user_id "an active member"
+    text role "client | owner | co_broker | other"
+  }
+  offers {
+    uuid listing_id "the listing whose offer_type fits the deal, open when made"
+    uuid parent_id UK "the pending offer it counters, on the same link"
+    text side "client | owner; a first offer is the client's, then they alternate"
+    numeric amount "numeric(12,2) EUR > 0; for rent the monthly rent"
+    date valid_until "optional; past it reads Изтекла, computed on read"
+    text conditions "0-1,000"
+    text status "pending | accepted | rejected | withdrawn | countered"
+    timestamptz decided_at "set exactly when the status left pending"
+    numeric deposit_amount "EUR > 0; accepted sale offers only; set with deposit_paid_on"
+    date deposit_paid_on "the day the deposit was paid"
+    date preliminary_contract_on "the предварителен договор; only after a deposit"
+  }
+  mandates {
+    uuid listing_id "the listing it covers; sale and rent have their own"
+    uuid property_id "always the listing's property (set by the guard)"
+    text kind "exclusive | non_exclusive"
+    date starts_on
+    date expires_on "required for exclusive; after starts_on"
+    uuid signed_with "an open party of the property when signed"
+    text notes "0-500"
+    date ended_on "NULL = open; set when ended, renewed or the listing closed"
+  }
+```
+
+- **Writes:** `schedule_viewing` (`SECURITY INVOKER`) checks the deal type and that the deal is
+  open (`active` or `nurture`), the property, that the deal hasn't rejected it, an open listing
+  fitting the deal (buyer → sale, tenant → rent; `active` or `reserved`) and the broker, then
+  inserts the missing candidate link (`source = 'viewing'`), the task, the viewing and its
+  attendees: NULL adds the deal's primary contact as `client`, `[]` adds nobody. A viewing's
+  outcome (status, interest, feedback, cancel reason, completion time) is written only by
+  `complete_viewing`, `cancel_viewing` and the task sync, which set the transaction-local flag
+  `app.viewing_outcome`; `TaskService.cancel` cancels a scheduled viewing's task through
+  `cancel_viewing`.
+- **The task drives the time and the broker** (`sync_viewing_from_task`, after a task update):
+  a new `due_at` or `assigned_to` is copied to the viewing, a cancelled task cancels it with the
+  task's outcome as the reason. Only a viewing RPC completes it (V3).
+- **Viewing tasks from before the module** (FR-VIE-04) were backfilled once by
+  `backfill_viewings_from_tasks()` (`migrated = true`): pending → scheduled, completed → done
+  (the outcome as feedback unless it is an i18n key, interest NULL), cancelled → cancelled, the
+  deal's primary contact as client. A viewing task without a property, or pending without a due
+  date, stays a plain task: task lists embed the task's viewing (`Task.viewing`), and only a task
+  with one completes through the viewing dialog. The backfill's `created` audit rows are hidden on
+  the timelines (`hiddenOnTimeline`).
+- **Offers** (AD-074) are written only by `make_offer` and `decide_offer` (`SECURITY INVOKER`),
+  which set the transaction-local flag `app.offer_write`; `guard_offer_write` refuses any other
+  insert or update (`errors.offer.through_rpc`). `make_offer` checks an open buyer or tenant deal,
+  a candidate link it hasn't rejected and the property's open listing fitting the deal, locks the
+  link, then inserts the offer (a counter first sets its pending parent `countered`) and moves the
+  link `candidate | viewed → offered`. `decide_offer` accepts, rejects or withdraws a pending offer;
+  accepting locks the deal, refuses while another link is `selected` and selects this one, without
+  moving the deal's stage or status (spec A5). Each change is one `offer` audit row whose metadata
+  carries the deal, the property, the side and the amount. The deal's Имоти tab shows each link's
+  chain newest first (a counter before the offer it answers) with the difference from the asking
+  price; it offers "Нова оферта" only while the link has no pending or accepted offer (UI only: the
+  database allows a new chain after an acceptance).
+- **Offers elsewhere (FR-OFF-05), read-only:** the property's Оферти section and its seller or
+  landlord deal (through the `subject` link) group the property's offers by buyer deal; the
+  Купувачи tab and the deal's side panel show the latest pending or accepted offer as "Оферта
+  € 228 000", before a viewing chip. Each offer event is one timeline entry on the buyer deal (by
+  `metadata.opportunity_id`), the property (by `metadata.property_id`) and the seller deal (by its
+  subject's `metadata.property_id`): the parent's `countered` row is hidden, since the counter's
+  `created` row tells it (`hiddenOnTimeline`).
+- **The deposit (капаро, FR-OFF-04)** is three fields on an accepted sale offer, written by
+  `record_deposit` (`SECURITY INVOKER`, the `app.offer_write` flag): the amount with its paid date,
+  and the preliminary contract date, then or later (a NULL keeps the saved one). Recording it sets
+  an `active` listing `reserved` (the listing audit records it). Each save is one `offer` audit row
+  (`field_name = 'deposit'`, the three values in metadata, `first` on the first save), shown as
+  "Капаро" on the deal, property and seller deal timelines. A buyer deal's path adds a Капаро
+  milestone after the agency's open stages and before the closing stage: done once one of its
+  offers has a paid deposit (`withDepositStep`; not a stage, so the stage doesn't move).
+- **Mandates** (AD-075) are written only by `save_mandate` (new, edit, or a renewal that ends the
+  open one today and inserts a new row) and `end_mandate` (`SECURITY INVOKER`), which set the
+  transaction-local flag `app.mandate_write`; `guard_mandate_write` refuses any other insert or
+  update (`errors.mandate.through_rpc`), fixes the listing and property, keeps an ended mandate
+  read-only and checks `signed_with` is an open party of the property. A listing that becomes
+  `closed` or `withdrawn` ends its open mandate (`trg_end_mandate_on_listing_close`, flag
+  `system`; archiving a property withdraws its listings, so it ends them too). `merge_contacts`
+  moves `signed_with` to the winner (flag `merge`, not audited).
+- **The expiry reminder** (`sync_mandate_reminder`, after a mandate insert or a new `expires_on`
+  or `ended_on`): one pending `follow_up` task with `tasks.mandate_id`, due
+  `mandate_reminder_due(expires_on)` = 14 days before at 10:00 agency time, or tomorrow 10:00 when
+  that has passed (wall-clock in the agency's zone, so DST never shifts it). It is for the
+  property's `assigned_to` (the caller when that isn't an active member), on the property's open
+  (`active` / `nurture`) subject deal when there is one, with `signed_with` as its contact; its
+  title is the caller's `p_reminder_title` ("Подновяване на договор #1042"). A new expiry moves the
+  pending reminder (or creates one if it was done); ending the mandate, clearing the expiry or
+  deleting the mandate (`trg_cancel_mandate_reminder_on_delete`, also when the property's delete
+  cascades) cancels it with the outcome `mandates.outcome.reminderCancelled`. A new active
+  responsible broker on the property takes the pending reminders the previous one held (any, when
+  there was none); one handed to someone else stays theirs
+  (`trg_mandate_reminders_follow_property`).
+- **Mandate audit:** `audit_mandate_changes` writes `mandate` rows: `created` (the kind; a
+  renewal's row names the mandate it replaces in `metadata.renews`, from the flag
+  `app.mandate_renews` that `save_mandate` sets), one `field_change` per edit (rule 7: one
+  timeline entry) with every changed term (kind, starts_on, expires_on, signed_with, notes) as
+  `metadata.changes` `{field: {old, new}}` and `field_name` `expires_on` when the expiry moved
+  (old and new value the expiry), else `terms`, and one `status_change` `open → ended`
+  whose `metadata.reason` is `ended`, `renewed` or `listing_closed`; `metadata` carries the
+  property, its code, the listing's offer type and the terms, so the property timeline reads it
+  through `metadata.property_id`, and so does the timeline of a deal whose subject the property is
+  (`describeAudit` → `mandate`). A renewed mandate's end is hidden
+  there (`hiddenOnTimeline`), so a renewal shows once, as "Подновен договор".
+- **Mandates on the property page (FR-MAN-01…04):** the header shows each open listing's open
+  mandate ("ексклузивен до 20 февруари"; the listing type is added when sale and rent both have
+  one, `openMandates`). The overview's Договор section lists per open listing its current
+  mandate with Промени, Поднови and Прекрати (or Добави договор) and its past mandates
+  (`mandatesByListing`); `MandateDialog` offers the property's open parties as "Подписан с". One
+  `MandateRepository.listForProperty` query per page load. The reminder's title is built in the
+  caller's language from the property code (`Mandates.reminderTitle`).
+- **Audit:** `audit_viewing_changes` writes `viewing` rows (created, `scheduled_at`, assignment
+  with names, status with interest, feedback and reason); `metadata` holds the deal and the
+  property, so the property timeline reads them through `metadata.property_id` and the deal
+  timeline through `metadata.opportunity_id` (`idx_audit_deal_events`). Both show each row once
+  (`describeAudit` → `viewing`), and leave out a task its non-migrated viewing stands for
+  (`taskHiddenOnTimeline`).
+- **Reads:** one viewings query per page (`ViewingRepository.listForDeal` / `listForProperty`,
+  attendee names included). The deal's Имоти tab lists each link's viewings; the side panel and
+  the property's Купувачи rows show the latest viewing that wasn't cancelled ("Оглед 20 ноември",
+  `chipViewing`); the property overview counts the done ones.
 
 ---
 
@@ -918,13 +1085,76 @@ new listing, link or viewing task (rule 8).
 
 A `subject` link has no status. A `candidate` link's status (`candidate | viewed | offered |
 rejected | selected`) can move to any other value, because brokers correct mistakes (rule 6).
-The one automatic move is rule 7: completing a `viewing` task with an opportunity and a
-property sets `candidate → viewed`, or creates the link as `viewed` on a buyer or tenant deal
-when it was missing and the property is active. It never touches `offered`, `rejected`,
+The one automatic move is rule 7 (L13): a viewing becoming `done` (or, for a `viewing` task
+without a viewing record, completing it) sets `candidate → viewed`, or creates the link as
+`viewed` on a buyer or tenant deal when it was missing and the property is active. A no-show or
+a cancelled viewing doesn't move it. It never touches `offered`, `rejected`,
 `selected` or `subject`. Every change, including adding and removing a link, is one
 `opportunity` audit row with `field_name = 'property_link'` and `metadata.property_id`, except
 when the whole agency is deleted (its audit log goes with it). A link can't move to another
 property or deal (L17).
+
+### 3.8 Viewing
+
+```mermaid
+stateDiagram-v2
+  [*] --> scheduled : schedule_viewing (with its task)
+  scheduled --> scheduled : the task is moved or reassigned
+  scheduled --> done : complete_viewing (interest required)
+  scheduled --> no_show : complete_viewing
+  scheduled --> cancelled : cancel_viewing, or its task cancelled
+  done --> [*]
+  no_show --> [*]
+  cancelled --> [*]
+```
+
+Only `scheduled` moves; the other three are final and read-only (V3). Completing writes the
+viewing first, then completes its task with the outcome key `viewings.outcome.done` or
+`viewings.outcome.noShow`; `cancel_viewing` cancels the task with `viewings.outcome.cancelled`.
+A plain completion of the task is refused while the viewing is scheduled. A viewing in the past
+that is still `scheduled` is "без обратна връзка"; nothing changes it on its own. The optional
+follow-up ("Обратна връзка след оглед", the next agency day 10:00) is an ordinary task created
+after the completion (AD-014): if it fails, the viewing stays done.
+
+While a `scheduled` viewing assigned to a member runs (`scheduled_at <= now < scheduled_at +
+duration`), the sidebar user chip shows "На оглед до HH:MM" in agency time instead of the role
+(`ViewingRepository.currentFor`, one query on `idx_viewings_agency_scheduled`, then the pure
+`onViewingUntil`; overlapping viewings run to the later end). It is derived only: there is no
+manual status, and the chip goes back to the role at the end minute without a reload.
+
+### 3.9 Offer
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending : make_offer (a first offer or a counter)
+  pending --> countered : a counter-offer answers it
+  pending --> accepted : decide_offer (the link becomes selected)
+  pending --> rejected : decide_offer
+  pending --> withdrawn : decide_offer
+  countered --> [*]
+  accepted --> [*]
+  rejected --> [*]
+  withdrawn --> [*]
+```
+
+Only `pending` moves; the rest are final and read-only (F3). A chain is a first offer and its
+counters; rejecting or withdrawing ends it, and the next offer on the link starts a new chain.
+"Изтекла" is `valid_until` before the agency's today, shown on read and never a status.
+
+### 3.10 Mandate
+
+```mermaid
+stateDiagram-v2
+  [*] --> open : save_mandate (new or renewal)
+  open --> open : save_mandate (edit the terms; a new expiry moves the reminder)
+  open --> ended : end_mandate (reason ended)
+  open --> ended : a renewal replaces it (reason renewed)
+  open --> ended : the listing closes or is withdrawn (reason listing_closed)
+  ended --> [*]
+```
+
+Open means `ended_on` is NULL; an ended mandate is read-only (D2) and stays as the listing's
+contract history. Ending cancels the pending reminder.
 
 ---
 
@@ -992,6 +1222,8 @@ URL: `?mine=1` keeps my rows (no unassigned inquiries) and narrows everything, t
 | Overdue tasks by broker (`overdue_tasks`) | count of `pending` tasks with `due_at` more than the threshold in days before now (default 0: past due), most overdue first |
 | At risk (`deal_no_next_action`) | `active` opportunities with `next_action_at` null, updated since the stale bound (all of them when Stale is off) |
 | Stale (`deal_stale`) | same, but not updated since agency midnight N days back (default 7) |
+| Deposit without contract (`deposit_no_contract`) | accepted offers with `deposit_paid_on` on or before the agency's today minus N (default 7) and `preliminary_contract_on` null, on `active` deals; on the deal's owner, kind deal, aged from the paid date; critical by default, never snoozable (FR-MGR-10, `idx_offers_agency_deposit_no_contract`) |
+| Expiring exclusive mandate (`mandate_expiring`) | open (`ended_on` null) `exclusive` mandates with `expires_on` on or before the agency's today plus N (default 14), soonest first; one that has already passed while still open stays listed; non-exclusive never. On the property's `assigned_to`, kind property, no age; never snoozable (FR-MGR-09, `idx_mandates_agency_exclusive_open`) |
 | Workload | active opportunities and pending tasks per broker; information, not a rule, always last |
 
 The Owner deactivated row above is the `owner_deactivated` rule, which can't be switched off.
@@ -1032,7 +1264,7 @@ The "Enforced by" column tells you which layer to change and test.
 | C1 | Person needs a name; organization needs `company_name` | `CHECK` on `contacts` |
 | C2 | Phones E.164 (any country, BG default region, AD-041), emails lowercase | `normalizePhone()` / Zod on contact methods and inquiry callers; `callerContactMethods()` at conversion |
 | C3 | Duplicate check (phone, email, trigram name) before creating a contact, including at inquiry conversion | `duplicate-detection.ts` (service) |
-| C4 | Merge moves everything to the winner, archives the loser and snapshots it, all or nothing (AD-050) | RPC `merge_contacts` (property parties since `properties`: an overlapping open party of the loser is ended) + `070-atomic-convert-and-merge.sql`, `072-properties.sql` |
+| C4 | Merge moves everything to the winner, archives the loser and snapshots it, all or nothing (AD-050) | RPC `merge_contacts` (property parties since `properties`: an overlapping open party of the loser is ended; viewing attendees since `property-deals`: a viewing both attend keeps the winner's row; mandates' `signed_with`, ended ones included) + `070-atomic-convert-and-merge.sql`, `072-properties.sql`, `111-viewings.sql` |
 | C5 | `external_ref` unique per agency | unique index `uq_contacts_agency_external_ref` |
 | I1 | `raw_payload` is never modified | convention (not in update schema) |
 | I2 | Inquiry idempotent on `(agency_id, source_id, external_ref)` | unique index `uq_inquiries_source_external_ref` |
@@ -1073,7 +1305,7 @@ The "Enforced by" column tells you which layer to change and test.
 | L10 | `subject` links only on seller/landlord deals, `candidate` only on buyer/tenant; an opportunity's type can't change to one its links don't allow (rule 5) | triggers `check_property_link_relation`, `check_opportunity_type_vs_properties` |
 | L11 | A `closed` or `withdrawn` listing is read-only (rule 4) | trigger `guard_listing_update` |
 | L12 | Archiving withdraws open listings; an archived property gets no new listing, link or viewing task (rule 8) | triggers `withdraw_listings_on_archive`, `refuse_archived_property` |
-| L13 | A completed viewing moves its link `candidate → viewed` or creates it as `viewed`, never backwards (rule 7) | trigger `mark_property_viewed` + `073-property-triggers.sql` |
+| L13 | A done viewing moves its link `candidate → viewed` or creates it as `viewed`, never backwards; a no-show or cancellation doesn't (rule 7, AD-073). A completed `viewing` task without a viewing record does the same | trigger `trg_viewing_marks_viewed` on `viewings`; trigger `mark_property_viewed` on `tasks`, which skips a task that has a viewing + `111-viewings.sql`, `073-property-triggers.sql` |
 | L14 | A property with links, open listings or tasks is archived, not deleted (rule 1) | `PropertyService.delete` counts all three first (not atomic: links are also `RESTRICT`, L8, but a task added meanwhile only gets `property_id` set to NULL) + `manage.integration.test.ts` |
 | L15 | A property's responsible broker is an active member; the creator by default (rule 2) | `assertAssignable()` in `PropertyService` create and update, like I4 |
 | L16 | A task's property is set only on a `viewing` with an opportunity; another task type drops it (rule 7) | `taskSchemas().create` (Zod, also the next task of a completion) + `validation.test.ts`; not a `CHECK`, so other writers aren't held to it |
@@ -1093,6 +1325,24 @@ The "Enforced by" column tells you which layer to change and test.
 | S3 | A member holds at most 50 smart lists, at most 5 of them opportunity lists with `has_new_matches` | triggers `smart_lists_limit` (`smartLists.errors.limit`) and `smart_lists_match_limit` (`smartLists.errors.matchListLimit`) + `090-smart-lists.sql`, `095-smart-list-review-fixes.sql` |
 | X1 | Exception rules: one row per agency and rule key, read by members, written by owners and managers in their own name, never deleted; thresholds within each rule's range, `owner_deactivated` always enabled; a missing row is the default from `rules.ts`, and an out-of-range or unknown value read back falls back to it (AD-070) | PK, `CHECK`s and RLS on `exception_rules` + `110-work-views.sql` §1; `resolveRules` + `rules.test.ts`, `rules.integration.test.ts` |
 | X2 | A snooze is on a deal item only (`deal_no_next_action` / `deal_stale`), never on a rule saved as critical, runs from after now to day +31 (at most 31 days and 1 hour, for the October clock change), holds a reason of at most 200 characters, is one open per deal, ends once (by the caller, at now), and is written and read by owners and managers of the deal's agency only; it touches Exceptions only (AD-071) | composite FK, `CHECK`s, `uq_exception_snoozes_open`, triggers `exception_snoozes_insert` / `exception_snoozes_end`, RLS and column grants on `exception_snoozes` + `110-work-views.sql` §2; `snoozeSchema` / `snoozeDateError`; `snooze-boundary.test.ts` |
+| V1 | A viewing has exactly one task, a pending `viewing` task on the same deal and property when it is created; deleting the task deletes the viewing; the task's deal, property, type and due date can't change or be cleared, and a finished viewing task can't reopen (AD-073) | `uq_viewings_task`, composite FK `fk_viewings_task` (`CASCADE`), triggers `trg_guard_viewing_write` (insert) and `trg_sync_viewing_from_task` (`errors.viewing.task_locked`) + `111-viewings.sql` |
+| V2 | A viewing's time and broker are always its task's: moving or reassigning the task moves the viewing, a direct change that differs is refused, and a cancelled task cancels its scheduled viewing | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.move_through_task`) + `111-viewings.sql` |
+| V3 | A scheduled viewing's task is never completed plainly (`errors.viewing.complete_through_viewing`): `complete_viewing` sets the viewing, then the task, and every completion entry in the UI opens the viewing dialog for a viewing task with a deal and a property. A direct write can't change a viewing's outcome either: only the viewing RPCs and the task sync do. A done, no-show or cancelled viewing is read-only; `done` needs an interest | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.closed`; an outcome change without `app.viewing_outcome` → `errors.viewing.complete_through_viewing`), RPCs `complete_viewing` / `cancel_viewing` + `111-viewings.sql`; `TaskCompleteDialog` → `isViewingTask` (on the embedded `Task.viewing`) + `viewing-task.test.ts` |
+| V7 | Every viewing task with a deal, a property and (if pending) a due date that existed before the module has exactly one viewing, `migrated = true`; the backfill adds nothing when run again; only the backfill inserts a migrated row, which skips the insert guard | function `backfill_viewings_from_tasks` (no grants), `trg_guard_viewing_write`, column grants + `111-viewings.sql` |
+| V4 | Viewings are on open (`active` or `nurture`) buyer or tenant deals only, of an active property the deal hasn't rejected, with an `active` or `reserved` listing whose type fits the deal (buyer → sale, tenant → rent), shown by an active member; scheduling adds the missing candidate link (`errors.viewing.deal_closed`, `errors.viewing.link_rejected`) | RPC `schedule_viewing` + `111-viewings.sql`; not a constraint, so a direct insert is held only by V1 and L12 |
+| V5 | `interest` is set exactly when `done` (a migrated `done` may lack it); duration 15–240; feedback ≤ 2,000; an attendee is a contact or a member, never both, once per viewing; a member attendee is an active member of the agency; members can't write `migrated` or a status on insert | `CHECK`s, partial unique indexes, column grants on `viewings` and `viewing_attendees`, trigger `trg_guard_viewing_attendee_member` (`errors.assignee_not_member`) + `111-viewings.sql`; `viewingSchemas` + `validation.test.ts` |
+| V6 | Any member reads and writes the agency's viewings and attendees; only owners and managers delete them | RLS on `viewings`, `viewing_attendees` + `111-viewings.sql` |
+| F1 | At most one `pending` offer per link; an offer is countered at most once (`errors.offer.pending_exists`, `errors.offer.parent`) | partial unique index `uq_offers_one_pending`, unique `uq_offers_parent`, RPC `make_offer` + `112-offers.sql` |
+| F2 | Offers are on open (`active` or `nurture`) buyer or tenant deals only, on a candidate link the deal hasn't rejected, on the property's `active` or `reserved` listing whose type fits the deal; a first offer is the client's, and a counter answers a pending offer on the same link from the other side, setting it `countered` | RPC `make_offer` (`errors.offer.*`), trigger `trg_guard_offer_write` (only the RPCs write) + `112-offers.sql` |
+| F3 | An offer moves only from `pending`; a decided offer is read-only and `decided_at` is set exactly when it leaves `pending`; only the status changes after insert | trigger `trg_guard_offer_write` (`errors.offer.decided`, `errors.offer.through_rpc`), `CHECK offers_decided_at`, column grants + `112-offers.sql` |
+| F4 | Making an offer moves its link `candidate \| viewed → offered`, never backwards; accepting one sets the link `selected`, refused while another link of the deal is `selected` (L7, `errors.offer.other_selected`); neither moves the deal's stage or status | RPCs `make_offer`, `decide_offer` (row lock on the deal) + `112-offers.sql` |
+| F6 | Only an accepted offer on a `sale` listing holds a deposit; the amount (> 0) and its paid date are set together; a contract date needs a deposit; a member sets each deposit field once, an owner or manager corrects it; nothing else on a decided offer changes (`errors.offer.deposit_*`) | `CHECK`s `offers_deposit_paid_together`, `offers_contract_after_deposit`, `offers_deposit_when_accepted`, trigger `trg_guard_offer_write`, RPC `record_deposit`, column grants + `112-offers.sql`; `recordDepositSchema` + `validation.test.ts` |
+| D1 | At most one open mandate per listing (`errors.mandate.open_exists`); a renewal ends the open one today and adds a new row, so the history stays | partial unique index `uq_mandates_one_open`, RPC `save_mandate` + `113-mandates.sql` |
+| D2 | Mandates are written only through `save_mandate` and `end_mandate`, on an `active` or `reserved` listing; an ended mandate is read-only; a listing that becomes `closed` or `withdrawn` ends its open mandate; the listing and property never change | triggers `trg_guard_mandate_write` (`errors.mandate.through_rpc`, `errors.mandate.ended`), `trg_end_mandate_on_listing_close`, column grants, RPC checks (`errors.mandate.listing_closed`) + `113-mandates.sql` |
+| D3 | A mandate with an expiry has exactly one pending reminder task (`follow_up`, `tasks.mandate_id`), due 14 days before at 10:00 agency time or tomorrow 10:00 when that has passed; a new expiry moves it; ending the mandate, clearing the expiry or deleting the mandate cancels it; it follows a new responsible broker on the property | triggers `trg_sync_mandate_reminder`, `trg_cancel_mandate_reminder_on_delete`, `trg_mandate_reminders_follow_property`, function `mandate_reminder_due`, partial unique index `uq_tasks_mandate_pending` + `113-mandates.sql` |
+| D4 | `signed_with` is an open party of the property when set; ending that party later doesn't end the mandate; a merge moves it to the winner | trigger `trg_guard_mandate_write` (`errors.mandate.signed_with`), RPC `merge_contacts` + `113-mandates.sql` |
+| D5 | An exclusive mandate has an expiry; the expiry is after the start; notes ≤ 500; any member reads and writes the agency's mandates, only owners and managers delete them | `CHECK`s `mandates_exclusive_expiry`, `mandates_expiry_after_start`, RLS on `mandates` + `113-mandates.sql`; `saveMandateSchema` + `validation.test.ts` |
+| F5 | Any member reads the agency's offers and writes them through the RPCs; only owners and managers delete them, and a deleted offer takes its counters | RLS on `offers`, FK `fk_offers_parent` (`CASCADE`) + `112-offers.sql` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |
@@ -1180,6 +1430,11 @@ The BG column is the **canonical** term. Use it for new strings. Variants found 
 | Contacted (time) | Свързан (след …) | `inquiries.contacted_at`, shown as the time from receipt to first contact | |
 | No answer | Не вдига | A call attempt nobody picked up; offers a retry | |
 | Log call | Запиши разговор | Log a call by hand: inbound, or made outside the app | |
+| Viewing | Оглед | A scheduled visit of a deal's client to a property, with attendees, feedback and interest (AD-073) | |
+| Offer / Counter-offer | Оферта / Насрещна оферта | A price proposed on a buyer or tenant deal's property; the other side's answer is a counter-offer (AD-074) | |
+| Deposit | Капаро | The buyer's payment that reserves a property after an accepted sale offer (AD-074) | |
+| Preliminary contract | Предварителен договор | The contract signed after the deposit, before the notary deed (AD-074) | |
+| Exclusive / Non-exclusive mandate | Ексклузивен / Неексклузивен договор | The agency's contract with the owner on a listing (AD-075) | |
 
 ---
 

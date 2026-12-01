@@ -14,6 +14,8 @@ import {
   ChevronDown,
   UserX,
   SlidersHorizontal,
+  FileClock,
+  Banknote,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -138,7 +140,9 @@ function useRuleLine() {
       case "overdue_tasks":
         return section.threshold === 0 ? t("overdue_tasksNow") : t("overdue_tasks", { days: section.threshold });
       case "deal_stale":
-        return t("deal_stale", { days: section.threshold });
+      case "mandate_expiring":
+      case "deposit_no_contract":
+        return t(section.rule, { days: section.threshold });
       case "deal_no_next_action":
       case "owner_deactivated":
         return t(section.rule);
@@ -150,6 +154,8 @@ export function ExceptionsPageClient({ view, today, brokers, kind, mine }: Excep
   const t = useTranslations("ExceptionsPage");
   const data = view.data;
   const formatLoc = useFormatter();
+  // Agency dates (`YYYY-MM-DD`) shown as such, as the mandate chip does: noon UTC, read in UTC.
+  const day = (key: string) => formatLoc.dateTime(new Date(`${key}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" });
   const ago = useRelativeTime();
   const ruleLine = useRuleLine();
 
@@ -315,6 +321,61 @@ export function ExceptionsPageClient({ view, today, brokers, kind, mine }: Excep
                   <span className="min-w-0 flex-1 text-xs text-muted-foreground">{t('stale.broker', { name: opp.assigned_to_name || t('stale.none') })}</span>
                   {canSnooze("deal_stale") && <SnoozeButton opportunityId={opp.id} ruleKey="deal_stale" title={opp.title} today={today} />}
                 </div>
+              </div>
+            ))}
+          </div>
+        ),
+    },
+    // property-deals (FR-MGR-09): on the property's broker; not snoozable (X2).
+    mandate_expiring: {
+      icon: <FileClock className="size-5" />,
+      title: t('mandateExpiring.title'),
+      description: t('mandateExpiring.description'),
+      body:
+        data.expiringMandates.length === 0 ? (
+          <p className="py-4 text-center text-body text-muted-foreground">{t('mandateExpiring.empty')}</p>
+        ) : (
+          <div className="space-y-3" data-testid="expiring-mandates">
+            {data.expiringMandates.map((m) => (
+              <div key={m.id} className="flex items-start justify-between gap-2 border-b border-border pb-3 text-body last:border-0 last:pb-0">
+                <div className="min-w-0">
+                  <Link href={`/properties/${m.property_id}`} className="font-semibold text-ink hover:text-primary hover:underline">
+                    #{m.property_code}
+                  </Link>
+                  <p className="text-xs text-muted-foreground">{t('mandateExpiring.broker', { name: m.assigned_to_name || t('mandateExpiring.none') })}</p>
+                </div>
+                <span className="shrink-0 text-xs text-muted-foreground whitespace-nowrap">
+                  {m.expires_on < today ? t('mandateExpiring.expired', { date: day(m.expires_on) }) : t('mandateExpiring.expires', { date: day(m.expires_on) })}
+                </span>
+              </div>
+            ))}
+          </div>
+        ),
+    },
+    // property-deals (FR-MGR-10): on the deal's owner; not snoozable (X2).
+    deposit_no_contract: {
+      icon: <Banknote className="size-5" />,
+      title: t('depositNoContract.title'),
+      description: t('depositNoContract.description'),
+      body:
+        data.depositsWithoutContract.length === 0 ? (
+          <p className="py-4 text-center text-body text-muted-foreground">{t('depositNoContract.empty')}</p>
+        ) : (
+          <div className="space-y-3" data-testid="deposits-without-contract">
+            {data.depositsWithoutContract.map((d) => (
+              <div key={d.offer_id} className="flex items-start justify-between gap-2 border-b border-border pb-3 text-body last:border-0 last:pb-0">
+                <div className="min-w-0">
+                  <Link href={`/opportunities/${d.opportunity_id}`} className="block truncate font-semibold text-ink hover:text-primary hover:underline">
+                    {d.title}
+                  </Link>
+                  <p className="text-xs text-muted-foreground">{t('depositNoContract.broker', { name: d.assigned_to_name || t('depositNoContract.none') })}</p>
+                </div>
+                <span className="shrink-0 text-xs text-muted-foreground whitespace-nowrap">
+                  {t('depositNoContract.paid', {
+                    amount: formatLoc.number(d.deposit_amount, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }),
+                    date: day(d.deposit_paid_on),
+                  })}
+                </span>
               </div>
             ))}
           </div>

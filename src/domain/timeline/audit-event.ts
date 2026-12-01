@@ -36,7 +36,61 @@ export type AuditEvent =
   | { kind: 'contactMethod'; event: ContactMethodAuditEvent; type: string; value: string; label: string | null }
   | { kind: 'inquiryDetails'; changes: InquiryDetailChange[] }
   | { kind: 'inquiryStatus'; from: string | null; to: string | null; dismissedReason: string | null }
+  | {
+      kind: 'viewing';
+      event: ViewingAuditEvent;
+      propertyId: string | null;
+      code: number | null;
+      /** The viewing's time: when scheduled, or the new time when moved. */
+      at: string | null;
+      interest: string | null;
+      /** The buyer's words, quoted on a done viewing (AC-3). */
+      feedback: string | null;
+      reason: string | null;
+      /** The new broker of a reassigned viewing. */
+      to: string | null;
+    }
+  | {
+      kind: 'offer';
+      event: OfferAuditEvent;
+      propertyId: string | null;
+      code: number | null;
+      /** `sale` or `rent` (the amount is then the monthly rent). */
+      offerType: string | null;
+      /** `client` or `owner`: who made the offer. */
+      side: string | null;
+      amount: number | null;
+    }
+  | {
+      kind: 'offerDeposit';
+      /** The first save, or a later one (the contract date added, or a correction). */
+      event: 'recorded' | 'changed';
+      propertyId: string | null;
+      code: number | null;
+      depositAmount: number | null;
+      paidOn: string | null;
+      contractOn: string | null;
+    }
+  | {
+      kind: 'mandate';
+      event: MandateAuditEvent;
+      /** `exclusive` or `non_exclusive`. */
+      mandateKind: string | null;
+      /** The listing it covers: `sale` or `rent`. */
+      offerType: string | null;
+      startsOn: string | null;
+      expiresOn: string | null;
+    }
   | { kind: 'other' };
+
+/** What happened to a mandate (AD-075). A renewal is the new mandate's `created` row. */
+export type MandateAuditEvent = 'added' | 'renewed' | 'expiryMoved' | 'changed' | 'ended' | 'listingClosed';
+
+/** What happened to an offer (AD-074). A counter-offer is the new offer's `created` row. */
+export type OfferAuditEvent = 'made' | 'countered' | 'accepted' | 'rejected' | 'withdrawn';
+
+/** What happened to a viewing (AD-073). */
+export type ViewingAuditEvent = 'scheduled' | 'rescheduled' | 'reassigned' | 'done' | 'noShow' | 'cancelled';
 
 /** The fields `audit_inquiry_changes` diffs, in its order (AD-067). `source` is stored by name. */
 export const INQUIRY_DETAIL_FIELDS = ['caller_name', 'caller_phone', 'caller_email', 'source', 'subject', 'description'] as const;
@@ -148,8 +202,107 @@ function describeInquiryDetails(meta: Record<string, unknown>): AuditEvent {
   return { kind: 'inquiryDetails', changes };
 }
 
+/**
+ * Audit rows the timelines leave out: the backfill's `created` row of a migrated viewing (AD-073,
+ * Task 5), since its task is already in the history; and an offer's `countered` row, since the
+ * counter-offer's own `created` row tells it (AD-074), so each offer event shows once.
+ */
+export function hiddenOnTimeline(row: Pick<AuditLogEntry, 'entity_type' | 'action' | 'metadata' | 'new_value'>): boolean {
+  if (row.entity_type === 'offer') return row.action === 'status_change' && row.new_value === 'countered';
+  // A renewed mandate's end: the renewal's `created` row (metadata.renews) tells it (AD-075).
+  if (row.entity_type === 'mandate') return row.action === 'status_change' && row.metadata?.reason === 'renewed';
+  return row.entity_type === 'viewing' && row.action === 'created' && row.metadata?.migrated === true;
+}
+
+const OFFER_DECISIONS: readonly string[] = ['accepted', 'rejected', 'withdrawn'];
+
+function describeOffer(row: AuditLogEntry, meta: Record<string, unknown>): AuditEvent {
+  const base = {
+    kind: 'offer' as const,
+    propertyId: text(meta.property_id),
+    code: num(meta.property_code),
+    offerType: text(meta.offer_type),
+    side: text(meta.side),
+    amount: num(meta.amount),
+  };
+  if (row.field_name === 'deposit') {
+    return {
+      kind: 'offerDeposit',
+      event: meta.first === true ? 'recorded' : 'changed',
+      propertyId: base.propertyId,
+      code: base.code,
+      depositAmount: num(meta.deposit_amount),
+      paidOn: text(meta.deposit_paid_on),
+      contractOn: text(meta.preliminary_contract_on),
+    };
+  }
+  if (row.action === 'created') return { ...base, event: text(meta.parent_id) ? 'countered' : 'made' };
+  if (row.action === 'status_change' && row.new_value && OFFER_DECISIONS.includes(row.new_value)) {
+    return { ...base, event: row.new_value as OfferAuditEvent };
+  }
+  return { kind: 'other' };
+}
+
+function describeMandate(row: AuditLogEntry, meta: Record<string, unknown>): AuditEvent {
+  const base = {
+    kind: 'mandate' as const,
+    mandateKind: text(meta.kind),
+    offerType: text(meta.offer_type),
+    startsOn: text(meta.starts_on),
+    expiresOn: text(meta.expires_on),
+  };
+  if (row.action === 'created') return { ...base, event: text(meta.renews) ? 'renewed' : 'added' };
+  if (row.action === 'field_change') return { ...base, event: row.field_name === 'expires_on' ? 'expiryMoved' : 'changed' };
+  if (row.action === 'status_change' && row.new_value === 'ended') {
+    return { ...base, event: meta.reason === 'listing_closed' ? 'listingClosed' : 'ended' };
+  }
+  return { kind: 'other' };
+}
+
+function describeViewing(row: AuditLogEntry, meta: Record<string, unknown>): AuditEvent {
+  const base = {
+    kind: 'viewing' as const,
+    propertyId: text(meta.property_id),
+    code: num(meta.property_code),
+    at: null as string | null,
+    interest: null as string | null,
+    feedback: null as string | null,
+    reason: null as string | null,
+    to: null as string | null,
+  };
+  if (row.action === 'created') return { ...base, event: 'scheduled', at: text(meta.scheduled_at) };
+  if (row.field_name === 'scheduled_at') return { ...base, event: 'rescheduled', at: row.new_value };
+  if (row.action === 'assignment_change') {
+    return { ...base, event: 'reassigned', to: text(meta.new_name) ?? text(meta.new_email) };
+  }
+  if (row.action === 'status_change') {
+    if (row.new_value === 'done') return { ...base, event: 'done', interest: text(meta.interest), feedback: text(meta.feedback) };
+    if (row.new_value === 'no_show') return { ...base, event: 'noShow', feedback: text(meta.feedback) };
+    if (row.new_value === 'cancelled') return { ...base, event: 'cancelled', reason: text(meta.cancel_reason) };
+  }
+  return { kind: 'other' };
+}
+
+type EmbeddedViewing = { id: string; migrated: boolean };
+
+/**
+ * A task the timelines leave out: one its (non-migrated) viewing stands for, whose own rows say
+ * when it was scheduled and how it went (AD-073). A migrated viewing's rows are hidden instead,
+ * so its old task stays. `viewing` is the reverse embed, a list or one row.
+ */
+export function taskHiddenOnTimeline(task: { viewing?: EmbeddedViewing | EmbeddedViewing[] | null }): boolean {
+  const viewing = Array.isArray(task.viewing) ? task.viewing[0] : task.viewing;
+  return !!viewing && !viewing.migrated;
+}
+
 export function describeAudit(row: AuditLogEntry): AuditEvent {
   const meta = row.metadata ?? {};
+
+  if (row.entity_type === 'viewing') return describeViewing(row, meta);
+
+  if (row.entity_type === 'offer') return describeOffer(row, meta);
+
+  if (row.entity_type === 'mandate') return describeMandate(row, meta);
 
   if (row.entity_type === 'inquiry' && row.field_name === 'details') return describeInquiryDetails(meta);
 

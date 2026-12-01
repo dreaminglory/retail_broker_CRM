@@ -54,6 +54,27 @@ describe('opportunityListFilterSchema', () => {
   });
 });
 
+describe('opportunityListFilterSchema: the property-deal keys (Task 14)', () => {
+  it('accepts each key with its own sort', () => {
+    const viewings = { viewing_feedback_due: true, sort: 'viewing_due_asc' };
+    const offers = { offer_pending: true, sort: 'offer_pending_asc' };
+    expect(opportunityListFilterSchema.parse(viewings)).toEqual(viewings);
+    expect(opportunityListFilterSchema.parse(offers)).toEqual(offers);
+    expect(opportunityListFilterSchema.parse({ offer_pending: true, viewing_feedback_due: false })).toEqual({ offer_pending: true, viewing_feedback_due: false });
+  });
+
+  it('refuses a sort without its key, which the SQL would ignore', () => {
+    expect(opportunityListFilterSchema.safeParse({ sort: 'offer_pending_asc' }).success).toBe(false);
+    expect(opportunityListFilterSchema.safeParse({ offer_pending: false, sort: 'offer_pending_asc' }).success).toBe(false);
+    expect(opportunityListFilterSchema.safeParse({ offer_pending: true, sort: 'viewing_due_asc' }).success).toBe(false);
+  });
+
+  it('refuses a non-boolean key', () => {
+    expect(opportunityListFilterSchema.safeParse({ viewing_feedback_due: 'yes' }).success).toBe(false);
+    expect(opportunityListFilterSchema.safeParse({ offer_pending: 1 }).success).toBe(false);
+  });
+});
+
 describe('inquiryListFilterSchema', () => {
   it('accepts its keys and refuses the opportunity-only ones', () => {
     const filter = { status: ['new'], assigned_to: 'unassigned', source_id: [UUID], search: 'Ivan', sort: 'received_asc' };

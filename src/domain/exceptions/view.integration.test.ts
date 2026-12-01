@@ -74,18 +74,21 @@ describeServices('Exceptions: tiles and filters against the local stack', () => 
     // Owner-deactivated rows (another suite may leave one meanwhile) count under their own kind.
     const gone = data.ownerDeactivated?.items ?? [];
     const goneOf = (kind: string) => gone.filter((item) => item.kind === kind).length;
+    // The property-deal rules (other suites may add rows meanwhile): deposits are deals, mandates properties.
+    const deposits = data.depositsWithoutContract.length;
+    const mandates = data.expiringMandates.length;
 
     expect(snoozed).toContain(snoozedId);
     expect(v.chips).toEqual({
-      all: data.unassignedInquiries.length + data.overdueTasksByBroker.length + deals + gone.length,
+      all: data.unassignedInquiries.length + data.overdueTasksByBroker.length + deals + gone.length + deposits + mandates,
       inquiry: data.unassignedInquiries.length + goneOf('inquiry'),
       task: data.overdueTasksByBroker.length + goneOf('task'),
-      deal: deals + goneOf('deal'),
-      property: goneOf('property'),
+      deal: deals + goneOf('deal') + deposits,
+      property: goneOf('property') + mandates,
     });
     expect(v.tiles.open).toBe(v.chips.all);
-    // At the default rules the critical sections are the unassigned inquiries and Owner deactivated.
-    expect(v.tiles.critical).toBe(data.unassignedInquiries.length + gone.length);
+    // At the default rules the critical sections are the unassigned inquiries, Owner deactivated and the deposits.
+    expect(v.tiles.critical).toBe(data.unassignedInquiries.length + gone.length + deposits);
     expect(v.tiles.snoozed).toBe(snoozed.length);
   });
 
@@ -121,7 +124,7 @@ describeServices('Exceptions: tiles and filters against the local stack', () => 
     const deals = view(snap, { kind: 'deal' });
 
     expect(deals.chips).toEqual(all.chips);
-    expect(deals.sections.every((s) => ['deal_stale', 'deal_no_next_action', 'owner_deactivated'].includes(s.rule))).toBe(true);
+    expect(deals.sections.every((s) => ['deal_stale', 'deal_no_next_action', 'owner_deactivated', 'deposit_no_contract'].includes(s.rule))).toBe(true);
     expect(deals.data.unassignedInquiries).toEqual([]);
   });
 });

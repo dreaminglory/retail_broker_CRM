@@ -31,6 +31,8 @@ describe('opportunityFilterFromParams: the opportunity list URL as a saved filte
       next: 'overdue',
       untouched: '14',
       matches: 'new',
+      viewings: 'feedback',
+      offers: 'pending',
       page: '3',
     });
     expect(filter).toEqual({
@@ -43,6 +45,8 @@ describe('opportunityFilterFromParams: the opportunity list URL as a saved filte
       next_action: 'overdue',
       no_touch_days: 14,
       has_new_matches: true,
+      viewing_feedback_due: true,
+      offer_pending: true,
       search: 'Lozenets',
       sort: 'created_desc',
     });
@@ -65,6 +69,8 @@ describe('opportunityFilterFromParams: the opportunity list URL as a saved filte
         next: 'later',
         untouched: '-3',
         matches: 'yes',
+        viewings: 'all',
+        offers: 'any',
       })
     ).toEqual({ status: ['active'], sort: 'created_desc' });
   });
@@ -131,6 +137,19 @@ describe('listFilterFromParams and listParamsFromFilter pick the mapping by enti
     expect(listFilterFromParams('opportunity', { status: 'won' })).toEqual({ entity: 'opportunity', filter: { status: ['won'], sort: 'created_desc' } });
     expect(listFilterFromParams('inquiry', { status: 'new' })).toEqual({ entity: 'inquiry', filter: { status: ['new'], sort: 'received_desc' } });
     expect(listParamsFromFilter({ entity: 'inquiry', filter: { status: ['new'] } }).toString()).toBe('status=new');
+  });
+});
+
+describe('the property-deal keys on the list URL (property-deals Task 14)', () => {
+  it('round-trips viewings=feedback and offers=pending', () => {
+    const params = opportunityParamsFromFilter({ viewing_feedback_due: true, offer_pending: true });
+    expect(params.get('viewings')).toBe('feedback');
+    expect(params.get('offers')).toBe('pending');
+    expect(shownExactly({ entity: 'opportunity', filter: { viewing_feedback_due: true, offer_pending: true } })).toBe(true);
+  });
+
+  it('the page cannot show the oldest-first sorts of the built-in lists', () => {
+    expect(shownExactly({ entity: 'opportunity', filter: { offer_pending: true, sort: 'offer_pending_asc' } })).toBe(false);
   });
 });
 

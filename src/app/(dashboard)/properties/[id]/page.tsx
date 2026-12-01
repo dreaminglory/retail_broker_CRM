@@ -16,7 +16,18 @@ import { CONFIG_ROLES, hasRole } from "@/lib/roles";
 import { PropertyPartyService } from "@/domain/property-parties/service";
 import { OpportunityPropertyService } from "@/domain/opportunity-properties/service";
 import { PropertyOpportunities } from "@/components/domain/properties/property-opportunities";
-import { ScheduleViewingButton } from "@/components/domain/properties/schedule-viewing-button";
+import { ScheduleViewingDialog } from "@/components/domain/viewings/schedule-viewing-dialog";
+import { ViewingService } from "@/domain/viewings/service";
+import { chipByDeal, doneCount } from "@/domain/viewings/summary";
+import { OfferService } from "@/domain/offers/service";
+import { chipOfferByDeal } from "@/domain/offers/chain";
+import { OffersReadonly } from "@/components/domain/offers/offers-readonly";
+import { MandateService } from "@/domain/mandates/service";
+import { mandatesByListing, openMandates } from "@/domain/mandates/summary";
+import { MandateChips } from "@/components/domain/mandates/mandate-chip";
+import { MandateSection } from "@/components/domain/mandates/mandate-section";
+import { getAgencySettings } from "@/domain/agencies/settings";
+import { agencyDateKey } from "@/lib/time/agency-day";
 import { MemberRepository } from "@/domain/members/repository";
 import type { Locale } from "@/i18n/config";
 import { TimelineService } from "@/domain/timeline/service";
@@ -66,7 +77,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
   // Only the open tab's heavy parts load: matches for Buyers and deals, the timeline for History.
   // A tab switch changes `?tab=`, which brings the server content of the new tab.
   const showMatches = property.status === "active" && tab === "deals";
-  const [listings, parties, opportunityLinks, brokers, timeline, matches] = await Promise.all([
+  const [listings, parties, opportunityLinks, brokers, timeline, matches, viewings, offers, settings, mandates] = await Promise.all([
     new ListingService(supabase).listForProperty(property.id, property.agency_id),
     new PropertyPartyService(supabase).listForProperty(property.id, property.agency_id),
     new OpportunityPropertyService(supabase).listForProperty(property.id, property.agency_id),
@@ -79,15 +90,28 @@ export default async function PropertyPage({ params, searchParams }: Props) {
           pageSize: view.all ? undefined : MATCH_PREVIEW_SIZE,
         })
       : null,
+    // One query: the overview's count and the Купувачи chips (property-deals).
+    tab === "history" ? Promise.resolve([]) : new ViewingService(supabase).listForProperty(property.id, property.agency_id),
+    // The Купувачи chips and the read-only Оферти section (property-deals, FR-OFF-05).
+    tab === "deals" ? new OfferService(supabase).listForProperty(property.id, property.agency_id) : Promise.resolve([]),
+    getAgencySettings(property.agency_id),
+    // The header chip on every tab and the Договор section on the overview (property-deals, FR-MAN-04).
+    new MandateService(supabase).listForProperty(property.id, property.agency_id),
   ]);
+  const today = agencyDateKey(settings.timezone);
   const openOffers = [...new Set(listings.filter((listing) => listing.status === "active" || listing.status === "reserved").map((listing) => listing.offer_type))];
   const baseParams = matchBaseParams(query, PROPERTY_MATCH_KEYS, view, matches?.page ?? 1);
   // A viewing is scheduled on an active deal this property is a candidate on (rule 8: not when archived).
   const viewingDeals = opportunityLinks
     .filter((link) => link.relation === "candidate" && link.opportunity.status === "active")
     .map((link) => ({ id: link.opportunity.id, title: link.opportunity.title }));
+  const attendeeOptions =
+    tab === "deals" && property.status === "active"
+      ? await new ViewingService(supabase).attendeeOptions(property.agency_id, viewingDeals.map((deal) => deal.id), [property.id])
+      : { clients: {}, owners: {} };
 
   const t = await getTranslations("PropertyDetail");
+  const tViewings = await getTranslations("Viewings");
   const enums = await getTranslations("Enums");
   const format = await getFormatter();
   const headline = propertyHeadline(enums, property);
@@ -128,6 +152,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
             {propertyCode(property)}
           </Badge>
           {property.status === "archived" && <Badge variant="secondary">{t("archived")}</Badge>}
+          <MandateChips mandates={openMandates(mandates)} />
         </div>
         <h1 className="text-title text-ink">{t("title", { headline, place })}</h1>
         {property.address && <p className="text-body text-muted-foreground">{property.address}</p>}
@@ -149,6 +174,13 @@ export default async function PropertyPage({ params, searchParams }: Props) {
 
       <ListingSection property={property} listings={listings} />
 
+      <MandateSection
+        groups={mandatesByListing(listings, mandates)}
+        parties={parties.current.map((party) => ({ contactId: party.contact_id, name: party.contact.display_name }))}
+        today={today}
+        readOnly={property.status === "archived"}
+      />
+
       <section className="rounded-lg border border-border bg-surface p-5" aria-labelledby="property-work">
         <h2 id="property-work" className="mb-3 text-label uppercase text-muted-foreground">
           {t("work")}
@@ -161,6 +193,10 @@ export default async function PropertyPage({ params, searchParams }: Props) {
           <div>
             <dt className="text-muted-foreground">{t("createdAt")}</dt>
             <dd className="tabular-nums">{format.dateTime(new Date(property.created_at), { dateStyle: "medium" })}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground" title={tViewings("countHint")}>{tViewings("count")}</dt>
+            <dd className="tabular-nums font-medium">{doneCount(viewings)}</dd>
           </div>
         </dl>
         {property.description && <p className="mt-4 whitespace-pre-line text-sm">{property.description}</p>}
@@ -175,17 +211,26 @@ export default async function PropertyPage({ params, searchParams }: Props) {
       )}
       <PropertyOpportunities
         links={opportunityLinks}
+        viewingChips={chipByDeal(viewings)}
+        offerChips={chipOfferByDeal(offers)}
         action={
           property.status === "active" ? (
-            <ScheduleViewingButton
-              propertyId={property.id}
-              code={propertyCode(property)}
+            <ScheduleViewingDialog
+              property={{
+                id: property.id,
+                code: propertyCode(property),
+                label: [propertyCode(property), headline, place, property.area_m2 ? m2(property.area_m2) : null].filter(Boolean).join(" · "),
+              }}
               deals={viewingDeals}
               brokers={brokers}
+              defaultBrokerId={membership?.userId ?? null}
+              clients={attendeeOptions.clients}
+              owners={attendeeOptions.owners[property.id] ?? []}
             />
           ) : undefined
         }
       />
+      <OffersReadonly offers={offers} today={today} />
     </>
   );
 

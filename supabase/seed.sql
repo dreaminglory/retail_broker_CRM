@@ -810,3 +810,121 @@ BEGIN
     ) AS t(title, kind, days);
   END LOOP;
 END $$;
+
+-- ==============================================================================
+-- property-deals (Task 2, AD-073). Viewings through schedule_viewing, as each agency's broker,
+-- on its buyer deal (Alpha Opp 1 / Beta Opp 2); the deal's primary contact attends as client.
+--   tomorrow 11:00                         scheduled (AC-1-like); creates the candidate link
+-- On properties that are not seeded matches of the deal, so the matching lists keep their rows.
+--   yesterday 17:00                        still scheduled: "без обратна връзка" (AC-9)
+--   in 3 days, then its task cancelled     cancelled with the task's reason
+--   5 days ago, completed done             interest high with feedback, on the offered link (stays offered)
+--   3 days ago, completed no-show          the link stays as it was
+-- ==============================================================================
+DO $$
+DECLARE
+  v_a RECORD;
+  v_day0 TIMESTAMP := date_trunc('day', now() AT TIME ZONE 'Europe/Sofia');
+  v_cancel UUID;
+  v_done UUID;
+  v_noshow UUID;
+BEGIN
+  FOR v_a IN
+    SELECT * FROM (VALUES
+      ('11111111-4444-4444-4444-444444444444'::uuid, '11111111-6666-6666-6666-666666666661'::uuid,
+       '11111111-9999-0000-0000-000000000004'::uuid, '11111111-9999-0000-0000-000000000006'::uuid,
+       '11111111-9999-0000-0000-000000000003'::uuid),
+      ('22222222-4444-4444-4444-444444444444'::uuid, '22222222-6666-6666-6666-666666666662'::uuid,
+       '22222222-9999-0000-0000-000000000004'::uuid, '22222222-9999-0000-0000-000000000006'::uuid,
+       '22222222-9999-0000-0000-000000000003'::uuid)
+    ) AS t(broker_id, deal_id, tomorrow_property, past_property, cancelled_property)
+    CROSS JOIN LATERAL (VALUES (
+      CASE WHEN t.broker_id = '11111111-4444-4444-4444-444444444444'::uuid
+        THEN '11111111-9999-0000-0000-000000000001'::uuid ELSE '22222222-9999-0000-0000-000000000001'::uuid END
+    )) AS d(done_property)
+  LOOP
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_a.broker_id, 'role', 'authenticated')::text, true);
+
+    PERFORM public.schedule_viewing(v_a.deal_id, v_a.tomorrow_property,
+      (v_day0 + interval '1 day 11 hours') AT TIME ZONE 'Europe/Sofia', 45, v_a.broker_id, NULL,
+      'Оглед #' || (SELECT code FROM public.properties WHERE id = v_a.tomorrow_property));
+
+    PERFORM public.schedule_viewing(v_a.deal_id, v_a.past_property,
+      (v_day0 - interval '1 day' + interval '17 hours') AT TIME ZONE 'Europe/Sofia', 60, v_a.broker_id, NULL,
+      'Оглед #' || (SELECT code FROM public.properties WHERE id = v_a.past_property));
+
+    v_cancel := public.schedule_viewing(v_a.deal_id, v_a.cancelled_property,
+      (v_day0 + interval '3 days 15 hours') AT TIME ZONE 'Europe/Sofia', 45, v_a.broker_id, NULL,
+      'Оглед #' || (SELECT code FROM public.properties WHERE id = v_a.cancelled_property));
+    UPDATE public.tasks SET status = 'cancelled', outcome = 'Клиентът отложи огледа'
+    WHERE id = (SELECT task_id FROM public.viewings WHERE id = v_cancel);
+
+    v_done := public.schedule_viewing(v_a.deal_id, v_a.done_property,
+      (v_day0 - interval '5 days' + interval '11 hours') AT TIME ZONE 'Europe/Sofia', 45, v_a.broker_id, NULL,
+      'Оглед #' || (SELECT code FROM public.properties WHERE id = v_a.done_property));
+    PERFORM public.complete_viewing(v_done, 'done', 'high', 'Харесва му, иска паркомясто.');
+
+    v_noshow := public.schedule_viewing(v_a.deal_id, v_a.tomorrow_property,
+      (v_day0 - interval '3 days' + interval '16 hours') AT TIME ZONE 'Europe/Sofia', 30, v_a.broker_id, NULL,
+      'Оглед #' || (SELECT code FROM public.properties WHERE id = v_a.tomorrow_property));
+    PERFORM public.complete_viewing(v_noshow, 'no_show', NULL, NULL);
+  END LOOP;
+
+  PERFORM set_config('request.jwt.claims', '', true);
+END $$;
+
+-- ==============================================================================
+-- property-deals (Task 7, AD-074). An offer chain through make_offer, as Alpha's broker, on
+-- Alpha's buyer deal (Alpha Opp 1) and its offered sale listing (185 000): the client offered
+-- 170 000, the owner countered 180 000, which is still pending (Оферти чакащи отговор).
+-- ==============================================================================
+DO $$
+DECLARE
+  v_first UUID;
+BEGIN
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', '11111111-4444-4444-4444-444444444444', 'role', 'authenticated')::text, true);
+
+  v_first := public.make_offer('11111111-6666-6666-6666-666666666661', '11111111-9999-0000-0000-000000000001',
+    170000, (now() AT TIME ZONE 'Europe/Sofia')::date + 3, 'С ипотечен кредит, сделка до 60 дни', NULL);
+  PERFORM public.make_offer('11111111-6666-6666-6666-666666666661', '11111111-9999-0000-0000-000000000001',
+    180000, (now() AT TIME ZONE 'Europe/Sofia')::date + 5, NULL, v_first);
+
+  PERFORM set_config('request.jwt.claims', '', true);
+END $$;
+
+-- ==============================================================================
+-- property-deals (Task 11, AD-075). Mandates through save_mandate, as each agency's broker:
+--   #1001's sale listing   exclusive, signed with its owner, started 5 months ago and expiring in
+--                          10 days (AC-8: "Изтичащ ексклузивен договор"); its reminder is due
+--                          tomorrow 10:00, since 14 days before has passed
+--   #1004's sale listing   non-exclusive, no expiry, no reminder
+-- ==============================================================================
+DO $$
+DECLARE
+  v_a RECORD;
+  v_today DATE := (now() AT TIME ZONE 'Europe/Sofia')::date;
+BEGIN
+  FOR v_a IN
+    SELECT * FROM (VALUES
+      ('11111111-4444-4444-4444-444444444444'::uuid, '11111111-9999-0000-0000-000000000001'::uuid,
+       '11111111-9999-0000-0000-000000000004'::uuid, '11111111-5555-5555-5555-555555555552'::uuid),
+      ('22222222-4444-4444-4444-444444444444'::uuid, '22222222-9999-0000-0000-000000000001'::uuid,
+       '22222222-9999-0000-0000-000000000004'::uuid, '22222222-5555-5555-5555-555555555551'::uuid)
+    ) AS t(broker_id, exclusive_property, open_property, owner_id)
+  LOOP
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_a.broker_id, 'role', 'authenticated')::text, true);
+
+    PERFORM public.save_mandate(
+      (SELECT id FROM public.listings WHERE property_id = v_a.exclusive_property AND offer_type = 'sale'),
+      NULL, false, 'exclusive', v_today - 150, v_today + 10, v_a.owner_id, 'Ключ в офиса',
+      'Подновяване на договор #' || (SELECT code FROM public.properties WHERE id = v_a.exclusive_property));
+
+    PERFORM public.save_mandate(
+      (SELECT id FROM public.listings WHERE property_id = v_a.open_property AND offer_type = 'sale'),
+      NULL, false, 'non_exclusive', v_today - 30, NULL, NULL, NULL,
+      'Подновяване на договор #' || (SELECT code FROM public.properties WHERE id = v_a.open_property));
+  END LOOP;
+
+  PERFORM set_config('request.jwt.claims', '', true);
+END $$;

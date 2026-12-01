@@ -28,7 +28,16 @@ import { TaskList } from "@/components/domain/opportunities/task-list";
 import { CloseOpportunityDialog } from "@/components/domain/opportunities/close-opportunity-dialog";
 import { OpportunityActivity } from "./opportunity-activity";
 import { PropertyLinks, SubjectProperty } from "@/components/domain/opportunities/property-links";
+import type { DealViewingContext } from "@/components/domain/viewings/schedule-viewing-dialog";
+import { ViewingChip } from "@/components/domain/viewings/viewing-list";
+import type { Viewing } from "@/domain/viewings/types";
+import type { OfferOnProperty, OfferWithListing } from "@/domain/offers/types";
+import { chipOffer, offersByProperty } from "@/domain/offers/chain";
+import { OfferChip, OffersReadonly } from "@/components/domain/offers/offers-readonly";
+import { agencyDateKey } from "@/lib/time/agency-day";
+import { byProperty, chipViewing } from "@/domain/viewings/summary";
 import type { OpportunityPropertyWithProperty } from "@/domain/opportunity-properties/types";
+import { viewedPropertyLinks } from "@/domain/opportunity-properties/viewed";
 import { RequirementSection } from "@/components/domain/requirements/requirement-section";
 import type { Requirement } from "@/domain/requirements/types";
 import { requirementEditable } from "@/domain/requirements/validation";
@@ -56,7 +65,7 @@ import { Badge } from "@/components/ui/badge";
 import { ContactLinks } from "@/components/domain/calls/contact-links";
 import { contactEmail, contactPhone } from "@/domain/tasks/call-phone";
 import { propertyCode, propertyHeadline } from "@/components/domain/properties/property-labels";
-import { useTranslations, useFormatter } from "next-intl";
+import { useTranslations, useFormatter, useNow } from "next-intl";
 import { useStageTranslation } from "@/lib/i18n/use-stage-translation";
 
 interface OpportunityDetailClientProps {
@@ -81,6 +90,16 @@ interface OpportunityDetailClientProps {
   matchesSection?: ReactNode;
   /** The open tab, from `?tab=` (spec ui-bright: Път is the default). */
   initialTab: DealTab;
+  /** Scheduling a viewing on a linked property (property-deals); absent on a closed or seller deal. */
+  viewing?: DealViewingContext;
+  /** The deal's viewings, newest first (buyer and tenant deals). */
+  viewings?: Viewing[];
+  /** The deal's offers, newest first (buyer and tenant deals, property-deals). */
+  offers?: OfferWithListing[];
+  /** A seller or landlord deal's subject property offers, read-only. */
+  subjectOffers?: OfferOnProperty[];
+  /** Owners and managers correct a deposit field already set (AD-074). */
+  canCorrectDeposit?: boolean;
 }
 
 export function OpportunityDetailClient({
@@ -98,6 +117,11 @@ export function OpportunityDetailClient({
   matchesSection,
   requirement,
   initialTab,
+  viewing,
+  viewings = [],
+  offers = [],
+  subjectOffers = [],
+  canCorrectDeposit = false,
 }: OpportunityDetailClientProps) {
   const t = useTranslations("OpportunityDetail");
   const getStageName = useStageTranslation();
@@ -149,8 +173,12 @@ export function OpportunityDetailClient({
     (deactivatedOwnerName ? enums("deactivatedMember", { name: deactivatedOwnerName }) : undefined);
   const phone = primaryContact ? contactPhone(primaryContact) : null;
   const email = primaryContact ? contactEmail(primaryContact) : null;
-  // Viewed properties (deal.png's right column): the linked ones, offered or seen.
-  const viewed = propertyLinks.filter((link) => link.status !== "rejected");
+  // Viewed properties (deal.png's right column): the candidates offered or seen.
+  const viewed = viewedPropertyLinks(propertyLinks);
+  const viewingsByProperty = byProperty(viewings);
+  const offersByLink = offersByProperty(offers);
+  // The agency's today, for "Изтекла" (computed on read, AD-074).
+  const today = agencyDateKey(timeZone, useNow());
   
   const formatter = new Intl.NumberFormat("bg-BG", {
     style: "currency",
@@ -331,7 +359,13 @@ export function OpportunityDetailClient({
                 <h2 id={`${tabsId}-path-title`} className="mb-5 text-label uppercase text-muted-foreground">
                   {t("tabs.path")}
                 </h2>
-                <StagePath stages={stages} currentStageId={opportunity.stage_id} label={t("tabs.path")} />
+                <StagePath
+                  stages={stages}
+                  currentStageId={opportunity.stage_id}
+                  label={t("tabs.path")}
+                  // Капаро on a buyer deal (deal.png): done once an accepted offer's deposit is paid.
+                  deposit={opportunity.type === "buyer" ? { paid: offers.some((offer) => offer.deposit_paid_on !== null) } : undefined}
+                />
               </section>
 
               <TaskList
@@ -394,10 +428,26 @@ export function OpportunityDetailClient({
               {hasRequirementTab ? (
                 <>
                   {matchesSection}
-                  <PropertyLinks opportunityId={opportunity.id} links={propertyLinks} />
+                  <PropertyLinks
+                    opportunityId={opportunity.id}
+                    links={propertyLinks}
+                    viewing={viewing}
+                    viewings={viewingsByProperty}
+                    brokers={brokers}
+                    offers={{
+                      byProperty: offersByLink,
+                      offerType: opportunity.type === "tenant" ? "rent" : "sale",
+                      today,
+                      editable: opportunity.status === "active" || opportunity.status === "nurture",
+                      canCorrectDeposit,
+                    }}
+                  />
                 </>
               ) : (
-                <SubjectProperty opportunityId={opportunity.id} links={propertyLinks} />
+                <>
+                  <SubjectProperty opportunityId={opportunity.id} links={propertyLinks} />
+                  <OffersReadonly offers={subjectOffers} today={today} />
+                </>
               )}
             </TabPanel>
           )}
@@ -441,7 +491,17 @@ export function OpportunityDetailClient({
                         {propertyCode(link.property)} · {propertyHeadline(enums, link.property)}
                       </Link>
                     </div>
-                    <Badge variant="secondary">{enums(`propertyLinkStatus.${link.status}`)}</Badge>
+                    {(() => {
+                      // The latest offer, else the latest viewing (deal.png: "Оферта € 228 000", "Оглед 20 ное"), else the link's status.
+                      const offer = chipOffer(offersByLink.get(link.property.id) ?? []);
+                      if (offer) return <OfferChip offer={offer} />;
+                      const latest = chipViewing(viewingsByProperty.get(link.property.id) ?? []);
+                      return latest ? (
+                        <ViewingChip at={latest.scheduled_at} />
+                      ) : (
+                        <Badge variant="secondary">{enums(`propertyLinkStatus.${link.status}`)}</Badge>
+                      );
+                    })()}
                   </li>
                 ))}
               </ul>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Stage } from '@/domain/stages/types';
-import { stagePath } from './stage-path';
+import { stagePath, withDepositStep } from './stage-path';
 
 const stage = (id: string, sort_order: number, terminal_type: Stage['terminal_type'] = null): Stage => ({
   id,
@@ -35,5 +35,28 @@ describe('stagePath (deal page Път tab, ui-bright T10)', () => {
 
   it('marks nothing done when the stage is unknown', () => {
     expect(stagePath(STAGES, 'gone').every((s) => s.state === 'todo')).toBe(true);
+  });
+});
+
+describe('withDepositStep (property-deals, FR-OFF-04)', () => {
+  it('adds Капаро after the open stages, done once the deposit is paid', () => {
+    const steps = withDepositStep(stagePath(STAGES, 'viewing'), true);
+    expect(steps.map((s) => ('stage' in s ? s.stage.id : 'deposit') + ':' + s.state)).toEqual([
+      'new:done',
+      'viewing:current',
+      'offer:todo',
+      'deposit:done',
+    ]);
+  });
+
+  it('keeps it before the closing stage, to do without a deposit', () => {
+    const steps = withDepositStep(stagePath(STAGES, 'lost'), false);
+    expect(steps.map((s) => ('stage' in s ? s.stage.id : 'deposit') + ':' + s.state)).toEqual([
+      'new:done',
+      'viewing:done',
+      'offer:done',
+      'deposit:todo',
+      'lost:current',
+    ]);
   });
 });

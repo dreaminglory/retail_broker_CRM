@@ -20,13 +20,13 @@ export class ExceptionRulesRepository {
     return (data ?? []) as ExceptionRuleRow[];
   }
 
-  /** The five rules in force: saved rows over the defaults. */
+  /** The rules in force: saved rows over the defaults. */
   async resolve(agencyId: string): Promise<ResolvedRules> {
     return resolveRules(await this.findAll(agencyId));
   }
 
   /**
-   * Saves all five rules in one upsert, in the saver's name (the policies require it). The
+   * Saves all the rules in one upsert, in the saver's name (the policies require it). The
    * `updated_at` trigger stamps the time. Takes effect on the next load everywhere (rule 20).
    */
   async saveAll(agencyId: string, userId: string, rules: ExceptionRulesInput): Promise<void> {

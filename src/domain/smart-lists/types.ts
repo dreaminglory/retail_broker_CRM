@@ -22,6 +22,8 @@ export type BuiltInListId =
   | 'hot-no-touch'
   | 'sellers-need-update'
   | 'new-matches'
+  | 'viewings-no-feedback'
+  | 'offers-pending'
   | 'unassigned-deals'
   | 'new-inquiries'
   | 'unassigned-inquiries';

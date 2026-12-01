@@ -2,7 +2,7 @@ import { DomainError } from '@/lib/errors';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ProfileRepository } from '@/domain/profiles/repository';
 import type { Profile } from '@/domain/profiles/types';
-import { getStaleThreshold } from '@/lib/time/agency-day';
+import { addDaysToKey, agencyDateKey, getStaleThreshold } from '@/lib/time/agency-day';
 import type { ResolvedRules } from './rules';
 
 const MINUTE_MS = 60_000;
@@ -15,7 +15,11 @@ const DAY_MS = 86_400_000;
  */
 export function exceptionWindows(rules: ResolvedRules, timezone: string, now: Date) {
   const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  const today = agencyDateKey(timezone, now);
   return {
+    // Date columns: agency calendar days either side of today (property-deals FR-MGR-09, FR-MGR-10).
+    mandatesExpiringOnOrBefore: rules.mandate_expiring.enabled ? addDaysToKey(today, rules.mandate_expiring.threshold) : null,
+    depositsPaidOnOrBefore: rules.deposit_no_contract.enabled ? addDaysToKey(today, -rules.deposit_no_contract.threshold) : null,
     inquiriesReceivedBefore: rules.unassigned_inquiry.enabled ? before(rules.unassigned_inquiry.threshold * MINUTE_MS) : null,
     tasksDueBefore: rules.overdue_tasks.enabled ? before(rules.overdue_tasks.threshold * DAY_MS) : null,
     // getStaleThreshold returns an offset ISO string; normalised to UTC like the other bounds.
@@ -148,6 +152,29 @@ function taskLink(task: PendingTaskRow): OwnerDeactivatedTaskLink {
   return null;
 }
 
+/** "Изтичащ ексклузивен договор" (FR-MGR-09): an open exclusive mandate, on the property's broker. */
+export interface ExpiringMandate {
+  id: string;
+  property_id: string;
+  property_code: string;
+  /** `YYYY-MM-DD`; may already have passed while the mandate is still open. */
+  expires_on: string;
+  assigned_to: string | null;
+  assigned_to_name: string | null;
+}
+
+/** "Капаро без договор" (FR-MGR-10): an accepted offer's deposit with no contract date, on the deal's owner. */
+export interface DepositWithoutContract {
+  offer_id: string;
+  opportunity_id: string;
+  title: string;
+  deposit_amount: number;
+  /** `YYYY-MM-DD`. */
+  deposit_paid_on: string;
+  assigned_to: string | null;
+  assigned_to_name: string | null;
+}
+
 export interface ExceptionData {
   unassignedInquiries: UnassignedInquiry[];
   overdueTasksByBroker: OverdueTasksByBroker[];
@@ -156,6 +183,10 @@ export interface ExceptionData {
   workloadDistribution: WorkloadDistribution[];
   /** Null when the agency has no deactivated member: the section and its queries are skipped. */
   ownerDeactivated: OwnerDeactivated | null;
+  /** Soonest expiry first; empty when the rule is off. */
+  expiringMandates: ExpiringMandate[];
+  /** Oldest deposit first; empty when the rule is off. */
+  depositsWithoutContract: DepositWithoutContract[];
 }
 
 export class ExceptionsRepository {
@@ -266,6 +297,12 @@ export class ExceptionsRepository {
     atRiskOpportunities.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
     staleOpportunities.sort((a, b) => new Date(a.updated_at).getTime() - new Date(b.updated_at).getTime());
 
+    // 6 & 7. The property-deal rules: one query each on its partial index, skipped when off.
+    const [expiringMandates, depositsWithoutContract] = await Promise.all([
+      this.getExpiringMandates(agencyId, windows.mandatesExpiringOnOrBefore),
+      this.getDepositsWithoutContract(agencyId, windows.depositsPaidOnOrBefore),
+    ]);
+
     // 5. Workload Distribution
     const workloadMap = new Map<string, { active_opportunities: number; pending_tasks: number }>();
     
@@ -313,6 +350,8 @@ export class ExceptionsRepository {
     atRiskOpportunities.forEach((o) => { if (o.assigned_to) allBrokerIds.add(o.assigned_to); });
     staleOpportunities.forEach((o) => { if (o.assigned_to) allBrokerIds.add(o.assigned_to); });
     workloadDistribution.forEach((w) => allBrokerIds.add(w.broker_id));
+    expiringMandates.forEach((m) => { if (m.assigned_to) allBrokerIds.add(m.assigned_to); });
+    depositsWithoutContract.forEach((d) => { if (d.assigned_to) allBrokerIds.add(d.assigned_to); });
 
     const profilesMap = await this.profileRepo.getProfilesByIds(Array.from(allBrokerIds));
 
@@ -341,7 +380,71 @@ export class ExceptionsRepository {
         broker_name: resolveName(w.broker_id, profilesMap) ?? w.broker_id,
       })),
       ownerDeactivated: await this.getOwnerDeactivated(agencyId),
+      expiringMandates: expiringMandates.map((m) => ({ ...m, assigned_to_name: resolveName(m.assigned_to, profilesMap) })),
+      depositsWithoutContract: depositsWithoutContract.map((d) => ({ ...d, assigned_to_name: resolveName(d.assigned_to, profilesMap) })),
     };
+  }
+
+  /**
+   * Open exclusive mandates expiring on or before the bound (FR-MGR-09; idx_mandates_agency_exclusive_open).
+   * A non-exclusive mandate never shows (spec founder decision 4). One that has already expired
+   * while still open stays listed: it is the most urgent. Names are resolved by the caller.
+   */
+  private async getExpiringMandates(agencyId: string, onOrBefore: string | null): Promise<ExpiringMandate[]> {
+    if (onOrBefore === null) return [];
+    const { data, error } = await this.db
+      .from('mandates')
+      .select('id, property_id, expires_on, property:properties!fk_mandates_property!inner(code, assigned_to)')
+      .eq('agency_id', agencyId)
+      .eq('kind', 'exclusive')
+      .is('ended_on', null)
+      .lte('expires_on', onOrBefore)
+      .order('expires_on', { ascending: true });
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch expiring mandates: ${error.message}`);
+    type Row = { id: string; property_id: string; expires_on: string; property: { code: string | number; assigned_to: string | null } | null };
+    return ((data ?? []) as unknown as Row[]).map((row) => ({
+      id: row.id,
+      property_id: row.property_id,
+      property_code: String(row.property?.code ?? ''),
+      expires_on: row.expires_on,
+      assigned_to: row.property?.assigned_to ?? null,
+      assigned_to_name: null,
+    }));
+  }
+
+  /**
+   * Deposits paid on or before the bound with no preliminary contract, on active deals
+   * (FR-MGR-10; idx_offers_agency_deposit_no_contract). Only an accepted offer holds a deposit
+   * (offers_deposit_when_accepted). Names are resolved by the caller.
+   */
+  private async getDepositsWithoutContract(agencyId: string, onOrBefore: string | null): Promise<DepositWithoutContract[]> {
+    if (onOrBefore === null) return [];
+    const { data, error } = await this.db
+      .from('offers')
+      .select('id, opportunity_id, deposit_amount, deposit_paid_on, deal:opportunities!fk_offers_opportunity!inner(title, assigned_to, status)')
+      .eq('agency_id', agencyId)
+      .not('deposit_amount', 'is', null)
+      .is('preliminary_contract_on', null)
+      .lte('deposit_paid_on', onOrBefore)
+      .eq('deal.status', 'active')
+      .order('deposit_paid_on', { ascending: true });
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch deposits without a contract: ${error.message}`);
+    type Row = {
+      id: string;
+      opportunity_id: string;
+      deposit_amount: number | string;
+      deposit_paid_on: string;
+      deal: { title: string; assigned_to: string | null } | null;
+    };
+    return ((data ?? []) as unknown as Row[]).map((row) => ({
+      offer_id: row.id,
+      opportunity_id: row.opportunity_id,
+      title: row.deal?.title ?? '',
+      deposit_amount: Number(row.deposit_amount),
+      deposit_paid_on: row.deposit_paid_on,
+      assigned_to: row.deal?.assigned_to ?? null,
+      assigned_to_name: null,
+    }));
   }
 
   /**

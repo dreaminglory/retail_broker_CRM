@@ -26,6 +26,8 @@ export type OpportunityListParams = {
   next?: string;
   untouched?: string;
   matches?: string;
+  viewings?: string;
+  offers?: string;
   [key: string]: string | undefined;
 };
 
@@ -37,7 +39,7 @@ export function opportunityFilterFromParams(params: OpportunityListParams): Oppo
   const status = opportunityStatusSchema.safeParse(params.status);
   const type = opportunityTypeSchema.safeParse(params.type);
   const stage = uuid.safeParse(params.stage);
-  const { assignedTo, temperature, sourceId, nextAction, noTouchDays, hasNewMatches } =
+  const { assignedTo, temperature, sourceId, nextAction, noTouchDays, hasNewMatches, viewingFeedbackDue, offerPending } =
     parseOpportunityListFilters(params);
   return {
     ...toListFilter({
@@ -51,6 +53,8 @@ export function opportunityFilterFromParams(params: OpportunityListParams): Oppo
       nextAction,
       noTouchDays,
       hasNewMatches,
+      viewingFeedbackDue,
+      offerPending,
     }),
     sort: 'created_desc',
   };
@@ -82,6 +86,8 @@ export function opportunityParamsFromFilter(filter: OpportunityListFilter): URLS
   if (filter.next_action) params.set('next', filter.next_action);
   if (filter.no_touch_days) params.set('untouched', String(filter.no_touch_days));
   if (filter.has_new_matches) params.set('matches', 'new');
+  if (filter.viewing_feedback_due) params.set('viewings', 'feedback');
+  if (filter.offer_pending) params.set('offers', 'pending');
   return params;
 }
 

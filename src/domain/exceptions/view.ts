@@ -67,7 +67,15 @@ export type ExceptionsView = {
 };
 
 /** The order Exceptions had before rules existed; severity sorts first. */
-const BASE_ORDER: readonly RuleKey[] = ['unassigned_inquiry', 'owner_deactivated', 'overdue_tasks', 'deal_no_next_action', 'deal_stale'];
+const BASE_ORDER: readonly RuleKey[] = [
+  'unassigned_inquiry',
+  'owner_deactivated',
+  'deposit_no_contract',
+  'overdue_tasks',
+  'deal_no_next_action',
+  'deal_stale',
+  'mandate_expiring',
+];
 
 /** The kind of each rule's rows; owner-deactivated rows carry their own. */
 const RULE_KIND: Partial<Record<RuleKey, ExceptionKind>> = {
@@ -75,6 +83,8 @@ const RULE_KIND: Partial<Record<RuleKey, ExceptionKind>> = {
   overdue_tasks: 'task',
   deal_no_next_action: 'deal',
   deal_stale: 'deal',
+  mandate_expiring: 'property',
+  deposit_no_contract: 'deal',
 };
 
 const DEAL_ROWS: Partial<Record<RuleKey, (data: ExceptionData) => { id: string; title: string }[]>> = {
@@ -97,6 +107,10 @@ function countFor(rule: RuleKey, data: ExceptionData): number | null {
       return data.atRiskOpportunities.length;
     case 'deal_stale':
       return data.staleOpportunities.length;
+    case 'mandate_expiring':
+      return data.expiringMandates.length;
+    case 'deposit_no_contract':
+      return data.depositsWithoutContract.length;
   }
 }
 
@@ -110,6 +124,8 @@ export function filterByOwner(data: ExceptionData, keep: (owner: string | null) 
     atRiskOpportunities: data.atRiskOpportunities.filter((d) => keep(d.assigned_to)),
     staleOpportunities: data.staleOpportunities.filter((d) => keep(d.assigned_to)),
     ownerDeactivated: data.ownerDeactivated && items.length > 0 ? { ...data.ownerDeactivated, items } : null,
+    expiringMandates: data.expiringMandates.filter((m) => keep(m.assigned_to)),
+    depositsWithoutContract: data.depositsWithoutContract.filter((d) => keep(d.assigned_to)),
   };
 }
 
@@ -122,6 +138,8 @@ function filterByKind(data: ExceptionData, kind: ExceptionKind): ExceptionData {
     atRiskOpportunities: kind === 'deal' ? data.atRiskOpportunities : [],
     staleOpportunities: kind === 'deal' ? data.staleOpportunities : [],
     ownerDeactivated: data.ownerDeactivated && items.length > 0 ? { ...data.ownerDeactivated, items } : null,
+    expiringMandates: kind === 'property' ? data.expiringMandates : [],
+    depositsWithoutContract: kind === 'deal' ? data.depositsWithoutContract : [],
   };
 }
 
@@ -161,6 +179,13 @@ export function openRows(data: ExceptionData, snoozedIds: ReadonlySet<string>): 
     ...data.staleOpportunities
       .filter((d) => !snoozedIds.has(d.id))
       .map((d) => ({ kind: 'deal' as const, owner: d.assigned_to, ownerName: d.assigned_to_name, label: d.title, since: d.updated_at })),
+    // A deposit went wrong on its paid date; a mandate's expiry is ahead, so it has no age.
+    ...data.depositsWithoutContract.map((d) => ({
+      kind: 'deal' as const, owner: d.assigned_to, ownerName: d.assigned_to_name, label: d.title, since: d.deposit_paid_on,
+    })),
+    ...data.expiringMandates.map((m) => ({
+      kind: 'property' as const, owner: m.assigned_to, ownerName: m.assigned_to_name, label: `#${m.property_code}`, since: null,
+    })),
   ];
 }
 

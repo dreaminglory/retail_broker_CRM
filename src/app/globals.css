@@ -37,6 +37,9 @@
   --bright-warning-soft: #fbf1de;
   --bright-success: #28703f;
   --bright-success-soft: #e3f1e8;
+  /* Chat app brand tints for the Viber and WhatsApp link icons (darkened enough for 3:1 on white). */
+  --bright-viber: #7360f2;
+  --bright-whatsapp: #1a9447;
   --bright-shadow-card: 0 0 0 0 rgba(14, 26, 43, 0);
   --bright-shadow-float: 0 8px 24px -4px rgba(14, 26, 43, 0.18);
 
@@ -103,6 +106,8 @@
   --bright-warning-soft: #3a2a10;
   --bright-success: #5fc08a;
   --bright-success-soft: #15301f;
+  --bright-viber: #a294ff;
+  --bright-whatsapp: #25d366;
   --bright-shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
   --bright-shadow-float: 0 8px 24px -4px rgba(0, 0, 0, 0.6);
 }
@@ -165,6 +170,8 @@
   --color-warning-soft: var(--bright-warning-soft);
   --color-success: var(--bright-success);
   --color-success-soft: var(--bright-success-soft);
+  --color-viber: var(--bright-viber);
+  --color-whatsapp: var(--bright-whatsapp);
 
   /* Follow-up states: the only places red, amber and green appear.
      *-ink is the text colour, *-soft the tint behind it. */

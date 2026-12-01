@@ -186,16 +186,18 @@ export class ImportService {
       const updates = rows.map((row, i) => {
         const candidate = candidates[i];
         if (!candidate) {
-          return { id: row.id, status: "invalid" as const, normalized: null, errors: [{ code: "import.errors.mappingFailed" }], match_reason: null, matched_entity_id: null };
+          return { id: row.id, row_number: row.row_number, raw: row.raw, status: "invalid" as const, normalized: null, errors: [{ code: "import.errors.mappingFailed" }], match_reason: null, matched_entity_id: null };
         }
 
         if (!candidate.first_name && !candidate.last_name && !candidate.company_name) {
-          return { id: row.id, status: "invalid" as const, normalized: candidate as any, errors: [{ code: "import.errors.missingName" }], match_reason: null, matched_entity_id: null };
+          return { id: row.id, row_number: row.row_number, raw: row.raw, status: "invalid" as const, normalized: candidate as any, errors: [{ code: "import.errors.missingName" }], match_reason: null, matched_entity_id: null };
         }
 
         const cls = classifications[i];
         return {
           id: row.id,
+          row_number: row.row_number,
+          raw: row.raw,
           status: cls.status,
           normalized: candidate as any,
           errors: [],
@@ -289,12 +291,12 @@ export class ImportService {
       const updates = rows.map((row, i) => {
         const candidate = candidates[i];
         if (!candidate) {
-          return { id: row.id, status: "invalid" as const, normalized: null, errors: [{ code: "import.errors.mappingFailed" }], match_reason: null, matched_entity_id: null };
+          return { id: row.id, row_number: row.row_number, raw: row.raw, status: "invalid" as const, normalized: null, errors: [{ code: "import.errors.mappingFailed" }], match_reason: null, matched_entity_id: null };
         }
 
         // Basic validation (at least one contact method or subject)
         if (!candidate.caller_name && !candidate.caller_phone && !candidate.caller_email && !candidate.subject && !candidate.description) {
-          return { id: row.id, status: "invalid" as const, normalized: candidate as any, errors: [{ code: "import.errors.missingInquiryMapping" }], match_reason: null, matched_entity_id: null };
+          return { id: row.id, row_number: row.row_number, raw: row.raw, status: "invalid" as const, normalized: candidate as any, errors: [{ code: "import.errors.missingInquiryMapping" }], match_reason: null, matched_entity_id: null };
         }
 
         // Deduplication
@@ -311,6 +313,8 @@ export class ImportService {
         if (isDuplicate) {
           return {
             id: row.id,
+            row_number: row.row_number,
+            raw: row.raw,
             status: "skipped" as const,
             normalized: candidate as any,
             errors: [],
@@ -321,12 +325,12 @@ export class ImportService {
 
         const sourceId = resolveSource(candidate.source, sources || [], options.default_source_id || null);
         if (!sourceId && options.unknown_source === "error" && candidate.source) {
-           return { id: row.id, status: "invalid" as const, normalized: candidate as any, errors: [{ code: "import.errors.unknownSource" }], match_reason: null, matched_entity_id: null };
+           return { id: row.id, row_number: row.row_number, raw: row.raw, status: "invalid" as const, normalized: candidate as any, errors: [{ code: "import.errors.unknownSource" }], match_reason: null, matched_entity_id: null };
         }
 
         const assignedTo = resolveAssignee(candidate.assigned_to, memberList, options.default_assigned_to || null);
         if (!assignedTo && candidate.assigned_to) {
-          return { id: row.id, status: "invalid" as const, normalized: candidate as any, errors: [{ code: "import.errors.unknownAssignee" }], match_reason: null, matched_entity_id: null };
+          return { id: row.id, row_number: row.row_number, raw: row.raw, status: "invalid" as const, normalized: candidate as any, errors: [{ code: "import.errors.unknownAssignee" }], match_reason: null, matched_entity_id: null };
         }
         
         let receivedAt = parseDate(candidate.received_at, options.date_format); // tz can be picked up globally or from agency settings
@@ -338,6 +342,8 @@ export class ImportService {
 
         return {
           id: row.id,
+          row_number: row.row_number,
+          raw: row.raw,
           status: "valid" as const,
           normalized: {
             ...candidate,
@@ -473,6 +479,8 @@ export class ImportService {
         const result = classifyPropertyRow(row.row_number, candidates[i], validated[i], lookups, state);
         return {
           id: row.id,
+          row_number: row.row_number,
+          raw: row.raw,
           status: result.status,
           normalized: result.normalized as Record<string, unknown> | null,
           errors: result.errors,

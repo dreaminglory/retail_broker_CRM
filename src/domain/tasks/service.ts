@@ -24,6 +24,8 @@ import { cancelTaskSchema, taskSchemas, type TaskSchemas } from './validation';
 import { rescheduleDueAt } from './reschedule';
 import type { TaskListOptions } from './repository';
 import { DomainError } from '@/lib/errors';
+import { ViewingService } from '@/domain/viewings/service';
+import { VIEWING_DEFAULT_DURATION } from '@/domain/viewings/validation';
 import { agencyDayRange, bucketByAgencyDay, DEFAULT_AGENCY_TIMEZONE, getTodayWindows } from '@/lib/time/agency-day';
 
 export type TaskServiceOptions = {
@@ -123,7 +125,29 @@ export class TaskService {
       }
     }
 
-    return this.repo.create(agencyId, userId, parsed);
+    return this.createTask(agencyId, userId, parsed);
+  }
+
+  /**
+   * A `viewing` task with a deal and a property is a viewing (AD-073): it goes through
+   * `schedule_viewing` with the default duration and attendees, so no path writes one apart from
+   * its viewing. Any other task is inserted as it is.
+   */
+  private async createTask(agencyId: string, userId: string, input: CreateTaskInput): Promise<Task> {
+    if (input.task_type !== 'viewing' || !input.property_id || !input.opportunity_id) {
+      return this.repo.create(agencyId, userId, input);
+    }
+    if (!input.due_at) throw new DomainError('errors.viewing.needs_time');
+    const { task } = await new ViewingService(this.db, { timezone: this.timezone }).scheduleParsed(agencyId, {
+      opportunity_id: input.opportunity_id,
+      property_id: input.property_id,
+      title: input.title.trim(),
+      scheduled_at: input.due_at,
+      duration_minutes: VIEWING_DEFAULT_DURATION,
+      assigned_to: input.assigned_to ?? userId,
+      attendees: null,
+    });
+    return task;
   }
 
   /** Edits a pending task (title, description, task_type, due_at, assigned_to). */
@@ -194,7 +218,7 @@ export class TaskService {
         opportunity_id: parsed.next_task.opportunity_id ?? completedTask.opportunity_id,
         assigned_to: parsed.next_task.assigned_to ?? completedTask.assigned_to,
       };
-      nextTask = await this.repo.create(agencyId, userId, nextInput);
+      nextTask = await this.createTask(agencyId, userId, nextInput);
     }
 
     // 3. Optionally change the opportunity stage
@@ -212,7 +236,13 @@ export class TaskService {
   /** Cancels a pending task, keeping the optional reason as its outcome. */
   async cancel(id: string, agencyId: string, input: CancelTaskInput): Promise<Task> {
     const { reason } = cancelTaskSchema.parse(input);
-    await this.getPending(id, agencyId);
+    const task = await this.getPending(id, agencyId);
+    // A scheduled viewing's task is cancelled with its viewing (cancel_viewing, AD-073): the reason
+    // goes on the viewing, the task gets the outcome key.
+    if (task.task_type === 'viewing') {
+      const cancelled = await new ViewingService(this.db, { timezone: this.timezone }).cancelTask(agencyId, id, { reason });
+      if (cancelled) return (await this.repo.findById(id, agencyId))!;
+    }
     return this.repo.cancel(id, agencyId, reason ?? null);
   }
 
