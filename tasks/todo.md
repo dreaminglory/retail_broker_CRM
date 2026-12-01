@@ -481,10 +481,10 @@ new terms to the `docs/domain-model.md` §7 glossary: оглед, оферта /
 Run it in `bg` and `en`, at 1280 and 390 px.
 
 **Acceptance criteria:**
-- [ ] The new spec passes in all four projects; existing E2E still pass
+- [x] The new spec passes in all four projects; existing E2E still pass
 
 **Verification:**
-- [ ] `npm run test:e2e`
+- [x] `npm run test:e2e`
 
 **Dependencies:** Tasks 3–15
 **Files likely touched:** `e2e/property-deals.spec.ts`, `e2e/fixtures/*`

@@ -48,6 +48,7 @@ async function signIn(page: Page, m: Messages, email: string) {
  * Sets an app date picker (`DateTimePicker`) to `days` from now at `hour`:00, as a user would: it
  * opens the field, moves to the next month when the day is there, clicks the day by its
  * accessible name (formatted in the browser, as the picker formats it) and types the exact time.
+ * A negative `days` is in the past, paging back instead.
  * Without `hour` the field is a date-only picker, which closes on the day's click.
  */
 export async function pickDateTime(page: Page, m: Messages, field: Locator, days: number, hour?: number): Promise<void> {
@@ -71,7 +72,9 @@ export async function pickDateTime(page: Page, m: Messages, field: Locator, days
     [year, month, day] as const,
   );
   const dayButton = popup.getByRole('button', { name, exact: true });
-  if (!(await dayButton.isVisible())) await popup.getByRole('button', { name: m.DatePicker.nextMonth }).click();
+  // Pages towards the day's month: forward for a future day, back for a past one (a deposit date).
+  const towards = popup.getByRole('button', { name: days < 0 ? m.DatePicker.previousMonth : m.DatePicker.nextMonth });
+  for (let i = 0; i < 12 && !(await dayButton.isVisible()); i++) await towards.click();
   await dayButton.click();
 
   if (hour === undefined) return;
@@ -79,6 +82,43 @@ export async function pickDateTime(page: Page, m: Messages, field: Locator, days
   await exact.fill(`${String(hour).padStart(2, '0')}:00`);
   await exact.press('Enter');
   await expect(popup).toBeHidden();
+}
+
+/**
+ * A fresh buyer deal for the signed-in broker, as the core loop makes one: an inquiry they take,
+ * converted with a new contact (the dialog's default type is buyer). Returns the deal's URL. For
+ * specs that change a deal in a way a seeded one can only take once (an accepted offer).
+ */
+export async function createBuyerDeal(page: Page, m: Messages, title: string): Promise<string> {
+  const caller = `${title} caller`;
+  await page.goto('/inquiries');
+  await page.getByRole('button', { name: m.InquiriesPage.logInquiryBtn }).click();
+  const inquiryDialog = page.getByRole('dialog');
+  await inquiryDialog.getByRole('combobox', { name: m.InquiryForm.source }).click();
+  await page.getByRole('option', { name: 'Imot.bg' }).click(); // seeded lead source
+  await inquiryDialog.getByRole('combobox').nth(1).click();
+  await page.getByRole('option', { name: 'Charlie AlphaBroker', exact: true }).click(); // seeded broker@alpha.bg
+  await inquiryDialog.getByLabel(m.InquiryForm.callerName).fill(caller);
+  // Unique per run: a phone already on a contact opens the duplicate warning at conversion.
+  await inquiryDialog.getByLabel(m.InquiryForm.phone).fill(`+359887${String(Date.now()).slice(-6)}`);
+  await inquiryDialog.getByRole('button', { name: m.InquiryForm.submit }).click();
+  await expect(inquiryDialog).toBeHidden();
+
+  await page.getByTestId('inquiry-row').filter({ hasText: caller }).click();
+  await expect(page.getByTestId('inquiry-panel').getByText(caller, { exact: true }).first()).toBeVisible();
+  const card = page.locator('div').filter({ has: page.getByText(caller, { exact: true }) })
+    .filter({ has: page.getByRole('button', { name: m.InquiryCard.actions }) }).last();
+  await card.getByRole('button', { name: m.InquiryCard.actions }).click();
+  await page.getByRole('menuitem', { name: m.InquiryCard.convertToOpportunity }).click();
+  const convertDialog = page.getByRole('dialog');
+  await convertDialog.getByLabel(m.ConvertInquiryDialog.oppTitle).fill(title);
+  await convertDialog.getByRole('button', { name: m.ConvertInquiryDialog.convert, exact: true }).click();
+  await expect(convertDialog).toBeHidden();
+
+  await page.goto('/opportunities');
+  await page.getByRole('link', { name: title }).click();
+  await page.waitForURL(/\/opportunities\/[0-9a-f-]+$/);
+  return page.url();
 }
 
 /**
