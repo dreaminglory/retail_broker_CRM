@@ -67,7 +67,7 @@ from tables that exist. No counter columns or materialised views.
 |---|---|
 | **Contact roles** | a contact is in a role tab when it is a participant with that role on any **open** (`active`/`nurture`) deal: **Купувачи** `buyer`, **Собственици** `seller` or `landlord`, plus any `property_parties` role `owner`/`co_owner` on an active property, **Наематели** `tenant`. A contact can be in several tabs. **Всички** is every active contact. Archived contacts are in no tab (the existing archived filter stays) |
 | **Temperature** | the hottest `temperature` of the contact's open deals (hot > warm > cold); no open deal → no pill and "Студен" is never guessed |
-| **Responsible broker** | the `owner_id` of the contact's open deal with the latest `updated_at`; none → "—" |
+| **Responsible broker** | the `assigned_to` (the deal's owner) of the contact's open deal with the latest `updated_at`; none → "—" |
 | **Contacts summary** | "212 активни купувачи · 96 собственици · 14 без отговорник": the Купувачи and Собственици counts, and active contacts in a role tab whose open deals are all owned by a deactivated member or none (A2). Zero parts are left out |
 | **Property tabs** | **Активни**: active property with no listing `reserved` and no listing `closed` in the last 90 days, including properties without listings. **С капаро**: active property with a `reserved` listing. **Сключени**: a listing `closed` (sale or rent), property active or archived. **Архив**: `properties.status = 'archived'` and not in Сключени. Each property is in exactly one tab, in the order С капаро → Сключени → Архив → Активни (founder decision 2) |
 | **Price-change chip** | the latest `audit_log` row `entity_type = 'listing'`, `field_name = 'price'`, for the listing shown, within the last 30 days: arrow, the difference in EUR and "преди 5 дни". Older or none → no chip |
@@ -95,7 +95,7 @@ notifications
 ```
 
 - A row is written when a member **other than the recipient** sets the recipient as the assignee or
-  owner: `inquiries.assigned_to`, `opportunities.owner_id`, `tasks.assigned_to` (insert or
+  owner: `inquiries.assigned_to`, `opportunities.assigned_to`, `tasks.assigned_to` (insert or
   change), `properties.assigned_to`. Assigning to yourself writes nothing. Bulk actions and the
   `data-history` handover write one row per record (the bell groups them, rule 14).
 - The trigger reads the recipient's preference (below) and skips a kind they turned off. Imports
@@ -228,7 +228,7 @@ The dark tokens already in `globals.css` (from `tokens.json`) are used as they a
   joins, no N+1); `roleCounts`, `summary`.
 - `src/domain/properties/`: `list-filters.ts` (tabs, view), `tabCounts`, `summary`,
   `priceChanges(listingIds)`; `src/domain/matching/`: `countsForProperties(ids)`.
-- `src/domain/notifications/`: repository and service (`listForUser`, `unreadCount`, `markRead`,
+- `src/domain/notifications/in-app/` (the folder already holds the email templates): repository and service (`listForUser`, `unreadCount`, `markRead`,
   `markAllRead`, grouping as a pure function), `prefs.ts` (kinds, Zod).
 - `src/domain/recent-views/`, `src/domain/agencies/` (`updateProfile`, logo upload),
   `src/domain/lead-sources/` (`reorder`).
