@@ -235,6 +235,9 @@ describeServices('ContactService list tabs against the local stack (app-polish)'
     const name = `Tabs${crypto.randomUUID().slice(0, 8)}`;
     const buyer = await contactWithDeal(name, { type: 'buyer', temperature: 'hot', assigned_to: broker.userId });
     const seller = await contactWithDeal(name, { type: 'seller', temperature: 'cold', assigned_to: null });
+    // In no role (no open deal, no property): never "без отговорник" (spec A2).
+    const loose = await contacts.create(broker.agencyId, broker.userId, { type: 'person', first_name: name });
+    cleanup.track('contacts', loose.id);
 
     const buyers = await contacts.listPage(broker.agencyId, { search: name, role: 'buyer' });
     expect(buyers.total).toBe(1);
@@ -257,6 +260,9 @@ describeServices('ContactService list tabs against the local stack (app-polish)'
 
     const nobody = await contacts.listPage(broker.agencyId, { search: name, responsible: 'none' });
     expect(nobody.rows.map((row) => row.id)).toEqual([seller.id]);
+
+    const all = await contacts.listPage(broker.agencyId, { search: name });
+    expect(all.rows.map((row) => row.id).sort()).toEqual([buyer.id, seller.id, loose.id].sort());
   });
 
   it('counts the tabs for the agency and moves with a new buyer (AC-1, AC-3)', async () => {
