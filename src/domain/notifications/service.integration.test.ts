@@ -259,6 +259,17 @@ describeServices('NotificationService daily digest against the local stack', () 
     expect(sent.map((message) => message.to)).toContain(await emailFor(broker.userId));
   });
 
+  it("puts the agency's name in the digest header (FR-SET-07)", async () => {
+    await createOverdueTask(broker.userId, broker.agencyId, 'Digest task for the header');
+    const { mailer, sent } = fakeMailer();
+    await service(mailer).runDueAgencies(NOW);
+    const { data } = await admin.from('agencies').select('name').eq('id', broker.agencyId).single();
+    const email = await emailFor(broker.userId);
+    const mine = sent.find((message) => message.to === email);
+    expect(mine?.html).toContain('data-brand');
+    expect(mine?.html).toContain(data!.name);
+  });
+
   describe('agency counts', () => {
     let agencyId: string;
     let owner: { userId: string; email: string };

@@ -26,7 +26,7 @@ async function fetchAll<Row>(label: string, page: (from: number, to: number) => 
   }
 }
 
-export type AgencyToNotify = { id: string; timezone: string };
+export type AgencyToNotify = { id: string; timezone: string; name?: string; logoPath?: string | null };
 
 export type Claim = { kind: NotificationKind; periodKey: string; entityId?: string | null };
 
@@ -40,10 +40,10 @@ export class NotificationRepository {
   constructor(private readonly db: SupabaseClient) {}
 
   async listAgencies(): Promise<AgencyToNotify[]> {
-    const rows = await fetchAll<{ id: string; settings: unknown }>('agencies', (from, to) =>
-      this.db.from('agencies').select('id, settings').order('id').range(from, to),
+    const rows = await fetchAll<{ id: string; name: string; settings: unknown; logo_path: string | null }>('agencies', (from, to) =>
+      this.db.from('agencies').select('id, name, settings, logo_path').order('id').range(from, to),
     );
-    return rows.map((row) => ({ id: row.id, timezone: parseTimezone(row.settings) }));
+    return rows.map((row) => ({ id: row.id, timezone: parseTimezone(row.settings), name: row.name, logoPath: row.logo_path }));
   }
 
   /** Reads the agency's timezone without a user session, which `getAgencySettings` needs. */

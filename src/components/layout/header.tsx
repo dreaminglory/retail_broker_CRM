@@ -15,13 +15,14 @@ type HeaderProps = {
   user: ShellUser;
   agencyName: string;
   recent: RecentItem[];
+  agencyLogoUrl: string | null;
 };
 
 /**
  * Bright header: the breadcrumb (group › page), then + Ново at the right (app-polish FR-SHL-01).
  * Search and the profile menu live in the sidebar (founder, checkpoint 1).
  */
-export function Header({ user, agencyName, recent }: HeaderProps) {
+export function Header({ user, agencyName, recent, agencyLogoUrl }: HeaderProps) {
   const pathname = usePathname();
   const t = useTranslations("nav");
   const found = findNavItem(pathname);
@@ -29,7 +30,7 @@ export function Header({ user, agencyName, recent }: HeaderProps) {
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-4 md:px-6">
-      <MobileSidebar user={user} agencyName={agencyName} recent={recent} />
+      <MobileSidebar user={user} agencyName={agencyName} recent={recent} agencyLogoUrl={agencyLogoUrl} />
 
       <nav aria-label={t("breadcrumb")} className="min-w-0 flex-1">
         {found && (

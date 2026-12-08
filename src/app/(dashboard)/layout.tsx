@@ -6,6 +6,7 @@ import { CallIntentProvider } from "@/components/domain/calls/call-intent-provid
 import { getAgencySettings } from "@/domain/agencies/settings";
 import { ViewingRepository } from "@/domain/viewings/repository";
 import { RecentViewService } from "@/domain/recent-views/service";
+import { agencyLogoUrl } from "@/lib/agency-logo";
 import { getTranslations } from "next-intl/server";
 import type { ShellUser } from "@/components/layout/shell-types";
 import type { MemberRole } from "@/lib/roles";
@@ -30,7 +31,7 @@ export default async function DashboardLayout({
   // Now fetch the active membership, with the agency's name for the sidebar
   const { data: membership } = await supabase
     .from("agency_memberships")
-    .select("agency_id, role, agencies(name)")
+    .select("agency_id, role, agencies(name, logo_path)")
     .eq("user_id", user.id)
     .eq("status", "active")
     .single();
@@ -52,7 +53,8 @@ export default async function DashboardLayout({
   ]);
 
   const t = await getTranslations("header");
-  const agency = membership.agencies as unknown as { name: string } | null;
+  const agency = membership.agencies as unknown as { name: string; logo_path: string | null } | null;
+  const logoUrl = agencyLogoUrl(agency?.logo_path ?? null);
   const agencyName = agency?.name ?? t("myAgency");
   const shellUser: ShellUser = {
     fullName: (user.user_metadata?.full_name as string | undefined) || user.email || "",
@@ -67,11 +69,11 @@ export default async function DashboardLayout({
     <CallIntentProvider timeZone={timezone}>
       <div className="flex h-screen overflow-hidden">
         {/* Sidebar */}
-        <Sidebar user={shellUser} agencyName={agencyName} recent={recent} />
+        <Sidebar user={shellUser} agencyName={agencyName} recent={recent} agencyLogoUrl={logoUrl} />
 
         {/* Main content */}
         <div className="flex flex-1 flex-col overflow-hidden w-full max-w-full">
-          <Header user={shellUser} agencyName={agencyName} recent={recent} />
+          <Header user={shellUser} agencyName={agencyName} recent={recent} agencyLogoUrl={logoUrl} />
           <main className="relative flex-1 overflow-y-auto bg-background p-4 md:p-6">
             {children}
           </main>

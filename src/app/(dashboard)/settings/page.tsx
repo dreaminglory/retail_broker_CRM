@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { CONFIG_ROLES, hasRole } from "@/lib/roles";
 import { getCurrentMembership } from "@/lib/membership";
-import { Settings, Radio, ChevronRight, User, Users, MapPin } from "lucide-react";
+import { Settings, Radio, ChevronRight, User, Users, MapPin, Building2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export async function generateMetadata() {
@@ -35,6 +35,13 @@ export default async function SettingsPage() {
       icon: User,
       title: t("profile"),
       description: t("profileDesc"),
+      available: true,
+    },
+    {
+      href: "/settings/agency",
+      icon: Building2,
+      title: t("agencyProfile"),
+      description: t("agencyProfileDesc"),
       available: true,
     },
     {

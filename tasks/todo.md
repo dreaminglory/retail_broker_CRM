@@ -246,13 +246,13 @@ Read-only for managers and brokers. The sidebar's agency block and the digest he
 `docs/design/src` for the founder look.
 
 **Acceptance criteria:**
-- [ ] The owner renames the agency and sets a logo; the sidebar shows both after save (AC-10)
-- [ ] A manager sees the page read-only and has no save button; the action refuses them (AC-10)
-- [ ] A file over 512 KB or of another type is refused in the form with a translated message
+- [x] The owner renames the agency and sets a logo; the sidebar shows both after save (AC-10)
+- [x] A manager sees the page read-only and has no save button; the action refuses them (AC-10)
+- [x] A file over 512 KB or of another type is refused in the form with a translated message
 
 **Verification:**
-- [ ] `npm run typecheck`, `npm run lint`, `npm run test` (action and schema tests)
-- [ ] Browser: owner and manager, bg and en, 1280 and 390 px; digest in Mailpit shows the logo
+- [x] `npm run typecheck`, `npm run lint`, `npm run test` (action and schema tests)
+- [x] Browser: owner and manager, bg and en, 1280 and 390 px; digest in Mailpit shows the logo
 
 **Dependencies:** Task 10
 **Files likely touched:** `src/app/(dashboard)/settings/agency/{page.tsx,actions.ts,actions.test.ts,agency-form.tsx}`, `src/app/(dashboard)/settings/settings-sidebar.tsx`, `src/domain/agencies/{service,validation}.ts`, `src/components/layout/sidebar.tsx`, `src/domain/notifications/templates.ts`, `docs/design/src/*`, `messages/{bg,en}.json`

@@ -303,6 +303,28 @@ export const settingsProfile = () => {
   });
 };
 
+// app-polish FR-SET-07: no canvas screen of its own; built from settings-profile and the tokens.
+export const settingsAgency = () => {
+  const sec = (t, s, inner, last) => `<div style="display:flex;gap:28px;padding:22px 24px;${last ? '' : 'border-bottom:1px solid var(--line)'}"><div style="flex:0 0 180px;display:flex;flex-direction:column;gap:4px"><span style="font-size:14px;font-weight:600">${t}</span><span style="font-size:11px;line-height:16px;color:var(--muted)">${s}</span></div><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">${inner}</div></div>`;
+  const logo = `<span style="width:64px;height:64px;border-radius:8px;background:#2b63c6;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700">АИ</span>`;
+  return settingsPage({
+    active: 'Профил на агенцията',
+    pageSub: 'Алфа Имоти · Променя го само собственикът',
+    title: 'Профил на агенцията',
+    sub: 'Името, часовата зона и логото на агенцията, в страничната лента и в сутрешния имейл.',
+    minH: 900,
+    content: card(`
+  ${sec('Име', 'Вижда се в страничната лента и в имейлите.', `${field('Име на агенцията', 'Алфа Имоти', { req: true })}`)}
+  ${sec('Часова зона', 'Определя деня на агенцията: Днес, сроковете и сутрешния имейл.', `
+    ${field('Часова зона', 'Europe/Sofia', { select: true })}
+    <div style="display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:6px;background:#fdf3cf;font-size:12px;color:#6b4e00">${icon('alert', 14)}<span>След запазване „днес“ и всички срокове следват новата зона.</span></div>`)}
+  ${sec('Лого', 'PNG, JPEG или WebP, до 512 KB. Без лого се показват инициалите.', `
+    <div style="display:flex;align-items:center;gap:14px">${logo}<span style="display:flex;gap:8px">${btn('Смени', { ic: 'upload' })}${btn('Премахни')}</span></div>`, true)}
+`),
+    footer: saveBar('Мениджърите и брокерите виждат профила, без да го променят.'),
+  });
+};
+
 // ---------------------------------------------------------------- login
 export const login = () => bare(`
 <div style="flex:0 0 560px;box-sizing:border-box;background:var(--side);border-right:1px solid var(--line);padding:40px 48px;display:flex;flex-direction:column;gap:28px">

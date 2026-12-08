@@ -3,7 +3,8 @@ import { buildDigest } from './digest-builder';
 import type { MailResult, Mailer } from './mailer';
 import type { NotificationRepository } from './repository';
 import { renderDailyDigest, renderImportSummary, renderInquiryAssigned, type RenderedEmail } from './templates';
-import type { DigestInquiryInput, DigestRecipient, DigestTaskInput } from './types';
+import type { DigestBrand, DigestInquiryInput, DigestRecipient, DigestTaskInput } from './types';
+import { agencyLogoUrl } from '@/lib/agency-logo';
 
 /** What one agency's run did, per recipient. `alreadyDone` held a `sent` or `pending` row. */
 export type DigestRunResult = { sent: number; failed: number; skipped: number; alreadyDone: number };
@@ -22,7 +23,7 @@ export function addRunResults(a: DigestRunResult, b: DigestRunResult): DigestRun
 /** What a cron call did: the agencies it looked at, the ones whose 08:xx it was, and the sends. */
 export type CronRunResult = DigestRunResult & { agencies: number; due: number; agenciesFailed: number };
 
-type RunDigestInput = { agencyId: string; timezone: string; now: Date };
+type RunDigestInput = { agencyId: string; timezone: string; now: Date; brand?: DigestBrand };
 
 type InquiryAssignedInput = {
   agencyId: string;
@@ -63,7 +64,7 @@ export class NotificationService {
     private readonly appUrl: string,
   ) {}
 
-  async runDailyDigest({ agencyId, timezone, now }: RunDigestInput): Promise<DigestRunResult> {
+  async runDailyDigest({ agencyId, timezone, now, brand }: RunDigestInput): Promise<DigestRunResult> {
     const result = emptyRunResult();
     const recipients = await this.repo.getDigestRecipients(agencyId);
     if (recipients.length === 0) return result;
@@ -76,7 +77,7 @@ export class NotificationService {
     const periodKey = agencyDateKey(timezone, now);
 
     for (const recipient of recipients) {
-      const outcome = await this.sendDigest(recipient, { agencyId, timezone, now, periodKey, tasks, inquiries });
+      const outcome = await this.sendDigest(recipient, { agencyId, timezone, now, periodKey, tasks, inquiries, brand });
       result[outcome]++;
     }
     return result;
@@ -92,7 +93,8 @@ export class NotificationService {
       if (!isDigestTime(agency.timezone, now)) continue;
       due++;
       try {
-        total = addRunResults(total, await this.runDailyDigest({ agencyId: agency.id, timezone: agency.timezone, now }));
+        const brand = agency.name ? { name: agency.name, logoUrl: agencyLogoUrl(agency.logoPath ?? null) } : undefined;
+        total = addRunResults(total, await this.runDailyDigest({ agencyId: agency.id, timezone: agency.timezone, now, brand }));
       } catch (error) {
         agenciesFailed++;
         console.error(`Daily digest failed for agency ${agency.id}:`, error);
@@ -180,9 +182,10 @@ export class NotificationService {
       periodKey: string;
       tasks: DigestTaskInput[];
       inquiries: DigestInquiryInput[];
+      brand?: DigestBrand;
     },
   ): Promise<keyof DigestRunResult> {
-    const { agencyId, timezone, now, periodKey, tasks, inquiries } = context;
+    const { agencyId, timezone, now, periodKey, tasks, inquiries, brand } = context;
     let deliveryId: string | null = null;
     let emailSent = false;
     try {
@@ -201,6 +204,7 @@ export class NotificationService {
         locale: recipient.locale,
         timezone,
         appUrl: this.appUrl,
+        brand,
       });
       const sent = await this.mailer.send({ to: recipient.email, ...email });
       if (sent.ok) {

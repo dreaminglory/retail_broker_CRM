@@ -8,8 +8,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SUPABASE="npx --yes supabase@2.122.0" # same CLI version as CI
-# Not used by the app: the Studio UI, storage, realtime, edge functions, logging, pooler.
-EXCLUDED="studio,imgproxy,vector,logflare,supavisor,edge-runtime,realtime,storage-api,postgres-meta"
+# Not used by the app: the Studio UI, realtime, edge functions, logging, pooler. Storage stays on
+# for the agency logo upload (app-polish, AD-078); imgproxy is not needed (no transforms).
+EXCLUDED="studio,imgproxy,vector,logflare,supavisor,edge-runtime,realtime,postgres-meta"
 
 # 1. Docker must already be running (Docker Desktop).
 if ! docker info >/dev/null 2>&1; then

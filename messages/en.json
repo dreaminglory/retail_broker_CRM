@@ -93,6 +93,11 @@
       "open_exists": "The listing already has a current contract. Renew or end it.",
       "ended": "This contract has ended and can't be changed.",
       "through_rpc": "Contracts are changed only through their actions."
+    },
+    "agency": {
+      "name_length": "The agency name must be 2 to 100 characters.",
+      "timezone_invalid": "Choose a timezone from the list.",
+      "logo_invalid": "The logo file isn't valid. Upload it again."
     }
   },
   "validation": {
@@ -231,7 +236,8 @@
     "lists": "Lists | BrokerCRM",
     "reports": "Reports | BrokerCRM",
     "rules": "Rules and exceptions | BrokerCRM",
-    "portals": "Portals | BrokerCRM"
+    "portals": "Portals | BrokerCRM",
+    "agencyProfile": "Agency profile"
   },
   "SettingsImport": {
     "title": "Import History",
@@ -701,7 +707,9 @@
     "areas": "Areas",
     "areasDesc": "Your agency's districts per settlement, used in property addresses.",
     "rules": "Rules and exceptions",
-    "portals": "Portals"
+    "portals": "Portals",
+    "agencyProfile": "Agency profile",
+    "agencyProfileDesc": "Name, timezone and logo of the agency."
   },
   "search": {
     "placeholder": "Search...",
@@ -3114,5 +3122,27 @@
     },
     "area": "{area} m²",
     "unknownCaller": "Unknown caller"
+  },
+  "SettingsAgency": {
+    "title": "Agency profile",
+    "description": "The agency's name, timezone and logo, shown in the sidebar and the daily email.",
+    "ownerOnly": "Only the agency's owner can change the profile.",
+    "name": "Agency name",
+    "timezone": "Timezone",
+    "timezoneHelp": "Sets the agency's day: Today, due dates and the morning email.",
+    "timezoneWarning": "After saving, \"today\" and every due time follow {zone}.",
+    "logo": "Logo",
+    "logoAlt": "Agency logo",
+    "logoHelp": "PNG, JPEG or WebP, up to 512 KB. Without a logo the initials show.",
+    "uploadLogo": "Upload logo",
+    "replaceLogo": "Replace",
+    "removeLogo": "Remove",
+    "logoTooLarge": "The logo is larger than 512 KB.",
+    "logoWrongType": "Use a PNG, JPEG or WebP image.",
+    "uploadFailed": "The logo couldn't be uploaded. Try again.",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "saved": "Agency profile saved",
+    "saveFailed": "The profile couldn't be saved. Try again."
   }
 }

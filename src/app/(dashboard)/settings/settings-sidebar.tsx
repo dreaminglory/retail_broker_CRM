@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { User, Users, Radio, Settings as SettingsIcon, Upload, MapPin, ShieldAlert, Link2 } from "lucide-react";
+import { User, Users, Radio, Settings as SettingsIcon, Upload, MapPin, ShieldAlert, Link2, Building2 } from "lucide-react";
 import { ComingSoonBadge } from "@/components/layout/coming-soon";
 import { useTranslations } from "next-intl";
 import { CONFIG_ROLES, hasRole } from "@/lib/roles";
@@ -25,7 +25,7 @@ export function SettingsSidebar({ userRole }: SettingsSidebarProps) {
   const t = useTranslations("settings");
 
   type NavItem = {
-    i18nKey: "profile" | "team" | "leadSources" | "pipelineStages" | "areas" | "import" | "rules" | "portals";
+    i18nKey: "profile" | "agencyProfile" | "team" | "leadSources" | "pipelineStages" | "areas" | "import" | "rules" | "portals";
     href: string;
     icon: typeof User;
     /** A Скоро placeholder (spec ui-bright, phase 4). */
@@ -35,7 +35,14 @@ export function SettingsSidebar({ userRole }: SettingsSidebarProps) {
 
   const groups: NavGroup[] = [
     { key: "personal", items: [{ i18nKey: "profile", href: "/settings/profile", icon: User }] },
-    { key: "agency", items: [{ i18nKey: "team", href: "/settings/team", icon: Users }] },
+    {
+      key: "agency",
+      items: [
+        // Every member sees it; only the owner edits (FR-SET-07).
+        { i18nKey: "agencyProfile", href: "/settings/agency", icon: Building2 },
+        { i18nKey: "team", href: "/settings/team", icon: Users },
+      ],
+    },
   ];
 
   // Configuration pages are owner/manager only (AD-045).

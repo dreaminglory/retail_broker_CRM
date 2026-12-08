@@ -33,6 +33,7 @@ const screens = {
   'settings-import': B.settingsImport,
   'settings-import-new': B.settingsImportNew,
   'settings-profile': B.settingsProfile,
+  'settings-agency': B.settingsAgency,
   'login': B.login,
   'dialog-new-contact': D.dlgNewContact,
   'dialog-new-inquiry': D.dlgNewInquiry,

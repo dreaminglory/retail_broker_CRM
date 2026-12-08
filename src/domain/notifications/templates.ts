@@ -1,7 +1,8 @@
 import { createFormatter, createTranslator } from 'next-intl';
 import bg from '../../../messages/bg.json';
 import en from '../../../messages/en.json';
-import type { Digest, DigestInquiryRow, DigestSection, DigestTaskRow, NotificationLocale } from './types';
+import type { Digest, DigestBrand, DigestInquiryRow, DigestSection, DigestTaskRow, NotificationLocale } from './types';
+import { initials } from '@/lib/initials';
 
 /**
  * Email templates (AD-042). A digest renders to subject, HTML and plain text in the recipient's
@@ -18,6 +19,8 @@ type RenderDigestInput = {
   locale: NotificationLocale;
   timezone: string;
   appUrl: string;
+  /** The agency's name and logo for the header (FR-SET-07); none, no header. */
+  brand?: DigestBrand;
 };
 
 const DATE_TIME = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
@@ -42,7 +45,20 @@ function sectionTotal(section: DigestSection<unknown>): number {
 
 type SectionView = { title: string; section: DigestSection<unknown>; lines: string[] };
 
-export function renderDailyDigest({ digest, recipientName, locale, timezone, appUrl }: RenderDigestInput): RenderedEmail {
+/** The agency's logo, or its initials on the primary colour, then its name. */
+function brandHeader(brand: DigestBrand): string {
+  const mark = brand.logoUrl
+    ? `<img src="${escapeHtml(brand.logoUrl)}" alt="${escapeHtml(brand.name)}" height="40" style="height:40px;max-width:160px;display:block;border:0">`
+    : `<span style="display:inline-block;width:40px;height:40px;line-height:40px;text-align:center;border-radius:8px;background:#2b63c6;color:#ffffff;font-weight:bold">${escapeHtml(initials(brand.name))}</span>`;
+  return [
+    `<table data-brand role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px"><tr>`,
+    `<td style="vertical-align:middle;padding-right:12px">${mark}</td>`,
+    `<td style="vertical-align:middle;font-weight:bold">${escapeHtml(brand.name)}</td>`,
+    `</tr></table>`,
+  ].join('');
+}
+
+export function renderDailyDigest({ digest, recipientName, locale, timezone, appUrl, brand }: RenderDigestInput): RenderedEmail {
   const t = createTranslator({ locale, messages: MESSAGES[locale], namespace: 'notifications' });
   const format = createFormatter({ locale, timeZone: timezone });
   const ownTotal = sectionTotal(digest.overdue) + sectionTotal(digest.dueToday) + sectionTotal(digest.newInquiries);
@@ -85,6 +101,7 @@ export function renderDailyDigest({ digest, recipientName, locale, timezone, app
 
   const html = [
     `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1a1a1a;max-width:560px">`,
+    ...(brand ? [brandHeader(brand)] : []),
     `<p style="font-size:18px;font-weight:bold;margin:0 0 8px">${escapeHtml(greeting)}</p>`,
     `<p style="margin:0 0 16px">${escapeHtml(t('digest.intro'))}</p>`,
     ...views.flatMap(({ title, section, lines }) => [
