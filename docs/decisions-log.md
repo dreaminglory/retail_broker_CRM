@@ -836,7 +836,7 @@ matches how agencies sign.
 the mandate (non-goal).
 
 ### AD-076: In-app notifications are written by triggers
-**Accepted** (`spec/app-polish.md`, approved 2026-12-07; plan `tasks/plan.md`).
+**Accepted** (`spec/app-polish.md`, approved 2026-12-07; plan `docs/archive/app-polish-plan.md`).
 - New table `notifications` (recipient, kind, entity, actor, `read_at`), written only by one
   `SECURITY DEFINER` function `notify_assignment()` attached `AFTER INSERT OR UPDATE OF
   assigned_to` to `inquiries`, `opportunities`, `tasks` and `properties`.
