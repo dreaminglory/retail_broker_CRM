@@ -417,8 +417,8 @@ bulk owner change with the trigger on, at the work-views volume, 20 runs, result
 scale-check section; `SPEC.md` status.
 
 **Acceptance criteria:**
-- [ ] Contacts and Properties stay within FR-LST-08 at p95 (AC-14), or the miss is written down with a decision
-- [ ] Docs and BRD match what was built
+- [x] Contacts and Properties stay within FR-LST-08 at p95 (AC-14), or the miss is written down with a decision
+- [x] Docs and BRD match what was built
 
 **Verification:**
 - [x] `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:db`, `npm run test:services`, `npm run test:e2e`

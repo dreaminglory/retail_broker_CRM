@@ -47,7 +47,7 @@ active opportunity has an owner, a next action and a complete history.
 | ID | Requirement |
 |----|------------|
 | FR-SRC-02 | Default lead sources are seeded on agency creation, in the signup language |
-| FR-SRC-03 | ⚠️ Settings page to add, rename, deactivate and reorder lead sources. Reorder is not built |
+| FR-SRC-03 | ✅ Settings page to add, rename, deactivate and reorder lead sources (reorder: module `app-polish`) |
 | FR-SRC-04 | Inquiry and opportunity forms offer only active sources |
 | FR-SRC-05 | Each source has a channel: portal, referral, website, phone, social, email, walk-in, other |
 
@@ -67,6 +67,9 @@ active opportunity has an owner, a next action and a complete history.
 | FR-CON-13 | Warn about likely duplicates (phone, email, similar name) before creating a contact (Sprint 2) |
 | FR-CON-14 | Merge duplicates: the loser is archived and snapshotted in merge history (Sprint 2) |
 | FR-CON-15 | ✅ International and landline phone numbers are accepted and stored as E.164 (AD-041, module `trustworthy-loop`) |
+| FR-CON-16 | ✅ Contacts list tabs by role (Всички, Купувачи, Собственици, Наематели) with counts (AD-080, module `app-polish`) |
+| FR-CON-17 | ✅ Each contact shows the temperature and responsible broker of its open deals; filters by both, including "Без отговорник" (AD-080, module `app-polish`) |
+| FR-CON-18 | ✅ A contacts summary line: buyers, owners and contacts without a responsible broker (module `app-polish`) |
 
 ### FR-INQ: Inquiries (Sprint 1)
 
@@ -257,6 +260,7 @@ active opportunity has an owner, a next action and a complete history.
 | FR-SET-03 | Agency default currency (EUR) |
 | FR-SET-04 | Each user chooses `bg` or `en`; the choice follows them across devices |
 | FR-SET-06 | ✅ Stages, lead sources and contact merge are restricted to owners and managers (AD-045, Sprint 6) |
+| FR-SET-07 | ✅ The owner edits the agency profile: name, timezone and logo, shown in the sidebar and the daily email (AD-078, module `app-polish`) |
 | FR-LOC-01 | ✅ Bulgarian is the default language everywhere, including errors and empty states (module `trustworthy-loop`) |
 | FR-LOC-02 | Money is formatted with the agency currency and the user's locale |
 | FR-LOC-03 | Date boundaries ("today", "overdue") use the agency timezone |
@@ -269,6 +273,17 @@ active opportunity has an owner, a next action and a complete history.
 | FR-NTF-01 | A daily digest email on working days at about 08:00 agency time (AD-042) |
 | FR-NTF-02 | An immediate email when an inquiry is assigned to you by someone else |
 | FR-NTF-03 | Each user can turn off the digest |
+| FR-NTF-04 | ✅ An in-app notification when someone else assigns you an inquiry, deal, task or property; none for your own action, imports or system writes (AD-076, module `app-polish`) |
+| FR-NTF-05 | ✅ A bell with the unread count (9+), the newest lines (grouped by actor and kind within a minute), mark read and mark all read (module `app-polish`) |
+| FR-NTF-06 | ✅ Each user turns each notification kind on or off; read notifications older than 90 days are purged (module `app-polish`) |
+
+### FR-SHL: App shell (module `app-polish`)
+
+| ID | Requirement |
+|----|------------|
+| FR-SHL-01 | ✅ A global + Ново menu (inquiry, contact, deal, property, task), also on the N key |
+| FR-SHL-02 | ✅ "Последно отворени" in the sidebar: the user's five most recently opened records they can still read (AD-077) |
+| FR-SHL-03 | ✅ Light, dark or system theme per browser, with no flash on load (AD-079) |
 
 ### FR-PRP: Properties (module `properties`)
 
@@ -285,6 +300,10 @@ active opportunity has an owner, a next action and a complete history.
 | FR-PRP-09 | The property page shows its history (changes, listings, link changes, viewings, notes) and takes notes |
 | FR-PRP-10 | ⌘K finds properties by code, address, area and settlement |
 | FR-PRP-11 | A property with links, open listings or tasks is archived, not deleted; archiving withdraws its open listings; hard delete is owner/manager only |
+| FR-PRP-12 | ✅ Properties tabs by listing state: Активни, С капаро, Сключени, Архив; each property in exactly one (module `app-polish`) |
+| FR-PRP-13 | ✅ A price-change chip from the audit: the latest change of the shown listing in the last 30 days (module `app-polish`) |
+| FR-PRP-14 | ✅ A buyer count per property from matching: open deals that fit and aren't linked yet, streamed in (AD-081, module `app-polish`) |
+| FR-PRP-15 | ✅ A grid view of the same list (`?view=grid`): cards with art by type, status, price, €/m², owner and buyer count (module `app-polish`) |
 
 ### FR-REQ: Requirements (module `requirements`)
 
@@ -402,7 +421,6 @@ not modules there:
 | Retention purge job | Module `gdpr` | Purge reverted import rows and soft-deleted data |
 | Opportunity import | Backlog | No evidence; property import matters more for onboarding |
 | `pg_trgm` to the `extensions` schema | Module `gdpr` (hardening) | Supabase advisor finding; touches the duplicate-detection functions |
-| Lead-source reorder (FR-SRC-03) | Backlog | Small; pick up with nearby work |
 | Offline draft and retry | Post-pilot | Mobile form resilience |
 
 Known gaps in the built product are listed in `domain-model.md` §6.

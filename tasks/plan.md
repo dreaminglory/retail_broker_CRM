@@ -155,3 +155,37 @@ Parallel worktrees are possible for Phases 4, 5 and 7 but they all add migration
 
 None blocking. The founder confirms at the Phase 3 checkpoint that "Без отговорник" counts what they
 expect (spec A2).
+
+## Scale check (Task 19, 2026-12-08)
+
+`scripts/app-polish/scale.sql` on the local stack, as a manager with RLS on, 20 runs each, rolled
+back. Volume: 2,000 properties with a listing, 2,000 buyer/tenant deals with requirements, 5,000
+inquiries, 3,000 contacts (600 property owners), 500 unread notifications.
+
+| Query | median ms | p95 ms | max ms |
+|---|---|---|---|
+| contacts page + count: all | 21.8 | 26.4 | 30.5 |
+| contacts page + count: buyer | 20.1 | 22.8 | 23.2 |
+| contacts page + count: tenant | 19.2 | 20.8 | 21.2 |
+| contacts page + count: owner | 19.0 | 20.3 | 21.6 |
+| contacts tab counts | 10.8 | 13.0 | 17.5 |
+| properties page + count: active | 8.5 | 10.0 | 10.1 |
+| properties page + count: reserved | 7.3 | 8.6 | 8.8 |
+| properties page + count: closed | 5.0 | 5.3 | 5.5 |
+| properties page + count: archived | 5.0 | 5.5 | 7.7 |
+| properties tab counts | 4.8 | 5.3 | 7.2 |
+| `match_counts`, 25 ids | 508.5 | 567.0 | 567.3 |
+| `match_counts`, 50 ids | 1070.6 | 1312.9 | 1321.0 |
+| bell count (500 unread) | 0.7 | 0.8 | 1.0 |
+| bell list (100 rows) | 0.7 | 0.9 | 0.9 |
+| 500-deal owner change, `notify_assignment` on | 192.5 | 206.8 | 209.4 |
+
+- **FR-LST-08 (AC-14): met.** The database part of `/contacts` and `/properties` is under 30 ms
+  at p95 on every tab, far inside 300 ms.
+- **`match_counts` is over the 150 ms line** (p95 567 ms for a 25-row page). As planned, nothing
+  is cached: `/properties` does not await it, the rows render and the Купувачи column streams in
+  (and shows "—" if it fails), so the page stays within FR-LST-08 and only the column arrives
+  late at this volume. A real pilot agency has a few hundred deals, not 2,000. If the founder
+  wants the column instant at this size, the next step is a per-property stored count kept by
+  the matching triggers, which the spec puts under "Ask first".
+- The trigger adds about 0.4 ms per reassigned row (500 rows, 500 notifications, ~200 ms).
