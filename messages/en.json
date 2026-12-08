@@ -2283,8 +2283,9 @@
     "status": "Properties",
     "statuses": {
       "active": "Active",
-      "archived": "Archived",
-      "all": "All"
+      "reserved": "Reserved",
+      "closed": "Closed",
+      "archived": "Archive"
     },
     "priceFrom": "Price from, €",
     "priceTo": "Price to, €",

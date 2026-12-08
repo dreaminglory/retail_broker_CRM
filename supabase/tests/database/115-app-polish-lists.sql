@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(16);
+SELECT plan(31);
 
 -- app-polish (spec app-polish, plan answer 1): the contacts list view and its counts.
 -- Setup as the superuser. Ids: 115 + kind + n.
@@ -67,6 +67,46 @@ INSERT INTO properties (id, agency_id, code, type, settlement_id, status) VALUES
 INSERT INTO property_parties (agency_id, property_id, contact_id, role, ended_at) VALUES
   ('00000000-0000-0000-0000-11510000000a', '00000000-0000-0000-0000-115400000001', '00000000-0000-0000-0000-115200000004', 'owner', NULL),
   ('00000000-0000-0000-0000-11510000000a', '00000000-0000-0000-0000-115400000001', '00000000-0000-0000-0000-115200000005', 'owner', now() - interval '1 year');
+
+-- Properties in agency a (codes from the trigger), with listings and price changes:
+--   P1 active, sale listing dropped 200,000 → 190,000 five days ago       → Активни, -10,000
+--   P2 active, reserved sale listing                                       → С капаро
+--   P3 active, sale listing closed 10 days ago                             → Сключени
+--   P4 active, sale listing closed 200 days ago, nothing open              → Активни
+--   P5 archived, rent listing closed a year ago                            → Сключени
+--   P6 archived, withdrawn listing                                         → Архив
+--   P7 active, no listing                                                  → Активни
+--   P8 active, sale listing dropped 40 days ago                            → Активни, no change
+--   P9 active, sale listing raised 2 days ago, rent listing dropped today  → Активни, +5,000 (sale is shown)
+-- Agency b: P10 active, dropped yesterday.
+INSERT INTO properties (id, agency_id, code, type, settlement_id, status)
+SELECT ('00000000-0000-0000-0000-1154000001' || lpad(n::text, 2, '0'))::uuid,
+       CASE WHEN n = 10 THEN '00000000-0000-0000-0000-11510000000b' ELSE '00000000-0000-0000-0000-11510000000a' END::uuid,
+       0, 'garage', (SELECT id FROM settlements WHERE ekatte = '68134'), 'active'
+FROM generate_series(1, 10) n;
+
+INSERT INTO listings (id, agency_id, property_id, offer_type, price, status, listed_at, closed_at) VALUES
+  ('00000000-0000-0000-0000-115500000001', '00000000-0000-0000-0000-11510000000a', '00000000-0000-0000-0000-115400000101', 'sale', 190000, 'active',   now() - interval '60 days', NULL),
+  ('00000000-0000-0000-0000-115500000002', '00000000-0000-0000-0000-11510000000a', '00000000-0000-0000-0000-115400000102', 'sale', 150000, 'reserved', now() - interval '60 days', NULL),
+  ('00000000-0000-0000-0000-115500000003', '00000000-0000-0000-0000-11510000000a', '00000000-0000-0000-0000-115400000103', 'sale', 120000, 'closed',   now() - interval '90 days', now() - interval '10 days'),
+  ('00000000-0000-0000-0000-115500000004', '00000000-0000-0000-0000-11510000000a', '00000000-0000-0000-0000-115400000104', 'sale', 110000, 'closed',   now() - interval '300 days', now() - interval '200 days'),
+  ('00000000-0000-0000-0000-115500000005', '00000000-0000-0000-0000-11510000000a', '00000000-0000-0000-0000-115400000105', 'rent', 600,    'closed',   now() - interval '400 days', now() - interval '365 days'),
+  ('00000000-0000-0000-0000-115500000006', '00000000-0000-0000-0000-11510000000a', '00000000-0000-0000-0000-115400000106', 'sale', 90000,  'withdrawn', now() - interval '100 days', NULL),
+  ('00000000-0000-0000-0000-115500000008', '00000000-0000-0000-0000-11510000000a', '00000000-0000-0000-0000-115400000108', 'sale', 80000,  'active',   now() - interval '100 days', NULL),
+  ('00000000-0000-0000-0000-115500000009', '00000000-0000-0000-0000-11510000000a', '00000000-0000-0000-0000-115400000109', 'sale', 105000, 'active',   now() - interval '50 days', NULL),
+  ('00000000-0000-0000-0000-115500000010', '00000000-0000-0000-0000-11510000000a', '00000000-0000-0000-0000-115400000109', 'rent', 700,    'active',   now() - interval '10 days', NULL),
+  ('00000000-0000-0000-0000-115500000011', '00000000-0000-0000-0000-11510000000b', '00000000-0000-0000-0000-115400000110', 'sale', 70000,  'active',   now() - interval '10 days', NULL);
+UPDATE properties SET status = 'archived'
+WHERE id IN ('00000000-0000-0000-0000-115400000105', '00000000-0000-0000-0000-115400000106');
+
+-- Price changes as audit_listing_changes writes them (old and new price as text).
+INSERT INTO audit_log (agency_id, entity_type, entity_id, action, field_name, old_value, new_value, metadata, performed_at) VALUES
+  ('00000000-0000-0000-0000-11510000000a', 'listing', '00000000-0000-0000-0000-115500000001', 'field_change', 'price', '210000.00', '200000.00', '{}', now() - interval '20 days'),
+  ('00000000-0000-0000-0000-11510000000a', 'listing', '00000000-0000-0000-0000-115500000001', 'field_change', 'price', '200000.00', '190000.00', '{}', now() - interval '5 days'),
+  ('00000000-0000-0000-0000-11510000000a', 'listing', '00000000-0000-0000-0000-115500000008', 'field_change', 'price', '90000.00', '80000.00', '{}', now() - interval '40 days'),
+  ('00000000-0000-0000-0000-11510000000a', 'listing', '00000000-0000-0000-0000-115500000009', 'field_change', 'price', '100000.00', '105000.00', '{}', now() - interval '2 days'),
+  ('00000000-0000-0000-0000-11510000000a', 'listing', '00000000-0000-0000-0000-115500000010', 'field_change', 'price', '750.00', '700.00', '{}', now()),
+  ('00000000-0000-0000-0000-11510000000b', 'listing', '00000000-0000-0000-0000-115500000011', 'field_change', 'price', '75000.00', '70000.00', '{}', now() - interval '1 day');
 
 CREATE FUNCTION pg_temp.act_as(p_user uuid) RETURNS void LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true);
@@ -167,6 +207,91 @@ SELECT is(
   (SELECT reloptions FROM pg_class WHERE relname = 'contact_list_v'),
   ARRAY['security_invoker=true'],
   'the view runs as the caller'
+);
+
+-- ── Properties: property_list_v (AC-4, AC-5) ────────────────────────────────
+
+SET ROLE authenticated;
+SELECT pg_temp.act_as('00000000-0000-0000-0000-115000000002');
+
+SELECT results_eq(
+  $$ SELECT right(id::text, 2), tab FROM property_list_v WHERE id::text LIKE '%1154000001__' ORDER BY id $$,
+  $$ VALUES ('01', 'active'), ('02', 'reserved'), ('03', 'closed'), ('04', 'active'), ('05', 'closed'),
+            ('06', 'archived'), ('07', 'active'), ('08', 'active'), ('09', 'active') $$,
+  'every property is in exactly one tab: reserved, then closed in 90 days or archived with a closed listing, then archived, then active'
+);
+SELECT results_eq(
+  $$ SELECT price_listing_id, price_delta, price_changed_at > now() - interval '6 days'
+     FROM property_list_v WHERE id = '00000000-0000-0000-0000-115400000101' $$,
+  $$ VALUES ('00000000-0000-0000-0000-115500000001'::uuid, -10000.00::numeric, true) $$,
+  'a drop five days ago shows its delta for the listing shown'
+);
+SELECT is(
+  (SELECT price_delta FROM property_list_v WHERE id = '00000000-0000-0000-0000-115400000108'),
+  NULL,
+  'a drop 40 days ago shows nothing'
+);
+SELECT results_eq(
+  $$ SELECT price_listing_id, price_delta FROM property_list_v WHERE id = '00000000-0000-0000-0000-115400000109' $$,
+  $$ VALUES ('00000000-0000-0000-0000-115500000009'::uuid, 5000.00::numeric) $$,
+  'a rise shows a positive delta; with a sale and a rent open, the sale listing is shown'
+);
+SELECT is(
+  (SELECT price_listing_id FROM property_list_v WHERE id = '00000000-0000-0000-0000-115400000103'),
+  '00000000-0000-0000-0000-115500000003'::uuid,
+  'a closed property shows its closed listing'
+);
+SELECT is(
+  (SELECT price_listing_id FROM property_list_v WHERE id = '00000000-0000-0000-0000-115400000107'),
+  NULL,
+  'a property without listings shows none'
+);
+SELECT is(
+  (SELECT count(*)::int FROM property_list_v WHERE id = '00000000-0000-0000-0000-115400000110'),
+  0,
+  'another agency''s property is not in the view'
+);
+
+-- ── Properties: property_list_counts() ───────────────────────────────────────
+
+SELECT results_eq(
+  $$ SELECT active, reserved, closed, archived, dropped_this_week FROM property_list_counts() $$,
+  $$ VALUES (6, 1, 2, 1, 1) $$,
+  'the tab counts (Активни includes the contacts section''s garage) and the drops of the last 7 agency days (a rise and an old drop are not drops)'
+);
+SELECT is(
+  (SELECT reserved FROM property_list_counts()),
+  (SELECT count(*)::int FROM property_list_v WHERE tab = 'reserved'),
+  'the reserved count equals the reserved tab rows'
+);
+SELECT is(
+  (SELECT closed FROM property_list_counts()),
+  (SELECT count(*)::int FROM property_list_v WHERE tab = 'closed'),
+  'the closed count equals the closed tab rows'
+);
+
+SELECT pg_temp.act_as('00000000-0000-0000-0000-115000000004');
+SELECT results_eq(
+  $$ SELECT active, reserved, closed, archived, dropped_this_week FROM property_list_counts() $$,
+  $$ VALUES (1, 0, 0, 0, 1) $$,
+  'Beta''s manager counts only Beta'
+);
+SELECT results_eq(
+  $$ SELECT right(id::text, 2) FROM property_list_v $$,
+  $$ VALUES ('10') $$,
+  'Beta''s manager sees only Beta in the view'
+);
+
+RESET ROLE;
+SET ROLE anon;
+SELECT throws_ok($$ SELECT * FROM property_list_v $$, '42501', NULL, 'anon cannot read the property view');
+SELECT throws_ok($$ SELECT * FROM property_list_counts() $$, '42501', NULL, 'anon cannot call the property counts');
+RESET ROLE;
+
+SELECT is(
+  (SELECT reloptions FROM pg_class WHERE relname = 'property_list_v'),
+  ARRAY['security_invoker=true'],
+  'the property view runs as the caller'
 );
 
 SELECT * FROM finish();

@@ -11,7 +11,7 @@ import { SettlementCombobox } from "@/components/domain/settlements/settlement-c
 import type { Area } from "@/domain/areas/types";
 import { LISTING_STATUSES, OFFER_TYPES } from "@/domain/listings/validation";
 import type { ActiveBroker } from "@/domain/members/types";
-import type { PropertyListFilters } from "@/domain/properties/list-filters";
+import { PROPERTY_TABS, type PropertyListFilters } from "@/domain/properties/list-filters";
 import { PROPERTY_TYPES } from "@/domain/properties/validation";
 import type { Settlement } from "@/domain/settlements/types";
 
@@ -154,7 +154,7 @@ export function PropertyFilters({ filters, brokers, settlement, areas, onChange 
               <SelectValue>{(value: string) => t(`statuses.${value}` as never)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {(["active", "archived", "all"] as const).map((value) => (
+              {PROPERTY_TABS.map((value) => (
                 <SelectItem key={value} value={value}>
                   {t(`statuses.${value}`)}
                 </SelectItem>

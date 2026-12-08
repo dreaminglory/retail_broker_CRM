@@ -994,3 +994,49 @@ BEGIN
     VALUES (v_a.agency_id, 'AP No owner', 'tenant', v_stage, v_a.gone_id, 'active', 'warm', v_contact);
   END LOOP;
 END $$;
+
+-- ==============================================================================
+-- app-polish (Task 5, spec app-polish rules 5–7). Property tabs and price chips. Per agency,
+-- on the properties section's listings (#1001 is the first property of each agency):
+--   #1001 sale   dropped by € 10 000 5 days ago       → Активни, down chip, "dropped this week"
+--   #1004 sale   dropped 40 days ago                   → no chip (older than 30 days)
+--   #1006 sale   rose by € 5 000 3 days ago            → up chip, not a drop
+--   #1007        a closed rent listing next to its closed sale → still one row, in Сключени
+-- The reserved (#1003) and closed sale (#1007) listings come from the properties section.
+-- The audit rows are what the listing price trigger writes, dated in the past; the listings
+-- already carry the new prices.
+-- ==============================================================================
+DO $$
+DECLARE
+  v_a RECORD;
+  v_listing UUID;
+BEGIN
+  FOR v_a IN
+    SELECT * FROM (VALUES
+      ('11111111-1111-1111-1111-111111111111'::uuid, '11111111-4444-4444-4444-444444444444'::uuid, '11111111'),
+      ('22222222-1111-1111-1111-111111111111'::uuid, '22222222-4444-4444-4444-444444444444'::uuid, '22222222')
+    ) AS t(agency_id, broker_id, prefix)
+  LOOP
+    SELECT id INTO v_listing FROM public.listings
+    WHERE property_id = (v_a.prefix || '-9999-0000-0000-000000000001')::uuid AND offer_type = 'sale';
+    INSERT INTO public.audit_log (agency_id, entity_type, entity_id, action, field_name, old_value, new_value, performed_by, performed_at)
+    SELECT v_a.agency_id, 'listing', v_listing, 'field_change', 'price', (price + 10000)::text, price::text, v_a.broker_id, now() - interval '5 days'
+    FROM public.listings WHERE id = v_listing;
+
+    SELECT id INTO v_listing FROM public.listings
+    WHERE property_id = (v_a.prefix || '-9999-0000-0000-000000000004')::uuid AND offer_type = 'sale';
+    INSERT INTO public.audit_log (agency_id, entity_type, entity_id, action, field_name, old_value, new_value, performed_by, performed_at)
+    SELECT v_a.agency_id, 'listing', v_listing, 'field_change', 'price', (price + 15000)::text, price::text, v_a.broker_id, now() - interval '40 days'
+    FROM public.listings WHERE id = v_listing;
+
+    SELECT id INTO v_listing FROM public.listings
+    WHERE property_id = (v_a.prefix || '-9999-0000-0000-000000000006')::uuid AND offer_type = 'sale';
+    INSERT INTO public.audit_log (agency_id, entity_type, entity_id, action, field_name, old_value, new_value, performed_by, performed_at)
+    SELECT v_a.agency_id, 'listing', v_listing, 'field_change', 'price', (price - 5000)::text, price::text, v_a.broker_id, now() - interval '3 days'
+    FROM public.listings WHERE id = v_listing;
+
+    INSERT INTO public.listings (agency_id, property_id, offer_type, price, status, listed_at, closed_at)
+    VALUES (v_a.agency_id, (v_a.prefix || '-9999-0000-0000-000000000007')::uuid, 'rent', 350, 'closed',
+            now() - interval '200 days', now() - interval '150 days');
+  END LOOP;
+END $$;

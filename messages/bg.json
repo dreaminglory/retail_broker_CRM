@@ -2283,8 +2283,9 @@
     "status": "Имоти",
     "statuses": {
       "active": "Активни",
-      "archived": "Архивирани",
-      "all": "Всички"
+      "reserved": "С капаро",
+      "closed": "Сключени",
+      "archived": "Архив"
     },
     "priceFrom": "Цена от, €",
     "priceTo": "Цена до, €",

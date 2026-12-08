@@ -3,7 +3,7 @@ import { DomainError } from '@/lib/errors';
 import { OPEN_LISTING_STATUSES } from '@/domain/listings/validation';
 import { escapeLikePattern } from '@/domain/contacts/validation';
 import { hasListingFilter, type PropertyListFilters } from './list-filters';
-import type { Property, PropertyWithOpenListings } from './types';
+import type { Property, PropertyListCounts, PropertyWithOpenListings } from './types';
 import type { PropertyFormValues } from './validation';
 
 /**
@@ -56,8 +56,8 @@ export class PropertyRepository {
   }
 
   /**
-   * One page of the list, newest first, with each property's open listings. A listing filter
-   * joins a second, `!inner` copy of listings, so a property shows once however many of its
+   * One page of a tab of `property_list_v`, newest first, with each property's open listings.
+   * A listing filter joins a second, `!inner` copy of listings, so a property shows once however many of its
    * listings match, and one without a match drops out.
    */
   async findPage(
@@ -73,12 +73,12 @@ export class PropertyRepository {
     ].join(', ');
 
     let query = this.db
-      .from('properties')
+      .from('property_list_v')
       .select(select, { count: 'exact' })
       .eq('agency_id', agencyId)
+      .eq('tab', filters.status)
       .in('open_listings.status', OPEN_LISTING_STATUSES);
 
-    if (filters.status !== 'all') query = query.eq('status', filters.status);
     if (filters.type) query = query.eq('type', filters.type);
     if (filters.settlementId) query = query.eq('settlement_id', filters.settlementId);
     if (filters.areaId) query = query.eq('area_id', filters.areaId);
@@ -104,6 +104,20 @@ export class PropertyRepository {
       return row as PropertyWithOpenListings;
     });
     return { rows, total: count ?? 0 };
+  }
+
+  /** The tab counts over the caller's agency (RLS), in one call. */
+  async listCounts(): Promise<PropertyListCounts> {
+    const { data, error } = await this.db.rpc('property_list_counts').single();
+    if (error) throw new DomainError('errors.loadFailed', `Failed to count properties: ${error.message}`);
+    const row = data as { active: number; reserved: number; closed: number; archived: number; dropped_this_week: number };
+    return {
+      active: row.active,
+      reserved: row.reserved,
+      closed: row.closed,
+      archived: row.archived,
+      droppedThisWeek: row.dropped_this_week,
+    };
   }
 
   async update(id: string, agencyId: string, changes: Partial<Property>): Promise<Property> {

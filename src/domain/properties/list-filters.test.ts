@@ -20,7 +20,8 @@ describe('parsePropertyListFilters', () => {
         max: '200 000',
         rooms: '2',
         broker: ID,
-        status: 'all',
+        status: 'reserved',
+        view: 'grid',
       }),
     ).toEqual({
       type: 'apartment',
@@ -32,14 +33,27 @@ describe('parsePropertyListFilters', () => {
       priceMax: 200000,
       rooms: 2,
       assignedTo: ID,
-      status: 'all',
+      status: 'reserved',
+      view: 'grid',
     });
   });
 
   it('ignores values that are not valid instead of failing the page', () => {
     expect(
-      parsePropertyListFilters({ type: 'castle', settlement: 'x', min: '-5', max: 'abc', rooms: '12', status: 'gone', offer: 'lease' }),
+      parsePropertyListFilters({ type: 'castle', settlement: 'x', min: '-5', max: 'abc', rooms: '12', status: 'gone', offer: 'lease', view: 'map' }),
     ).toEqual({ status: 'active' });
+  });
+
+  it('reads every tab, and lands on Активни for the old status=all (AC-4)', () => {
+    for (const status of ['active', 'reserved', 'closed', 'archived'] as const) {
+      expect(parsePropertyListFilters({ status })).toEqual({ status });
+    }
+    expect(parsePropertyListFilters({ status: 'all' })).toEqual({ status: 'active' });
+  });
+
+  it('reads the list or grid view and ignores any other', () => {
+    expect(parsePropertyListFilters({ view: 'list' })).toEqual({ status: 'active', view: 'list' });
+    expect(parsePropertyListFilters({ view: 'map' })).toEqual({ status: 'active' });
   });
 
   it('takes the first value of a repeated parameter', () => {

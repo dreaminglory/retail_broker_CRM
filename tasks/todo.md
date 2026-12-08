@@ -111,13 +111,13 @@ The right panel is unchanged.
   and 40 days ago and a rise.
 
 **Acceptance criteria:**
-- [ ] Every active or archived property is in exactly one tab; reserved wins; `?status=all` lands on Активни (AC-4)
-- [ ] The view gives a 5-day-old drop with its delta and nothing for a 40-day-old one (AC-5)
-- [ ] Counts equal the tab rows; Beta isolated (pgTAP)
+- [x] Every active or archived property is in exactly one tab; reserved wins; `?status=all` lands on Активни (AC-4)
+- [x] The view gives a 5-day-old drop with its delta and nothing for a 40-day-old one (AC-5)
+- [x] Counts equal the tab rows; Beta isolated (pgTAP)
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db` (`115-app-polish-lists.sql`, properties part)
-- [ ] `npx vitest run src/domain/properties`
+- [x] `npx supabase db reset`, `npm run test:db` (`115-app-polish-lists.sql`, properties part)
+- [x] `npx vitest run src/domain/properties`
 
 **Dependencies:** Task 1
 **Files likely touched:** `supabase/migrations/*_property_list.sql`, `supabase/tests/database/115-app-polish-lists.sql`, `supabase/seed.sql`, `src/domain/properties/{types,repository,service,list-filters}.ts` (+ tests), `src/types/database.ts`

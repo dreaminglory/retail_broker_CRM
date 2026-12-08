@@ -263,10 +263,11 @@ describeServices('ContactService list tabs against the local stack (app-polish)'
     const before = await contacts.listCounts();
     await contactWithDeal(`Count${crypto.randomUUID().slice(0, 8)}`, { type: 'buyer', temperature: 'warm', assigned_to: null });
 
+    // Other suites add contacts in this agency in parallel, so "at least one more"; the exact
+    // counts against the tab rows are in pgTAP (115).
     const after = await contacts.listCounts();
-    expect(after.all).toBe(before.all + 1);
-    expect(after.buyer).toBe(before.buyer + 1);
-    expect(after.noResponsible).toBe(before.noResponsible + 1);
-    expect(after.owner).toBe(before.owner);
+    expect(after.all).toBeGreaterThanOrEqual(before.all + 1);
+    expect(after.buyer).toBeGreaterThanOrEqual(before.buyer + 1);
+    expect(after.noResponsible).toBeGreaterThanOrEqual(before.noResponsible + 1);
   });
 });

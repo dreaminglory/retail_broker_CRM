@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 104th migration
-(`20261208000001_contact_list.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 105th migration
+(`20261208000002_property_list.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -1215,6 +1215,20 @@ Tabs filter on `roles` (`?role=`), Всички is every contact of the status f
 отговорник" (`?broker=none`) is a contact in a role with no open deal owned by an active member
 (a deactivated owner, no owner, or only an owner party; spec A2). `contact_list_counts()`
 (INVOKER) returns the tab counts and that one over the agency's `active` contacts in one pass.
+
+**Properties list** (`/properties`, module `app-polish`): reads the view `property_list_v`
+(`security_invoker`), the property's columns plus figures computed on read.
+
+| Figure | Definition |
+|---|---|
+| `tab` | the first that holds, in this order: `reserved` (active property with a `reserved` listing), `closed` (active property with a listing closed in the last 90 days by `COALESCE(closed_at, updated_at)`, or archived property with any closed listing), `archived`, `active`. Each property is in exactly one tab |
+| `price_listing_id` | the listing the row shows: open (`active`/`reserved`) first, sale before rent, then the latest closed; NULL without one |
+| `price_delta`, `price_changed_at` | that listing's latest `price` change in `audit_log` in the last 30 days (new − old, negative is a drop); NULL without one |
+
+`?status=active|reserved|closed|archived` picks the tab; an unknown value, the old `all`
+included, lands on Активни. `property_list_counts()` (INVOKER) returns the four tab counts and
+`dropped_this_week`: rows in Активни or С капаро whose change is a drop since the start of the
+agency-local day 6 days ago (`agencies.settings->>'timezone'`, Europe/Sofia by default).
 
 **Exceptions** (`/exceptions`, owner/manager only). Each section is a rule (§2.11, AD-070): a
 rule that is off skips its query and hides its card; thresholds narrow the rows in the query
