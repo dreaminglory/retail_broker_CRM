@@ -951,9 +951,20 @@
   "ContactListTable": {
     "emptyTitle": "No contacts yet",
     "emptyDescription": "Create your first contact to get started.",
-    "typePerson": "Person",
-    "typeOrg": "Org",
-    "archived": "Archived"
+    "archived": "Archived",
+    "roles": {
+      "buyer": "Buyer",
+      "owner": "Owner",
+      "tenant": "Tenant"
+    },
+    "temperature": {
+      "hot": "Hot",
+      "warm": "Warm",
+      "cold": "Cold"
+    },
+    "noResponsible": "No responsible broker",
+    "responsible": "Responsible: {name}",
+    "responsibleDeactivated": "Responsible: {name} (deactivated)"
   },
   "DuplicateSuggestionModal": {
     "title": "Potential Duplicates Found",
@@ -1189,9 +1200,6 @@
   },
   "ContactsPage": {
     "title": "Contacts",
-    "count": "{count} contact(s)",
-    "archivedBadge": " (archived)",
-    "matchingSearch": " matching \"{search}\"",
     "importBtn": "Import",
     "newContactBtn": "New contact",
     "newContactTitle": "New contact",
@@ -1200,7 +1208,31 @@
     "filters": {
       "active": "Active",
       "archived": "Archived",
-      "all": "All"
+      "all": "All",
+      "status": "Status",
+      "responsible": "Responsible",
+      "allResponsible": "All brokers",
+      "noResponsible": "No responsible broker",
+      "unknownBroker": "Unknown member",
+      "temperature": "Temperature",
+      "allTemperatures": "All temperatures",
+      "temperatures": {
+        "hot": "Hot",
+        "warm": "Warm",
+        "cold": "Cold"
+      }
+    },
+    "tabs": {
+      "label": "Contact roles",
+      "all": "All",
+      "buyer": "Buyers",
+      "owner": "Owners",
+      "tenant": "Tenants"
+    },
+    "summary": {
+      "buyers": "{count, plural, one {# active buyer} other {# active buyers}}",
+      "owners": "{count, plural, one {# owner} other {# owners}}",
+      "noResponsible": "{count} with no responsible broker"
     }
   },
   "ContactDetailClient": {

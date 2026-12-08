@@ -951,9 +951,20 @@
   "ContactListTable": {
     "emptyTitle": "Няма контакти",
     "emptyDescription": "Създайте първия си контакт, за да започнете.",
-    "typePerson": "Лице",
-    "typeOrg": "Орг",
-    "archived": "Архивиран"
+    "archived": "Архивиран",
+    "roles": {
+      "buyer": "Купувач",
+      "owner": "Собственик",
+      "tenant": "Наемател"
+    },
+    "temperature": {
+      "hot": "Горещ",
+      "warm": "Топъл",
+      "cold": "Студен"
+    },
+    "noResponsible": "Без отговорник",
+    "responsible": "Отговорник: {name}",
+    "responsibleDeactivated": "Отговорник: {name} (деактивиран)"
   },
   "DuplicateSuggestionModal": {
     "title": "Възможни дубликати",
@@ -1189,9 +1200,6 @@
   },
   "ContactsPage": {
     "title": "Контакти",
-    "count": "{count} контакт(а)",
-    "archivedBadge": " (Архивиран)",
-    "matchingSearch": " съвпадащи с \"{search}\"",
     "importBtn": "Внасяне",
     "newContactBtn": "Нов контакт",
     "newContactTitle": "Нов контакт",
@@ -1200,7 +1208,31 @@
     "filters": {
       "active": "Активни",
       "archived": "Архивирани",
-      "all": "Всички"
+      "all": "Всички",
+      "status": "Статус",
+      "responsible": "Отговорник",
+      "allResponsible": "Всички отговорници",
+      "noResponsible": "Без отговорник",
+      "unknownBroker": "Неизвестен член",
+      "temperature": "Температура",
+      "allTemperatures": "Всички температури",
+      "temperatures": {
+        "hot": "Горещ",
+        "warm": "Топъл",
+        "cold": "Студен"
+      }
+    },
+    "tabs": {
+      "label": "Роли на контактите",
+      "all": "Всички",
+      "buyer": "Купувачи",
+      "owner": "Собственици",
+      "tenant": "Наематели"
+    },
+    "summary": {
+      "buyers": "{count, plural, one {# активен купувач} other {# активни купувачи}}",
+      "owners": "{count, plural, one {# собственик} other {# собственици}}",
+      "noResponsible": "{count} без отговорник"
     }
   },
   "ContactDetailClient": {

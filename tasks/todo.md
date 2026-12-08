@@ -84,13 +84,13 @@ pill selects (`?broker=`, `?temperature=`), role pills, `temperature-pill.tsx` (
 The right panel is unchanged.
 
 **Acceptance criteria:**
-- [ ] Tabs, filters and pills match `contacts.png`; filters combine with tabs and survive reload (AC-1, AC-2)
-- [ ] The summary line equals the counts and leaves out zero parts (AC-3)
-- [ ] No hardcoded strings; bg and en at 1280 and 390 px (AC-13)
+- [x] Tabs, filters and pills match `contacts.png`; filters combine with tabs and survive reload (AC-1, AC-2)
+- [x] The summary line equals the counts and leaves out zero parts (AC-3)
+- [x] No hardcoded strings; bg and en at 1280 and 390 px (AC-13)
 
 **Verification:**
-- [ ] `npm run typecheck`, `npm run lint`, `npm run test`
-- [ ] Browser: as broker and manager, bg and en, 1280 and 390 px
+- [x] `npm run typecheck`, `npm run lint`, `npm run test`
+- [x] Browser: as broker and manager, bg and en, 1280 and 390 px
 
 **Dependencies:** Task 3
 **Files likely touched:** `src/app/(dashboard)/contacts/{page.tsx,contacts-page-client.tsx}`, `src/components/domain/contacts/{role-tabs,temperature-pill,contacts-summary}.tsx`, `messages/{bg,en}.json`

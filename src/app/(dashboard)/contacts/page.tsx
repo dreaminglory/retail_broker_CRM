@@ -8,6 +8,9 @@ import { ContactPanel } from "@/components/domain/contacts/contact-panel";
 import { loadContactDetail } from "./contact-data";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { ContactService } from "@/domain/contacts/service";
+import { parseContactListFilters } from "@/domain/contacts/list-filters";
+import { MemberRepository } from "@/domain/members/repository";
+import type { ResponsibleMember } from "@/components/domain/contacts/contact-list-table";
 import { PAGE_SIZE, loadPage, pageInfo, parsePage } from "@/lib/pagination";
 import { ContactsPageClient } from "./contacts-page-client";
 
@@ -19,7 +22,12 @@ export async function generateMetadata() {
 
 interface SearchParams {
   search?: string;
-  status?: "active" | "archived" | "all";
+  status?: string;
+  /** The role tab (spec app-polish rule 1). */
+  role?: string;
+  /** A member id or `none` (rule 3). */
+  broker?: string;
+  temperature?: string;
   page?: string;
   /** The contact shown in the panel (spec ui-bright, master-detail). */
   id?: string;
@@ -31,8 +39,8 @@ export default async function ContactsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const params = await searchParams;
-  const search = params.search ?? "";
-  const status = params.status ?? "active";
+  const filters = parseContactListFilters({ ...params });
+  const search = filters.search ?? "";
   const page = parsePage(params.page);
 
   const supabase = await createSupabaseServer();
@@ -56,19 +64,24 @@ export default async function ContactsPage({
   // The panel loads through the contact page's own loader (agency-scoped): no new query, and an
   // unknown or other agency's id gives no panel.
   const validId = !!params.id && z.string().uuid().safeParse(params.id).success;
-  const [paged, detail] = await Promise.all([
+  const members = new MemberRepository(supabase);
+  const [paged, detail, counts, brokers] = await Promise.all([
     agencyId
-      ? loadPage(page, PAGE_SIZE, (offset, limit) =>
-          service.listPage(agencyId, {
-            search: search || undefined,
-            status: status === "all" ? "all" : status === "archived" ? "archived" : "active",
-            limit,
-            offset,
-          })
-        )
+      ? loadPage(page, PAGE_SIZE, (offset, limit) => service.listPage(agencyId, { ...filters, limit, offset }))
       : { rows: [], total: 0, info: pageInfo(1, PAGE_SIZE, 0) },
     agencyId && validId ? loadContactDetail(supabase, agencyId, params.id!, locale) : null,
+    agencyId ? service.listCounts() : { all: 0, buyer: 0, owner: 0, tenant: 0, noResponsible: 0 },
+    agencyId ? members.getActiveBrokers(agencyId) : [],
   ]);
+  // Each row shows its responsible broker's initials: active members from the filter's list, a
+  // deactivated one by name (greyed).
+  const deactivated = agencyId
+    ? await members.getDeactivatedNames(agencyId, paged.rows.map((row) => row.responsible_id))
+    : {};
+  const responsibleMembers: Record<string, ResponsibleMember> = {
+    ...Object.fromEntries(Object.entries(deactivated).map(([id, name]) => [id, { name, active: false }])),
+    ...Object.fromEntries(brokers.map((b) => [b.id, { name: b.display_name, active: true }])),
+  };
 
   const query = new URLSearchParams(
     Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")
@@ -80,8 +93,11 @@ export default async function ContactsPage({
         <ContactsPageClient
           contacts={paged.rows}
           pageInfo={paged.info}
+          filters={filters}
           initialSearch={search}
-          initialStatus={status}
+          counts={counts}
+          brokers={brokers.map((b) => ({ id: b.id, name: b.display_name }))}
+          members={responsibleMembers}
           agencyId={agencyId}
           userRole={membership?.role ?? "broker"}
           selectedId={detail?.contact.id ?? null}
