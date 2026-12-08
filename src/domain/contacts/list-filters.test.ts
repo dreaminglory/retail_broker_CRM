@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseContactListFilters } from './list-filters';
+import { isFilteredContactList, parseContactListFilters } from './list-filters';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -26,5 +26,19 @@ describe('parseContactListFilters', () => {
 
   it('takes the first value of a repeated parameter', () => {
     expect(parseContactListFilters({ role: ['tenant', 'buyer'] })).toEqual({ status: 'active', role: 'tenant' });
+  });
+});
+
+describe('isFilteredContactList', () => {
+  it('is false only for active contacts with no tab or filter', () => {
+    expect(isFilteredContactList({ status: 'active' })).toBe(false);
+  });
+
+  it('is true for a tab, a filter, a search or another status', () => {
+    expect(isFilteredContactList({ status: 'active', role: 'tenant' })).toBe(true);
+    expect(isFilteredContactList({ status: 'active', temperature: 'hot' })).toBe(true);
+    expect(isFilteredContactList({ status: 'active', responsible: 'none' })).toBe(true);
+    expect(isFilteredContactList({ status: 'active', search: 'ivan' })).toBe(true);
+    expect(isFilteredContactList({ status: 'archived' })).toBe(true);
   });
 });

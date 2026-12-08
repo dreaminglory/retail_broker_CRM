@@ -5,6 +5,21 @@
  *
  * Pure helpers, safe in Server Components; the hook is `useUrlParam` in `use-url-param.ts`.
  */
+import type { z } from 'zod';
+
+/** A search param as a page receives it. */
+export type SearchParamValue = string | string[] | undefined;
+
+/** The first value of a repeated param. */
+export function firstParam(value: SearchParamValue): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/** The param parsed by `schema`, or undefined when it isn't valid: a stale link still shows a list. */
+export function pickParam<S extends z.ZodTypeAny>(schema: S, value: SearchParamValue): z.output<S> | undefined {
+  const parsed = schema.safeParse(firstParam(value));
+  return parsed.success ? parsed.data : undefined;
+}
 
 /** A value from `choices`, or `fallback` when the param is missing or unknown. */
 export function parseChoice<T extends string>(

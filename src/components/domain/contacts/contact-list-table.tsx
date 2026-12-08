@@ -20,6 +20,8 @@ interface ContactListTableProps {
   contacts: ContactListRow[];
   /** Names of the members the rows' responsible ids point at. */
   members: Record<string, ResponsibleMember>;
+  /** Whether a tab, filter or search narrows the list, for the empty message. */
+  filtered: boolean;
   /** The contact in `?id=`, shown in the panel. */
   selectedId?: string | null;
 }
@@ -33,7 +35,7 @@ const PANEL_QUERY = "(min-width: 1024px)";
  * 1024 px a row selects the contact into `?id=` for the panel (replace, not push); below it, the
  * row opens `/contacts/[id]`.
  */
-export function ContactListTable({ contacts, members, selectedId = null }: ContactListTableProps) {
+export function ContactListTable({ contacts, members, filtered, selectedId = null }: ContactListTableProps) {
   const t = useTranslations("ContactListTable");
   const router = useRouter();
   const pathname = usePathname();
@@ -44,8 +46,8 @@ export function ContactListTable({ contacts, members, selectedId = null }: Conta
     return (
       <div className="py-16 text-center">
         <User className="mx-auto mb-3 size-10 text-muted-foreground/40" />
-        <p className="text-body-strong text-muted-foreground">{t("emptyTitle")}</p>
-        <p className="mt-1 text-small text-muted-foreground">{t("emptyDescription")}</p>
+        <p className="text-body-strong text-muted-foreground">{filtered ? t("noMatchesTitle") : t("emptyTitle")}</p>
+        <p className="mt-1 text-small text-muted-foreground">{filtered ? t("noMatchesDescription") : t("emptyDescription")}</p>
       </div>
     );
   }

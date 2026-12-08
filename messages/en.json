@@ -951,6 +951,8 @@
   "ContactListTable": {
     "emptyTitle": "No contacts yet",
     "emptyDescription": "Create your first contact to get started.",
+    "noMatchesTitle": "No contacts match",
+    "noMatchesDescription": "Try another tab or clear the filters.",
     "archived": "Archived",
     "roles": {
       "buyer": "Buyer",

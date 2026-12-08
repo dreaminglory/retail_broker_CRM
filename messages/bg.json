@@ -951,6 +951,8 @@
   "ContactListTable": {
     "emptyTitle": "Няма контакти",
     "emptyDescription": "Създайте първия си контакт, за да започнете.",
+    "noMatchesTitle": "Няма контакти по тези филтри",
+    "noMatchesDescription": "Изберете друг раздел или изчистете филтрите.",
     "archived": "Архивиран",
     "roles": {
       "buyer": "Купувач",

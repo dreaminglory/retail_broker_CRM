@@ -18,6 +18,7 @@ import { ContactListTable, type ResponsibleMember } from "@/components/domain/co
 import { ContactForm } from "@/components/domain/contacts/contact-form";
 import { ContactsSummary } from "@/components/domain/contacts/contacts-summary";
 import { RoleTabs } from "@/components/domain/contacts/role-tabs";
+import { isFilteredContactList } from "@/domain/contacts/list-filters";
 import { createContactAction, searchContactsQuickAction } from "./actions";
 import type { Contact, ContactListCounts, ContactListFilters, ContactListRow } from "@/domain/contacts/types";
 import { Search, Plus } from "lucide-react";
@@ -252,7 +253,7 @@ export function ContactsPageClient({
             </div>
 
             <div className="overflow-hidden rounded-b-lg">
-              <ContactListTable contacts={contacts} members={members} selectedId={selectedId} />
+              <ContactListTable contacts={contacts} members={members} filtered={isFilteredContactList(filters)} selectedId={selectedId} />
             </div>
           </div>
           <ListPager page={pageInfo.page} pageSize={pageInfo.pageSize} total={pageInfo.total} />

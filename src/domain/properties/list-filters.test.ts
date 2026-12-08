@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasListingFilter, parsePropertyListFilters } from './list-filters';
+import { hasListingFilter, isFilteredList, parsePropertyListFilters } from './list-filters';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -67,5 +67,18 @@ describe('hasListingFilter', () => {
     expect(hasListingFilter({ status: 'active', offerType: 'rent' })).toBe(true);
     expect(hasListingFilter({ status: 'active', listingStatus: 'closed' })).toBe(true);
     expect(hasListingFilter({ status: 'active', priceMax: 200000 })).toBe(true);
+  });
+});
+
+describe('isFilteredList', () => {
+  it('is false only for Активни with no filter, whatever the view', () => {
+    expect(isFilteredList({ status: 'active' })).toBe(false);
+    expect(isFilteredList({ status: 'active', view: 'grid' })).toBe(false);
+  });
+
+  it('is true in another tab, so an empty tab never says there are no properties yet', () => {
+    expect(isFilteredList({ status: 'archived' })).toBe(true);
+    expect(isFilteredList({ status: 'reserved' })).toBe(true);
+    expect(isFilteredList({ status: 'active', type: 'plot' })).toBe(true);
   });
 });

@@ -2,17 +2,8 @@ import { z } from 'zod';
 import type { ContactListFilters } from './types';
 import { CONTACT_ROLES } from './types';
 import { temperatureSchema } from '@/domain/opportunities/validation';
+import { firstParam as first, pickParam as pick, type SearchParamValue as Param } from '@/lib/url-state';
 
-type Param = string | string[] | undefined;
-
-function first(value: Param): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-function pick<S extends z.ZodTypeAny>(schema: S, value: Param): z.output<S> | undefined {
-  const parsed = schema.safeParse(first(value));
-  return parsed.success ? parsed.data : undefined;
-}
 
 /**
  * The `/contacts` filters, kept in the URL (spec app-polish, rules 1–4): `?role=` for the tab,
@@ -29,4 +20,12 @@ export function parseContactListFilters(params: Record<string, Param>): ContactL
     search: search || undefined,
   };
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined)) as ContactListFilters;
+}
+
+/**
+ * Whether the list is narrowed by a tab, a filter, a search or a status other than active: an
+ * empty list then says nothing matches, not that the agency has no contacts yet.
+ */
+export function isFilteredContactList(filters: ContactListFilters): boolean {
+  return Object.keys(filters).some((key) => key !== 'status') || filters.status !== 'active';
 }
