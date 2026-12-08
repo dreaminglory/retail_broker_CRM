@@ -11,6 +11,8 @@ export interface Profile {
   avatar_url: string | null;
   locale: string;
   digest_enabled: boolean;
+  /** In-app notification kinds turned off (`kind: false`); a missing key means on (AD-076). */
+  notification_prefs: Partial<Record<'inquiry_assigned' | 'deal_assigned' | 'task_assigned' | 'property_assigned', boolean>>;
   created_at: string;
   updated_at: string;
 }

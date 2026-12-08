@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const runDueAgencies = vi.fn();
+const purgeReadNotifications = vi.fn();
 
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdmin: () => ({}) }));
 vi.mock('@/domain/notifications/mailer', () => ({ createMailer: () => ({ send: vi.fn() }) }));
+vi.mock('@/domain/notifications/in-app/purge', () => ({ purgeReadNotifications: (...args: unknown[]) => purgeReadNotifications(...args) }));
 vi.mock('@/domain/notifications/service', () => ({
   NotificationService: class {
     runDueAgencies = runDueAgencies;
@@ -25,6 +27,7 @@ describe('GET /api/cron/daily-digest', () => {
     vi.stubEnv('NODE_ENV', 'development');
     vi.stubEnv('NEXT_PUBLIC_APP_URL', 'http://localhost:3000');
     runDueAgencies.mockReset().mockResolvedValue(RESULT);
+    purgeReadNotifications.mockReset().mockResolvedValue(4);
   });
 
   afterEach(() => {
@@ -55,6 +58,23 @@ describe('GET /api/cron/daily-digest', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject(RESULT);
     expect(runDueAgencies).toHaveBeenCalledTimes(1);
+  });
+
+  it('purges read notifications older than 90 days with the same clock (FR-NTF-06)', async () => {
+    const response = await call('?now=2026-11-02T06:10:00Z');
+
+    expect(await response.json()).toMatchObject({ purged: 4 });
+    expect(purgeReadNotifications).toHaveBeenCalledWith(expect.anything(), new Date('2026-11-02T06:10:00Z'));
+  });
+
+  it('still answers with the digest counts when the purge fails', async () => {
+    purgeReadNotifications.mockRejectedValue(new Error('database is down'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await call();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ...RESULT, purged: null });
   });
 
   it('takes the clock from ?now= outside production', async () => {

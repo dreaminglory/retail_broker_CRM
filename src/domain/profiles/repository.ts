@@ -101,6 +101,15 @@ export class ProfileRepository {
   }
 
   /**
+   * Sets the user's in-app notification preferences (the whole object; the caller merges). RLS
+   * lets only the profile owner do this; the CHECK refuses unknown keys.
+   */
+  async updateNotificationPrefs(userId: string, prefs: Profile['notification_prefs']): Promise<void> {
+    const { error } = await this.db.from('profiles').update({ notification_prefs: prefs }).eq('id', userId).select('id').single();
+    if (error) throw new DomainError('errors.saveFailed', `Failed to update notification settings: ${error.message}`);
+  }
+
+  /**
    * Get all profiles for members of a given agency.
    * Joins agency_memberships → profiles to get team members.
    */

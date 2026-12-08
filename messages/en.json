@@ -681,7 +681,20 @@
     "digestHelp": "An email every working morning with your overdue tasks, tasks due today and new inquiries. Owners and managers also get the agency's counts in it.",
     "digestOn": "Daily digest turned on",
     "digestOff": "Daily digest turned off",
-    "digestError": "Failed to update the daily digest"
+    "digestError": "Failed to update the daily digest",
+    "notifications": {
+      "title": "Notifications",
+      "help": "A bell notification when a colleague gives you work. Nothing when you assign it to yourself.",
+      "kinds": {
+        "inquiry_assigned": "Inquiry assigned to me",
+        "deal_assigned": "Deal assigned to me",
+        "task_assigned": "Task assigned to me",
+        "property_assigned": "Property assigned to me"
+      },
+      "on": "Notifications turned on",
+      "off": "Notifications turned off",
+      "error": "Couldn't update notifications"
+    }
   },
   "settings": {
     "title": "Settings",

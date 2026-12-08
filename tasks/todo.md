@@ -332,12 +332,12 @@ The daily-digest cron route deletes read notifications older than 90 days (one s
 client, logged count).
 
 **Acceptance criteria:**
-- [ ] Turning Задача off stops task notifications for that user only (AC-9)
-- [ ] The cron run deletes only read rows older than 90 days (service test with a fixed `now`)
+- [x] Turning Задача off stops task notifications for that user only (AC-9)
+- [x] The cron run deletes only read rows older than 90 days (service test with a fixed `now`)
 
 **Verification:**
-- [ ] `npm run typecheck`, `npm run lint`, `npm run test`; `npm run test:services`
-- [ ] Browser: bg and en, 390 px
+- [x] `npm run typecheck`, `npm run lint`, `npm run test`; `npm run test:services`
+- [x] Browser: bg and en, 390 px
 
 **Dependencies:** Task 14
 **Files likely touched:** `src/app/(dashboard)/settings/profile/{page.tsx,actions.ts,actions.test.ts,notification-prefs.tsx,digest-toggle.tsx}`, `src/domain/notifications/in-app/prefs.ts`, `src/app/api/cron/daily-digest/route.ts`, `messages/{bg,en}.json`

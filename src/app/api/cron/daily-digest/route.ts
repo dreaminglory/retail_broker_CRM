@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { createMailer } from '@/domain/notifications/mailer';
 import { NotificationRepository } from '@/domain/notifications/repository';
 import { NotificationService } from '@/domain/notifications/service';
+import { purgeReadNotifications } from '@/domain/notifications/in-app/purge';
 import { getAppUrl } from '@/lib/app-url';
 import { createSupabaseAdmin } from '@/lib/supabase/admin';
 
@@ -12,6 +13,8 @@ import { createSupabaseAdmin } from '@/lib/supabase/admin';
  * The route stays off until `go-live` sets `CRON_SECRET`: while it is unset every call is refused.
  * Vercel Cron calls it with `GET` and `Authorization: Bearer $CRON_SECRET`. Outside production,
  * `?now=<ISO instant>` stands in for the clock so a digest can be tried on any day.
+ * Each run also deletes read bell notifications older than 90 days (AD-076); a failed purge is
+ * logged and never stops the digest.
  */
 export const dynamic = 'force-dynamic';
 
@@ -45,9 +48,17 @@ export async function GET(request: Request): Promise<Response> {
   if (!appUrl) return json({ error: 'app_url_not_configured' }, 500);
 
   try {
-    const service = new NotificationService(new NotificationRepository(createSupabaseAdmin()), createMailer(), appUrl);
+    const admin = createSupabaseAdmin();
+    const service = new NotificationService(new NotificationRepository(admin), createMailer(), appUrl);
     const result = await service.runDueAgencies(now);
-    return json({ now: now.toISOString(), ...result });
+    let purged: number | null = null;
+    try {
+      purged = await purgeReadNotifications(admin, now);
+      console.info(`Purged ${purged} read notifications older than 90 days`);
+    } catch (error) {
+      console.error('Notification purge failed:', error);
+    }
+    return json({ now: now.toISOString(), ...result, purged });
   } catch (error) {
     console.error('Daily digest run failed:', error);
     return json({ error: 'run_failed', message: error instanceof Error ? error.message : 'Unknown error' }, 500);

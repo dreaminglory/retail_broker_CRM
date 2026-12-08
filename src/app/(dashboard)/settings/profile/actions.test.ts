@@ -12,7 +12,7 @@ vi.mock('next-intl/server', () => ({
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ set: () => {} }) }));
 
-const { updateDigestEnabledAction } = await import('./actions');
+const { updateDigestEnabledAction, updateNotificationPrefAction } = await import('./actions');
 
 describe('updateDigestEnabledAction', () => {
   beforeEach(() => {
@@ -49,5 +49,38 @@ describe('updateDigestEnabledAction', () => {
     const result = await updateDigestEnabledAction(true);
 
     expect(result).toEqual({ success: false, error: 'errors.saveFailed' });
+  });
+});
+
+describe('updateNotificationPrefAction (FR-NTF-06)', () => {
+  beforeEach(() => {
+    fake = createFakeSupabase({
+      role: 'broker',
+      userId: 'user-me',
+      tables: { profiles: { id: 'user-me', notification_prefs: { deal_assigned: false } } },
+    });
+  });
+
+  it("turns one kind off on the signed-in user's own profile, keeping the others", async () => {
+    const result = await updateNotificationPrefAction('task_assigned', false);
+
+    expect(result).toEqual({ success: true, data: undefined });
+    expect(fake.writes).toEqual([
+      { table: 'profiles', op: 'update', values: { notification_prefs: { deal_assigned: false, task_assigned: false } } },
+    ]);
+    expect(fake.filters.every((filter) => filter.column === 'id' && filter.value === 'user-me')).toBe(true);
+  });
+
+  it('refuses an unknown kind without touching profiles', async () => {
+    const result = await updateNotificationPrefAction('mentions', false);
+    expect(result.success).toBe(false);
+    expect(fake.touchedTables).not.toContain('profiles');
+  });
+
+  it('refuses a caller with no session', async () => {
+    fake = createFakeSupabase({ role: 'broker', signedOut: true });
+    const result = await updateNotificationPrefAction('task_assigned', false);
+    expect(result).toEqual({ success: false, error: 'errors.unauthorized' });
+    expect(fake.touchedTables).not.toContain('profiles');
   });
 });
