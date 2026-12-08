@@ -19,10 +19,10 @@ logo bucket and the profile RPC) and AD-079 (theme cookie) in `docs/decisions-lo
 switcher's backlog reason to AD-078's context (one agency per user stays).
 
 **Acceptance criteria:**
-- [ ] The four ADs are in the log, each citing `spec/app-polish.md` and naming what it rules out
+- [x] The four ADs are in the log, each citing `spec/app-polish.md` and naming what it rules out
 
 **Verification:**
-- [ ] `npm run lint` (docs only)
+- [x] `npm run lint` (docs only)
 
 **Dependencies:** None
 **Files likely touched:** `docs/decisions-log.md`

@@ -835,6 +835,73 @@ matches how agencies sign.
 **Revisit if:** brokers ask for a lead time other than 14 days (spec A4), or for commission on
 the mandate (non-goal).
 
+### AD-076: In-app notifications are written by triggers
+**Accepted** (`spec/app-polish.md`, approved 2026-12-07; plan `tasks/plan.md`).
+- New table `notifications` (recipient, kind, entity, actor, `read_at`), written only by one
+  `SECURITY DEFINER` function `notify_assignment()` attached `AFTER INSERT OR UPDATE OF
+  assigned_to` to `inquiries`, `opportunities`, `tasks` and `properties`.
+- A row is written when `NEW.assigned_to` is set, differs from `OLD.assigned_to` (or the row is
+  new), differs from `auth.uid()`, the actor is not NULL (no cron or service-role writes), the
+  recipient is an active member of the row's agency, `import_job_id` is NULL where the column
+  exists, and the recipient's `profiles.notification_prefs` doesn't turn the kind off (a missing
+  key means on). Bulk changes and the handover write one row per record; the bell groups them.
+- The text is built at read time from i18n keys and the entity's current title (RPCs don't see
+  the locale); a row whose entity is gone is skipped on read.
+- Members read and set `read_at` on their own rows only; no insert or delete. Read rows older than
+  90 days are deleted by the daily-digest cron (AD-042).
+- **Rules out:** email, push and Realtime for these events (the inquiry-assigned email of
+  `reminders` stays as it is), writing notifications from app code, and stored message text.
+**Why:** a broker learns about work given to them only by stumbling on it; a trigger catches every
+write path (forms, bulk, handover, RPCs) without each action remembering to notify.
+**Revisit if:** brokers need live updates (spec A4) or more kinds than the four (spec A3).
+
+### AD-077: Recently opened items are rows per user
+**Accepted** (`spec/app-polish.md`, approved 2026-12-07).
+- `recent_views` keyed by user, agency, entity type and id, with `viewed_at`. RPC `record_view`
+  checks the entity is in `current_agency_id()`, upserts and keeps the newest 20 per user and
+  agency. RLS: own rows only.
+- Titles and sublines are resolved at read time under RLS, so a merged, deleted or foreign record
+  never shows; an archived one shows greyed.
+- Written from a client effect on the contact, deal, property and inquiry pages through a Server
+  Action, fire and forget, never during a Server Component render.
+- **Rules out:** `localStorage` history (lost between devices, can show records the user can no
+  longer read) and reading `audit_log` for views (it records changes, not reads).
+**Why:** brokers jump between the same few records all day; a server-side list follows them
+across devices and respects RLS.
+**Revisit if:** the sidebar list needs more than 5 items or search over history.
+
+### AD-078: Agency profile through an owner-only RPC, logo in a public Storage bucket
+**Accepted** (`spec/app-polish.md`, approved 2026-12-07; plan correction to the spec's `UPDATE`
+policy).
+- Name, timezone (`settings->>'timezone'`) and the new `agencies.logo_path` change only through
+  `update_agency_profile` (`SECURITY DEFINER`, owner of `current_agency_id()` only, fixed
+  columns). There is no `UPDATE` policy on `agencies` for members: a policy can't limit columns,
+  and `slug`, `property_code_seq` and the other settings keys must not change.
+- Logos live in the bucket `agency-logos`: public read, path `<agency_id>/<random>.<ext>`,
+  ≤ 512 KB, PNG/JPEG/WebP, insert/update/delete only when the first folder is
+  `current_agency_id()` and the caller is its owner. A logo isn't personal data, so a public URL
+  is acceptable; the random name keeps it unguessable. The first Storage bucket in the app; the
+  `syndication` photos will set their own rules (private, signed URLs).
+- One agency per user stays (founder decision 1): the agency switcher went to the backlog because
+  `getAuthContext`, `getCurrentMembership` and `current_agency_id()` assume one active membership,
+  and a "current agency" behind every policy is a security-heavy module of its own.
+- **Rules out:** an `UPDATE` policy on `agencies`, private logos with signed URLs, and editing the
+  profile as a manager.
+**Why:** the owner needs to fix the agency's name, timezone and brand without a support request,
+and nothing else on the row may move.
+**Revisit if:** an agency needs several brands, or pilot agencies ask for managers to edit it.
+
+### AD-079: Theme in a cookie
+**Accepted** (`spec/app-polish.md`, approved 2026-12-07).
+- Cookie `theme` = `light` | `dark` | `system`, default `light`, one year, `SameSite=Lax`. The
+  root layout reads it and sets `class="dark"` on `<html>`; for `system` a small inline script in
+  `<head>` resolves `prefers-color-scheme` before paint. Per browser, like `NEXT_LOCALE`.
+- The dark tokens already in `globals.css` are used as they are; screens use tokens only.
+- **Rules out:** a per-user stored theme (a column and a read on every request) and a client-only
+  theme provider (flash of the wrong theme on load).
+**Why:** brokers work evenings from home; the dark tokens exist and only the switch is missing.
+**Revisit if:** usage shows few dark or system cookies after two weeks (spec A5).
+
 ---
 
 ## Retired
