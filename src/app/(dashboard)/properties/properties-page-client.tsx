@@ -8,12 +8,13 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ListPager } from "@/components/ui/list-pager";
 import { PropertyFilters } from "@/components/domain/properties/property-filters";
+import type { BuyerCounts } from "@/components/domain/properties/buyer-count";
 import { PropertyListTable } from "@/components/domain/properties/property-list-table";
 import { PropertyListTabs } from "@/components/domain/properties/property-list-tabs";
 import { PropertiesSummary } from "@/components/domain/properties/properties-summary";
 import type { Area } from "@/domain/areas/types";
 import type { ActiveBroker } from "@/domain/members/types";
-import type { PropertyListFilters } from "@/domain/properties/list-filters";
+import { isFilteredList, type PropertyListFilters } from "@/domain/properties/list-filters";
 import type { PropertyListCounts, PropertyListRow } from "@/domain/properties/types";
 import type { Settlement } from "@/domain/settlements/types";
 import type { PageInfo } from "@/lib/pagination";
@@ -23,8 +24,8 @@ type PropertiesPageClientProps = {
   rows: PropertyListRow[];
   pageInfo: PageInfo;
   counts: PropertyListCounts;
-  /** New-match counts by property id; null in the tabs that show none. */
-  buyers: Record<string, number> | null;
+  /** New-match counts by property id, streamed; null in the tabs that show none. */
+  buyers: BuyerCounts | null;
   filters: PropertyListFilters;
   brokers: ActiveBroker[];
   settlement: Settlement | null;
@@ -77,7 +78,7 @@ export function PropertiesPageClient({ rows, pageInfo, counts, buyers, filters, 
           onChange={updateParams}
         />
         <div className={cn("transition-opacity", pending && "opacity-60")} aria-busy={pending}>
-          <PropertyListTable rows={rows} buyers={buyers} brokerNames={brokerNames} filtered={Object.keys(filters).some((key) => key !== "status" && key !== "view")} />
+          <PropertyListTable rows={rows} buyers={buyers} brokerNames={brokerNames} filtered={isFilteredList(filters)} />
         </div>
         <div className="border-t border-border px-4 sm:px-5">
           <ListPager page={pageInfo.page} pageSize={pageInfo.pageSize} total={pageInfo.total} />

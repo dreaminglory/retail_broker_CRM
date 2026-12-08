@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 106th migration
-(`20261208000003_match_counts.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 108th migration
+(`20261208000005_agency_timezone_check.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -1202,7 +1202,8 @@ Dismissed inquiries show none.
 **Contacts list** (`/contacts`, module `app-polish`): reads the view `contact_list_v`
 (`security_invoker`), the contact's columns plus figures computed on read, nothing stored. A
 contact's **open deals** are `active`/`nurture` deals where it is the primary contact or a
-participant.
+participant in a role (`buyer`, `seller`, `landlord`, `tenant`); a representative or other
+participant takes no role, temperature or broker from a deal (AD-080).
 
 | Figure | Definition |
 |---|---|
@@ -1222,17 +1223,22 @@ Tabs filter on `roles` (`?role=`), Всички is every contact of the status f
 | Figure | Definition |
 |---|---|
 | `tab` | the first that holds, in this order: `reserved` (active property with a `reserved` listing), `closed` (active property with a listing closed in the last 90 days by `COALESCE(closed_at, updated_at)`, or archived property with any closed listing), `archived`, `active`. Each property is in exactly one tab |
-| `price_listing_id` | the listing the row shows: open (`active`/`reserved`) first, sale before rent, then the latest closed; NULL without one |
-| `price_delta`, `price_changed_at` | that listing's latest `price` change in `audit_log` in the last 30 days (new − old, negative is a drop); NULL without one |
+| `price_changes` | for each open (`active`/`reserved`) listing, its latest `price` change in `audit_log` in the last 30 days: JSON `{listing_id, delta, changed_at}` (delta new − old, negative is a drop), newest first; NULL without one. Every open listing on the row gets its own chip |
+| `last_drop_at` | the newest of those changes that went down; NULL without one |
 
 `?status=active|reserved|closed|archived` picks the tab; an unknown value, the old `all`
 included, lands on Активни. `property_list_counts()` (INVOKER) returns the four tab counts and
-`dropped_this_week`: rows in Активни or С капаро whose change is a drop since the start of the
+`dropped_this_week`: rows in Активни or С капаро with `last_drop_at` since the start of the
 agency-local day 6 days ago (`agencies.settings->>'timezone'`, Europe/Sofia by default).
 The Купувачи column (Активни and С капаро only, "—" elsewhere) comes from
 `match_counts(p_property_ids)` (INVOKER, at most 50 ids, one call per page): per property, the
-rows its matches section shows by default, i.e. `match_opportunities` without linked deals
-(same joins and `match_evaluate` test). A property without a match is left out and reads as 0.
+new rows of `private.deal_match_rows`, which is what its matches section shows by default
+(`match_opportunities` without linked deals; `115-app-polish-lists.sql` compares them). A
+property without a match is left out and reads as 0. The page streams the column (AD-081).
+
+**Lead-source order** (`/settings/lead-sources`, FR-SRC-03): `reorder_lead_sources(p_ids)`
+(INVOKER, owner/manager) sets each active source's `sort_order` to its position in one
+statement; an unknown or other agency's id, or an id twice, refuses the whole order.
 
 **Exceptions** (`/exceptions`, owner/manager only). Each section is a rule (§2.11, AD-070): a
 rule that is off skips its query and hides its card; thresholds narrow the rows in the query
@@ -1296,6 +1302,7 @@ The "Enforced by" column tells you which layer to change and test.
 | T6 | Creating or editing stages, lead sources and areas, and merging contacts, is owner/manager only (AD-045) | RLS `current_user_role()` on `stages`, `lead_sources`, `areas`, `merge_history` + `requireRole()` in the actions + role check in RPC `merge_contacts` |
 | T7 | A pending invitation is resent only by whoever may send it (owner any, manager brokers), at most once per 5 minutes; the claim and the cooldown are one conditional `UPDATE` (AD-061) | RPC `claim_invitation_resend` + `083-invitation-resend.sql` |
 | T8 | Deactivating is owner only, never yourself, never the last active owner, only an `active` member; their open work (active deals, `new`/`contacted` inquiries, active properties, pending tasks) moves to another active member of the agency, or stays (NULL), in the same transaction, under the leaver's and the receiver's member locks (advisory, so a concurrent handover or bulk change waits); each moved deal, inquiry and property's assignment row has `reason = member_deactivated` (AD-068) | RPC `deactivate_member` (SECURITY INVOKER, so RLS also applies) + `requireRole(ctx, ['owner'])` in the action + `108-member-handover.sql` |
+| T9 | `agencies.settings->>'timezone'` is absent or a zone Postgres knows, so every agency-local day can be computed (AD-082) | `CHECK agencies_settings_timezone_valid` (`is_valid_timezone`) + Zod `agencySettingsSchema` + `119-agency-timezone.sql` |
 | C1 | Person needs a name; organization needs `company_name` | `CHECK` on `contacts` |
 | C2 | Phones E.164 (any country, BG default region, AD-041), emails lowercase | `normalizePhone()` / Zod on contact methods and inquiry callers; `callerContactMethods()` at conversion |
 | C3 | Duplicate check (phone, email, trigram name) before creating a contact, including at inquiry conversion | `duplicate-detection.ts` (service) |

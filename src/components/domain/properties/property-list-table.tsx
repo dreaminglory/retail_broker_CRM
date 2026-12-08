@@ -6,13 +6,14 @@ import { Building2, Car, Home, LandPlot } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { PropertyType } from "@/domain/properties/types";
 import type { PropertyListRow } from "@/domain/properties/types";
+import { BuyerCount, type BuyerCounts } from "./buyer-count";
 import { PriceChip } from "./price-chip";
 import { propertyCode, propertyHeadline } from "./property-labels";
 
 type PropertyListTableProps = {
   rows: PropertyListRow[];
-  /** New-match counts by property id; null in Сключени and Архив, which show "—". */
-  buyers: Record<string, number> | null;
+  /** New-match counts by property id, streamed; null in Сключени and Архив, which show "—". */
+  buyers: BuyerCounts | null;
   brokerNames: Map<string, string>;
   /** Whether filters are on, for the empty message. */
   filtered: boolean;
@@ -48,26 +49,17 @@ export function PropertyListTable({ rows, buyers, brokerNames, filtered }: Prope
     const value = row.type === "plot" ? row.plot_m2 : row.area_m2;
     return value ? t("squareMeters", { value: format.number(Number(value), { maximumFractionDigits: 2 }) }) : "—";
   };
-  /** "4 купувачи" to the property's matches section, "няма" for 0, "—" outside Активни and С капаро. */
-  const buyerCount = (row: PropertyListRow, linked: boolean) => {
-    const n = buyers?.[row.id];
-    if (n === undefined) return <span className="text-muted-foreground">—</span>;
-    if (n === 0) return <span className="text-muted-foreground">{t("noBuyers")}</span>;
-    const label = t("buyers", { count: n });
-    return linked ? (
-      <Link href={`/properties/${row.id}?tab=deals#property-matches`} className="whitespace-nowrap text-primary hover:underline">
-        {label}
-      </Link>
-    ) : (
-      <span className="whitespace-nowrap text-primary">{label}</span>
-    );
-  };
+  /** "—" outside Активни and С капаро; there the count streams in. */
+  const buyerCount = (row: PropertyListRow, linked: boolean) =>
+    buyers ? <BuyerCount counts={buyers} propertyId={row.id} linked={linked} /> : <span className="text-muted-foreground">—</span>;
   const broker = (row: PropertyListRow) => (row.assigned_to ? brokerNames.get(row.assigned_to) ?? "—" : "—");
-  const prices = (row: PropertyListRow) =>
-    [...row.open_listings]
+  const prices = (row: PropertyListRow) => {
+    const changes = new Map((row.price_changes ?? []).map((change) => [change.listing_id, change]));
+    return [...row.open_listings]
       .sort((a, b) => a.offer_type.localeCompare(b.offer_type))
       .map((listing) => {
         const price = format.number(Number(listing.price), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+        const change = changes.get(listing.id);
         return (
           <span key={listing.id} className="block whitespace-nowrap">
             <span className="text-muted-foreground">{enums(`offerType.${listing.offer_type}`)}</span>{" "}
@@ -79,14 +71,15 @@ export function PropertyListTable({ rows, buyers, brokerNames, filtered }: Prope
                 {enums("listingStatus.reserved")}
               </Badge>
             )}
-            {listing.id === row.price_listing_id && row.price_delta && row.price_changed_at && (
+            {change && Number(change.delta) !== 0 && (
               <span className="block">
-                <PriceChip delta={Number(row.price_delta)} changedAt={row.price_changed_at} />
+                <PriceChip delta={Number(change.delta)} changedAt={change.changed_at} />
               </span>
             )}
           </span>
         );
       });
+  };
 
   return (
     <>

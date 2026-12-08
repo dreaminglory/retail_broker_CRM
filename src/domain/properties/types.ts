@@ -39,15 +39,17 @@ export type Property = {
   updated_at: string;
 };
 
+/** An open listing's latest price change in the last 30 days: new minus old, so a drop is negative. */
+export type ListingPriceChange = { listing_id: string; delta: number; changed_at: string };
+
 /**
- * What `property_list_v` adds to a property: its tab, and the latest price change in the last
- * 30 days of the listing its row shows (open first, sale first; null when none).
+ * What `property_list_v` adds to a property: its tab, the latest price change of each open
+ * listing (newest first; null when none) and when the newest drop was.
  */
 export type PropertyListFields = {
   tab: PropertyTab;
-  price_listing_id: string | null;
-  price_delta: number | null;
-  price_changed_at: string | null;
+  price_changes: ListingPriceChange[] | null;
+  last_drop_at: string | null;
 };
 
 /** A row of `property_list_v` with its open (`active` or `reserved`) listings. */

@@ -87,7 +87,7 @@ export function LeadSourceListClient({ leadSources }: LeadSourceListClientProps)
     startOrderTransition(async () => {
       setOptimisticActive(next);
       const result = await reorderLeadSourcesAction(
-        next.map((source, index) => ({ id: source.id, sort_order: index }))
+        next.map((source) => source.id)
       );
       if (!result.success) toast.error(t("reorderFailed"));
     });

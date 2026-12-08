@@ -87,12 +87,13 @@ describeServices('PropertyService list filters and tabs against the local stack'
     expect((await list({ status: 'archived' })).ids).toEqual([ids.archived]);
   });
 
-  it('gives the latest price change of the listing shown (AC-5)', async () => {
-    const row = (await list({})).rows.find((candidate) => candidate.id === ids.expensive);
-    expect(row).toMatchObject({ price_listing_id: expensiveListingId, price_delta: -10000 });
-    expect(row?.price_changed_at).toBeTruthy();
-    const unchanged = (await list({})).rows.find((candidate) => candidate.id === ids.noListing);
-    expect(unchanged).toMatchObject({ price_listing_id: null, price_delta: null, price_changed_at: null });
+  it('gives each open listing its latest price change (AC-5)', async () => {
+    const rows = (await list({})).rows;
+    const row = rows.find((candidate) => candidate.id === ids.expensive);
+    expect(row?.price_changes).toEqual([{ listing_id: expensiveListingId, delta: -10000, changed_at: expect.any(String) }]);
+    expect(row?.last_drop_at).toBeTruthy();
+    const unchanged = rows.find((candidate) => candidate.id === ids.noListing);
+    expect(unchanged).toMatchObject({ price_changes: null, last_drop_at: null });
   });
 
   it("counts the tabs and this week's drops for the agency", async () => {

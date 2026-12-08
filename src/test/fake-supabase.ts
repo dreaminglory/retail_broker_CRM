@@ -14,6 +14,8 @@ export type FakeSupabase = {
   writes: FakeWrite[];
   /** Every `.eq(column, value)` filter, by table. */
   filters: FakeFilter[];
+  /** Every RPC call with its arguments. */
+  rpcCalls: { fn: string; args: unknown }[];
 };
 
 export type FakeFilter = { table: string; column: string; value: unknown };
@@ -40,6 +42,7 @@ export function createFakeSupabase(member: {
   const touchedTables: string[] = [];
   const writes: FakeWrite[] = [];
   const filters: FakeFilter[] = [];
+  const rpcCalls: { fn: string; args: unknown }[] = [];
   const userId = member.userId ?? 'user-1';
   const agencyId = member.agencyId ?? 'agency-1';
 
@@ -95,8 +98,9 @@ export function createFakeSupabase(member: {
       }
       return chain({ data: member.tables && table in member.tables ? member.tables[table] : [], error: null }, table);
     },
-    rpc(fn: string) {
+    rpc(fn: string, args?: unknown) {
       touchedTables.push(`rpc:${fn}`);
+      rpcCalls.push({ fn, args });
       if (member.failingTables?.includes(`rpc:${fn}`)) {
         return chain({ data: null, error: { message: 'connection reset' } });
       }
@@ -104,5 +108,5 @@ export function createFakeSupabase(member: {
     },
   };
 
-  return { client, touchedTables, writes, filters };
+  return { client, touchedTables, writes, filters, rpcCalls };
 }

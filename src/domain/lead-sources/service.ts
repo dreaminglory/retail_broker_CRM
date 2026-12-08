@@ -6,7 +6,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LeadSourceRepository } from './repository';
 import type { LeadSource, CreateLeadSourceInput, UpdateLeadSourceInput } from './types';
-import { DomainError } from '@/lib/errors';
 import {
   createLeadSourceSchema,
   reorderLeadSourcesSchema,
@@ -53,14 +52,12 @@ export class LeadSourceService {
   }
 
   /**
-   * Saves a new order (FR-SRC-03). Every id must be one of the agency's sources:
-   * an unknown or foreign id refuses the whole reorder before any write.
+   * Saves a new order (FR-SRC-03) in one statement. An unknown or foreign id refuses the whole
+   * reorder, in the database (`reorder_lead_sources`), so nothing is half saved.
    */
-  async reorder(agencyId: string, input: ReorderLeadSourcesInput): Promise<void> {
-    const { sources } = reorderLeadSourcesSchema.parse(input);
-    const own = new Set((await this.repo.findAll(agencyId)).map((s) => s.id));
-    if (sources.some((s) => !own.has(s.id))) throw new DomainError('errors.not_found');
-    await this.repo.reorder(agencyId, sources);
+  async reorder(input: ReorderLeadSourcesInput): Promise<void> {
+    const { ids } = reorderLeadSourcesSchema.parse(input);
+    await this.repo.reorder(ids);
   }
 
   /**

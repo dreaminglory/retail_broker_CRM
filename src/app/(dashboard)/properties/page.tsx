@@ -40,10 +40,15 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
     filters.settlementId ? new SettlementService(supabase).getById(filters.settlementId, locale) : null,
     filters.settlementId ? new AreaService(supabase).listForSettlement(agencyId, filters.settlementId) : [],
   ]);
-  // One match_counts call for the page; Сключени and Архив show no count (spec app-polish rule 7).
+  // One match_counts call for the page, not awaited: the list renders and the column streams in
+  // (~1 s at 2,000 deals). A failure shows "—" instead of failing the page. Сключени and Архив
+  // show no count (spec app-polish rule 7).
   const buyers =
     filters.status === "active" || filters.status === "reserved"
-      ? await new MatchingService(supabase).countsForProperties(paged.rows.map((row) => row.id))
+      ? new MatchingService(supabase).countsForProperties(paged.rows.map((row) => row.id)).catch((error: unknown) => {
+          console.error("Failed to count buyers:", error);
+          return null;
+        })
       : null;
 
   return (

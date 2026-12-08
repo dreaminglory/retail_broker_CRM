@@ -4,7 +4,8 @@
 -- counter columns, nothing stored.
 --
 -- A contact's open deals are the `active` and `nurture` deals where it is the primary contact or
--- a participant. From them and from its open property parties:
+-- a participant in a role (buyer, seller, landlord, tenant): a representative or an adviser
+-- takes nothing from a deal. From them and from its open property parties:
 --   roles            buyer  : primary of a buyer deal, or a `buyer` participant
 --                    owner  : primary of a seller or landlord deal, a `seller`/`landlord`
 --                             participant, or an open `owner`/`co_owner` party of an active property
@@ -79,7 +80,8 @@ CREATE VIEW public.contact_list_v WITH (security_invoker = true) AS
       FROM opportunities WHERE primary_contact_id IS NOT NULL
       UNION
       SELECT agency_id, contact_id, opportunity_id
-      FROM opportunity_participants WHERE contact_id IS NOT NULL
+      FROM opportunity_participants
+      WHERE contact_id IS NOT NULL AND role IN ('buyer', 'seller', 'landlord', 'tenant')
     ) l
     JOIN opportunities o
       ON o.id = l.opportunity_id AND o.agency_id = l.agency_id AND o.status IN ('active', 'nurture')

@@ -2,8 +2,19 @@ import { z } from 'zod';
 import { cache } from 'react';
 import { createSupabaseServer } from '@/lib/supabase/server';
 
+/** A zone the runtime knows: the database checks the same (agencies_settings_timezone_valid). */
+function isTimeZone(value: string): boolean {
+  if (!value) return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const agencySettingsSchema = z.object({
-  timezone: z.string().default('Europe/Sofia'),
+  timezone: z.string().refine(isTimeZone, 'validation.failed').default('Europe/Sofia'),
   default_currency: z.enum(['EUR', 'BGN']).default('EUR'),
 });
 

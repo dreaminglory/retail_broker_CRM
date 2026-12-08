@@ -9,10 +9,11 @@
 --                    archived : the other archived properties
 --                    active   : the other active properties, with or without listings
 --                    Checked in that order (founder decision 2), so each property is in one tab.
---   price_listing_id the listing whose price the row shows: the newest open (active or reserved)
---                    sale, then rent; else the newest closed; NULL without one
---   price_delta,     the latest price change of that listing in the last 30 days, from audit_log
---   price_changed_at (written by audit_listing_changes): new minus old; NULL when there is none
+--   price_changes    for each open (active or reserved) listing, its latest price change in the
+--                    last 30 days from audit_log (written by audit_listing_changes): a JSON array
+--                    of {listing_id, delta (new minus old), changed_at}, newest first; NULL when
+--                    none. The row shows every open listing, so each gets its own chip.
+--   last_drop_at     the newest of those changes that went down; NULL when none
 --
 -- Set-based (one aggregate per property over the caller's agency, joined by id), as
 -- contact_list_v. WITH (security_invoker = true): the caller's RLS on every table decides.
@@ -51,9 +52,8 @@ CREATE VIEW public.property_list_v WITH (security_invoker = true) AS
       WHEN p.status = 'archived' THEN 'archived'
       ELSE 'active'
     END AS tab,
-    f.listing_id AS price_listing_id,
-    c.delta      AS price_delta,
-    c.changed_at AS price_changed_at
+    c.price_changes,
+    c.last_drop_at
   FROM properties p
   LEFT JOIN (
     SELECT
@@ -61,34 +61,39 @@ CREATE VIEW public.property_list_v WITH (security_invoker = true) AS
       l.property_id,
       bool_or(l.status = 'reserved') AS has_reserved,
       bool_or(l.status = 'closed') AS has_closed,
-      bool_or(l.status = 'closed' AND COALESCE(l.closed_at, l.updated_at) > now() - interval '90 days') AS closed_recently,
-      (array_agg(l.id ORDER BY
-         CASE WHEN l.status IN ('active', 'reserved') THEN 0 ELSE 1 END,
-         CASE WHEN l.status = 'closed' THEN 0 WHEN l.offer_type = 'sale' THEN 0 ELSE 1 END,
-         COALESCE(l.closed_at, l.listed_at) DESC,
-         l.id) FILTER (WHERE l.status IN ('active', 'reserved', 'closed')))[1] AS listing_id
+      bool_or(l.status = 'closed' AND COALESCE(l.closed_at, l.updated_at) > now() - interval '90 days') AS closed_recently
     FROM listings l
     GROUP BY l.agency_id, l.property_id
   ) f ON f.agency_id = p.agency_id AND f.property_id = p.id
   LEFT JOIN (
     SELECT
-      a.agency_id,
-      a.entity_id AS listing_id,
-      (array_agg(a.new_value::numeric - a.old_value::numeric ORDER BY a.performed_at DESC, a.id))[1] AS delta,
-      max(a.performed_at) AS changed_at
-    FROM audit_log a
-    WHERE a.entity_type = 'listing' AND a.field_name = 'price'
-      AND a.performed_at > now() - interval '30 days'
-      AND a.old_value IS NOT NULL AND a.new_value IS NOT NULL
-    GROUP BY a.agency_id, a.entity_id
-  ) c ON c.agency_id = f.agency_id AND c.listing_id = f.listing_id;
+      l.agency_id,
+      l.property_id,
+      jsonb_agg(jsonb_build_object('listing_id', ch.listing_id, 'delta', ch.delta, 'changed_at', ch.changed_at)
+                ORDER BY ch.changed_at DESC, ch.listing_id) AS price_changes,
+      max(ch.changed_at) FILTER (WHERE ch.delta < 0) AS last_drop_at
+    FROM (
+      SELECT
+        a.agency_id,
+        a.entity_id AS listing_id,
+        (array_agg(a.new_value::numeric - a.old_value::numeric ORDER BY a.performed_at DESC, a.id))[1] AS delta,
+        max(a.performed_at) AS changed_at
+      FROM audit_log a
+      WHERE a.entity_type = 'listing' AND a.field_name = 'price'
+        AND a.performed_at > now() - interval '30 days'
+        AND a.old_value IS NOT NULL AND a.new_value IS NOT NULL
+      GROUP BY a.agency_id, a.entity_id
+    ) ch
+    JOIN listings l ON l.id = ch.listing_id AND l.agency_id = ch.agency_id AND l.status IN ('active', 'reserved')
+    GROUP BY l.agency_id, l.property_id
+  ) c ON c.agency_id = p.agency_id AND c.property_id = p.id;
 
 REVOKE ALL ON public.property_list_v FROM PUBLIC, anon;
 GRANT SELECT ON public.property_list_v TO authenticated;
 
--- The four tab counts and "с намалена цена тази седмица": properties in Активни or С капаро whose
--- shown listing's latest change in the last 7 agency days (today and the six before, in the
--- agency's timezone) went down. INVOKER: RLS keeps it to the caller's agency.
+-- The four tab counts and "с намалена цена тази седмица": properties in Активни or С капаро with
+-- an open listing whose latest change went down in the last 7 agency days (today and the six
+-- before, in the agency's timezone). INVOKER: RLS keeps it to the caller's agency.
 CREATE FUNCTION public.property_list_counts()
 RETURNS TABLE (active INT, reserved INT, closed INT, archived INT, dropped_this_week INT)
 LANGUAGE sql STABLE SECURITY INVOKER
@@ -107,8 +112,8 @@ AS $$
     count(*) FILTER (WHERE v.tab = 'reserved')::int,
     count(*) FILTER (WHERE v.tab = 'closed')::int,
     count(*) FILTER (WHERE v.tab = 'archived')::int,
-    count(*) FILTER (WHERE v.tab IN ('active', 'reserved') AND v.price_delta < 0
-                       AND v.price_changed_at >= (SELECT at FROM week_start))::int
+    count(*) FILTER (WHERE v.tab IN ('active', 'reserved')
+                       AND v.last_drop_at >= (SELECT at FROM week_start))::int
   FROM property_list_v v
   WHERE v.agency_id = current_agency_id()
 $$;

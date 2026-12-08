@@ -80,19 +80,15 @@ export async function deactivateLeadSourceAction(id: string): Promise<ActionResu
   } catch (error) { return toActionError(error); }
 }
 
-/** FR-SRC-03: saves the whole order at once; called with plain data, not FormData. */
-export async function reorderLeadSourcesAction(
-  sources: ReorderLeadSourcesInput['sources']
-): Promise<ActionResult> {
+/** FR-SRC-03: saves the whole order at once (the active sources' ids, in order); plain data, not FormData. */
+export async function reorderLeadSourcesAction(ids: ReorderLeadSourcesInput['ids']): Promise<ActionResult> {
   try {
     const ctx = await getAuthContext();
     requireRole(ctx, CONFIG_ROLES);
-    const { supabase, agencyId } = ctx;
-
-    const parsed = reorderLeadSourcesSchema.safeParse({ sources });
+    const parsed = reorderLeadSourcesSchema.safeParse({ ids });
     if (!parsed.success) return toActionError(parsed.error);
 
-    await new LeadSourceService(supabase).reorder(agencyId, parsed.data);
+    await new LeadSourceService(ctx.supabase).reorder(parsed.data);
 
     revalidatePath('/settings/lead-sources');
     revalidatePath('/inquiries');

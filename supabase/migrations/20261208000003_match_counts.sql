@@ -3,10 +3,13 @@
 --
 -- match_counts(p_property_ids) gives, for each listed property, the number of rows its matches
 -- section shows by default: open buyer/tenant deals with a requirement that fit one of the
--- property's open listings and are not linked to it yet. Same joins and test as
--- match_opportunities (20261106000003) with p_include_linked = false, so the two never disagree.
--- Properties without a match are left out (the caller reads them as 0). One call per page of
--- rows, at most 50 ids (the list's page size). Read-time, nothing stored (AD-069).
+-- property's open listings and are not linked to it yet. It counts private.deal_match_rows, the
+-- one place the deal x listing join lives (20261108000003): match_evaluate decides, after the
+-- view's pre-filter drops pairs a must-have already rules out. Calling match_evaluate on every
+-- pair took ~4.6 s for a page of 50 at 2,000 deals (scripts/app-polish/match-counts-scale.sql).
+-- Same deals as match_opportunities with p_include_linked = false; 115-app-polish-lists.sql
+-- compares the two for every seeded property. Properties without a match are left out (the
+-- caller reads them as 0). One call per page of rows, at most 50 ids. Read-time (AD-069).
 
 CREATE OR REPLACE FUNCTION public.match_counts(p_property_ids UUID[])
 RETURNS TABLE (property_id UUID, buyers INT)
@@ -21,25 +24,11 @@ BEGIN
   END IF;
 
   RETURN QUERY
-  SELECT p.id, count(*)::INT
-  FROM properties p
-  JOIN listings l
-    ON l.property_id = p.id AND l.agency_id = p.agency_id AND l.status IN ('active', 'reserved')
-  JOIN opportunities o
-    ON o.agency_id = p.agency_id
-   AND o.status IN ('active', 'nurture')
-   AND o.type = CASE l.offer_type WHEN 'sale' THEN 'buyer' ELSE 'tenant' END
-  JOIN requirements r
-    ON r.opportunity_id = o.id AND r.agency_id = o.agency_id
-  LEFT JOIN opportunity_properties op
-    ON op.opportunity_id = o.id AND op.property_id = p.id AND op.agency_id = p.agency_id
-  CROSS JOIN LATERAL (SELECT match_evaluate(r, p, l) AS ev) e
-  WHERE p.id = ANY (p_property_ids)
-    AND p.agency_id = current_agency_id()
-    AND p.status = 'active'
-    AND op.id IS NULL
-    AND (e.ev->>'listed')::BOOLEAN
-  GROUP BY p.id;
+  SELECT d.property_id, count(*)::INT
+  FROM private.deal_match_rows d
+  WHERE d.property_id = ANY (p_property_ids)
+    AND d.is_new
+  GROUP BY d.property_id;
 END;
 $$;
 

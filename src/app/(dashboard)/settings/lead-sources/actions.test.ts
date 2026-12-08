@@ -58,10 +58,11 @@ describe('lead source actions (AD-045)', () => {
   });
 
   it('refuses a broker reordering lead sources, without touching lead_sources', async () => {
-    const result = await reorderLeadSourcesAction([{ id: SOURCE_ID, sort_order: 0 }]);
+    const result = await reorderLeadSourcesAction([SOURCE_ID]);
 
     expect(result).toEqual({ success: false, error: 'errors.forbidden' });
     expect(fake.touchedTables).not.toContain('lead_sources');
+    expect(fake.rpcCalls).toEqual([]);
   });
 });
 
@@ -70,43 +71,31 @@ describe('reorderLeadSourcesAction (FR-SRC-03)', () => {
   const BETA_ID = '44444444-4444-4444-8444-444444444444';
 
   beforeEach(() => {
-    fake = createFakeSupabase({
-      role: 'manager',
-      tables: { lead_sources: [{ id: SOURCE_ID }, { id: OTHER_ID }] },
-    });
+    fake = createFakeSupabase({ role: 'manager' });
   });
 
-  it("saves the new order for the caller's agency", async () => {
-    const result = await reorderLeadSourcesAction([
-      { id: OTHER_ID, sort_order: 0 },
-      { id: SOURCE_ID, sort_order: 1 },
-    ]);
+  it('saves the whole order in one database call, so it is all or nothing', async () => {
+    const result = await reorderLeadSourcesAction([OTHER_ID, SOURCE_ID]);
 
     expect(result).toEqual({ success: true, data: undefined });
-    expect(fake.writes).toEqual([
-      { table: 'lead_sources', op: 'update', values: { sort_order: 0 } },
-      { table: 'lead_sources', op: 'update', values: { sort_order: 1 } },
-    ]);
-    expect(fake.filters).toContainEqual({ table: 'lead_sources', column: 'agency_id', value: 'agency-1' });
+    expect(fake.rpcCalls).toEqual([{ fn: 'reorder_lead_sources', args: { p_ids: [OTHER_ID, SOURCE_ID] } }]);
+    expect(fake.writes).toEqual([]);
   });
 
-  it('refuses an id from another agency, writing nothing', async () => {
-    const result = await reorderLeadSourcesAction([
-      { id: SOURCE_ID, sort_order: 0 },
-      { id: BETA_ID, sort_order: 1 },
-    ]);
+  it("passes on the database's refusal of an id from another agency", async () => {
+    fake = createFakeSupabase({
+      role: 'manager',
+      rpcErrors: { reorder_lead_sources: { code: 'P0001', message: 'errors.not_found' } },
+    });
+    const result = await reorderLeadSourcesAction([SOURCE_ID, BETA_ID]);
 
     expect(result).toEqual({ success: false, error: 'errors.not_found' });
-    expect(fake.writes).toEqual([]);
   });
 
-  it('refuses the same id twice', async () => {
-    const result = await reorderLeadSourcesAction([
-      { id: SOURCE_ID, sort_order: 0 },
-      { id: SOURCE_ID, sort_order: 1 },
-    ]);
+  it('refuses the same id twice before calling the database', async () => {
+    const result = await reorderLeadSourcesAction([SOURCE_ID, SOURCE_ID]);
 
     expect(result.success).toBe(false);
-    expect(fake.writes).toEqual([]);
+    expect(fake.rpcCalls).toEqual([]);
   });
 });

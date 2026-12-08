@@ -902,6 +902,51 @@ and nothing else on the row may move.
 **Why:** brokers work evenings from home; the dark tokens exist and only the switch is missing.
 **Revisit if:** usage shows few dark or system cookies after two weeks (spec A5).
 
+### AD-080: Who counts as a buyer, owner or tenant in the contacts list
+**Proposed** (app-polish Phases 1–3 review, 2026-12-08); awaits the founder's confirmation of
+spec A2 at the Phase 3 checkpoint. Cited from `20261208000001_contact_list.sql`.
+- A deal's primary contact takes the deal's type as its role (buyer → Купувачи, seller or
+  landlord → Собственици, tenant → Наематели): most deals have no participant row for it.
+- A participant counts only in the roles `buyer`, `seller`, `landlord`, `tenant`. A
+  representative, broker or other participant takes no role, temperature or responsible broker
+  from the deal.
+- "Без отговорник" is a contact in a role with no open deal owned by an active member. That
+  includes a contact whose only link is an open owner party of an active property (no deal).
+- **Rules out:** counting every participant, and leaving owner-only contacts out of "Без
+  отговорник".
+**Why:** the tabs answer "who are our buyers and owners", and a lawyer on a deal is neither; an
+owner nobody works with is exactly the contact a manager wants to see.
+**Revisit if:** pilot managers find owner-only contacts noisy in "Без отговорник".
+
+### AD-081: The Купувачи column counts new matches and streams in
+**Proposed** (app-polish Phases 1–3 review, 2026-12-08); awaits the founder's confirmation.
+Cited from `20261208000003_match_counts.sql` and `src/app/(dashboard)/properties/page.tsx`.
+- The count is what the property's matches section shows by default: open buyer/tenant deals
+  that fit and are not linked to the property yet. A deal already proposed (linked) no longer
+  counts.
+- `match_counts` counts `private.deal_match_rows` (its must-have pre-filter, then
+  `match_evaluate`). At 2,000 deals a page of 50 takes ~1 s (4.6 s with `match_evaluate` on
+  every pair); a boolean-only copy of the rules saved ~15% and was not worth a second copy
+  (`scripts/app-polish/match-counts-scale.sql`).
+- The page does not wait for it: the promise goes to the client and each cell resolves under
+  `Suspense`; a failure shows "—".
+- **Rules out:** a stored counter (AD-069), a second copy of the matching rules, and counting
+  linked deals.
+**Why:** the column is a nudge to the matches section; the list must not wait a second for it.
+**Revisit if:** the column takes over ~1 s at pilot volumes, or brokers expect linked deals in
+the count.
+
+### AD-082: The agency timezone is checked where it is stored
+**Accepted** (app-polish Phases 1–3 review, 2026-12-08). Cited from
+`20261208000005_agency_timezone_check.sql`.
+- `agencies.settings->>'timezone'` is absent (Europe/Sofia) or a zone Postgres knows:
+  `CHECK (is_valid_timezone(...))`, mirrored by Zod in `agencySettingsSchema`. The migration
+  drops an invalid value first, which is what every reader already fell back to.
+- **Rules out:** validating in each of the eight SQL functions that use `AT TIME ZONE`.
+**Why:** one bad value would make every agency-local day fail for that agency; the agency
+settings page (Task 11) will write it.
+**Revisit if:** zones need to be limited to a list (the settings page shows IANA zones).
+
 ---
 
 ## Retired
