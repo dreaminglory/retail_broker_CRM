@@ -4,7 +4,7 @@ import type { OpportunityMatchRow, PropertyMatchRow } from './types';
 
 type ListArgs = { includeLinked: boolean; limit: number; offset: number };
 
-/** Calls the two list functions. They run as the caller, so RLS and the agency filter apply. */
+/** Calls the match functions. They run as the caller, so RLS and the agency filter apply. */
 export class MatchingRepository {
   constructor(private readonly db: SupabaseClient) {}
 
@@ -28,5 +28,12 @@ export class MatchingRepository {
     });
     if (error) throw new DomainError('errors.loadFailed', `Failed to match opportunities: ${error.message}`);
     return (data ?? []) as OpportunityMatchRow[];
+  }
+
+  /** The new-match count of each property that has one (`match_counts`, at most 50 ids). */
+  async countsForProperties(propertyIds: string[]): Promise<{ property_id: string; buyers: number }[]> {
+    const { data, error } = await this.db.rpc('match_counts', { p_property_ids: propertyIds });
+    if (error) throw new DomainError('errors.loadFailed', `Failed to count matches: ${error.message}`);
+    return (data ?? []) as { property_id: string; buyers: number }[];
   }
 }

@@ -1,5 +1,6 @@
 import { DomainError } from '@/lib/errors';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { NotificationKind } from '@/domain/notifications/in-app/types';
 import type { Profile, UpdateProfileInput } from './types';
 
 /**
@@ -98,6 +99,20 @@ export class ProfileRepository {
 
     if (error) throw new DomainError('errors.saveFailed', `Failed to update digest setting: ${error.message}`);
     return data as Profile;
+  }
+
+  /**
+   * Turns one in-app notification kind on or off for the signed-in user, in one statement
+   * (`set_notification_pref`), so two quick toggles can't overwrite each other.
+   */
+  async setNotificationPref(kind: NotificationKind, enabled: boolean): Promise<void> {
+    const { error } = await this.db.rpc('set_notification_pref', { p_kind: kind, p_enabled: enabled });
+    if (error) {
+      throw new DomainError(
+        error.message.startsWith('errors.') || error.message.startsWith('validation.') ? error.message : 'errors.saveFailed',
+        `Failed to update notification settings: ${error.message}`,
+      );
+    }
   }
 
   /**

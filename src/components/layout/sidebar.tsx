@@ -13,15 +13,28 @@ import { isNavItemActive, visibleNavGroups } from "./nav-config";
 import type { ShellUser } from "./shell-types";
 import { initials } from "@/lib/initials";
 import { UserMenu } from "./user-menu";
+import { ThemeToggle } from "./theme-toggle";
 import { ComingSoonBadge } from "./coming-soon";
+import { RecentItems } from "./recent-items";
+import type { RecentItem } from "@/domain/recent-views/types";
 
 type SidebarProps = {
   user: ShellUser;
   agencyName: string;
+  /** "Последно отворени" as the layout read it (FR-SHL-02). */
+  recent: RecentItem[];
+  /** The agency's logo (FR-SET-07); none, its initials. */
+  agencyLogoUrl: string | null;
 };
 
-/** The agency's mark: its initials on primary, as in the Bright sidebar. */
-function AgencyMark({ name }: { name: string }) {
+/** The agency's mark: its logo, or its initials on primary as in the Bright sidebar. */
+function AgencyMark({ name, logoUrl }: { name: string; logoUrl: string | null }) {
+  if (logoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- a public Storage URL; next/image would need the host in config
+      <img src={logoUrl} alt="" className="size-9 shrink-0 rounded-md border border-border bg-surface object-contain" />
+    );
+  }
   return (
     <span
       aria-hidden
@@ -92,7 +105,7 @@ function SidebarNav({
   );
 }
 
-export function Sidebar({ user, agencyName }: SidebarProps) {
+export function Sidebar({ user, agencyName, recent, agencyLogoUrl }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const t = useTranslations("nav");
 
@@ -104,7 +117,7 @@ export function Sidebar({ user, agencyName }: SidebarProps) {
       )}
     >
       <div className={cn("flex items-center gap-3 p-3", collapsed && "flex-col")}>
-        <AgencyMark name={agencyName} />
+        <AgencyMark name={agencyName} logoUrl={agencyLogoUrl} />
         {!collapsed && (
           <span className="min-w-0 flex-1 truncate text-body-strong text-ink">{agencyName}</span>
         )}
@@ -125,14 +138,20 @@ export function Sidebar({ user, agencyName }: SidebarProps) {
 
       <SidebarNav role={user.role} collapsed={collapsed} />
 
-      <div className="border-t border-border p-3">
-        <UserMenu user={user} collapsed={collapsed} />
+      {/* Hidden when collapsed (spec rule 11): titles need the width. */}
+      {!collapsed && <RecentItems initial={recent} renderedAt={user.renderedAt} />}
+
+      <div className={cn("flex items-center gap-1 border-t border-border p-3", collapsed && "flex-col")}>
+        <div className="min-w-0 flex-1">
+          <UserMenu user={user} collapsed={collapsed} />
+        </div>
+        <ThemeToggle theme={user.theme} />
       </div>
     </aside>
   );
 }
 
-export function MobileSidebar({ user, agencyName }: SidebarProps) {
+export function MobileSidebar({ user, agencyName, recent, agencyLogoUrl }: SidebarProps) {
   const t = useTranslations("nav");
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -148,7 +167,7 @@ export function MobileSidebar({ user, agencyName }: SidebarProps) {
           <SheetTitle className="sr-only">{t("menuTitle")}</SheetTitle>
           <SheetDescription className="sr-only">{t("menuDescription")}</SheetDescription>
           <div className="flex items-center gap-3 p-3 pr-12">
-            <AgencyMark name={agencyName} />
+            <AgencyMark name={agencyName} logoUrl={agencyLogoUrl} />
             <span className="min-w-0 flex-1 truncate text-body-strong text-ink">{agencyName}</span>
           </div>
           <div className="px-3 pb-1">
@@ -160,8 +179,12 @@ export function MobileSidebar({ user, agencyName }: SidebarProps) {
             />
           </div>
           <SidebarNav role={user.role} onNavigate={() => setOpen(false)} />
-          <div className="border-t border-border p-3">
-            <UserMenu user={user} />
+          <RecentItems initial={recent} renderedAt={user.renderedAt} onNavigate={() => setOpen(false)} />
+          <div className="flex items-center gap-1 border-t border-border p-3">
+            <div className="min-w-0 flex-1">
+              <UserMenu user={user} />
+            </div>
+            <ThemeToggle theme={user.theme} />
           </div>
         </SheetContent>
       </Sheet>

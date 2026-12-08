@@ -84,6 +84,17 @@ export class LeadSourceRepository {
     return data as LeadSource;
   }
 
+  /**
+   * Saves the order in one statement (`reorder_lead_sources`): all or nothing. The function checks
+   * the role, and that every id is one of the caller's agency's sources, each once.
+   */
+  async reorder(ids: string[]): Promise<void> {
+    const { error } = await this.db.rpc('reorder_lead_sources', { p_ids: ids });
+    if (!error) return;
+    if (error.code === 'P0001' && /^(errors|validation)\.\w+$/.test(error.message)) throw new DomainError(error.message);
+    throw new DomainError('errors.saveFailed', `Failed to reorder lead sources: ${error.message}`);
+  }
+
   async delete(id: string, agencyId: string): Promise<void> {
     const { error } = await this.db
       .from('lead_sources')

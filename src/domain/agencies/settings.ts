@@ -2,8 +2,10 @@ import { z } from 'zod';
 import { cache } from 'react';
 import { createSupabaseServer } from '@/lib/supabase/server';
 
+import { isTimeZone } from '@/lib/time/is-time-zone';
+
 export const agencySettingsSchema = z.object({
-  timezone: z.string().default('Europe/Sofia'),
+  timezone: z.string().refine(isTimeZone, 'validation.failed').default('Europe/Sofia'),
   default_currency: z.enum(['EUR', 'BGN']).default('EUR'),
 });
 

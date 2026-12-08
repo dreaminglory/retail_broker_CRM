@@ -72,7 +72,7 @@ loop, and `manager-insight`, `lead-flow` and `syndication` wait on it, while onl
 | `data-history` | Who owns a record and who changed it. (1) Contact and contact-method edits, and inquiry caller, source, assignment and status changes, written to `audit_log` by trigger and shown on the timelines. (2) Read-only views with names instead of ids (`security_invoker`), the base for `manager-insight`. (3) Team cover: deactivating a broker asks who takes their open deals, inquiries and tasks; bulk actions on the deal and task lists (owner, stage, add task); owner/manager only. Was `data-history` + `team-cover` | `trustworthy-loop` | Done |
 | `work-views` | Today: 7-day week strip, "Най-важно сега" card, task-type tabs with counts. Inquiries: KPI tiles (new today, time to first reply from `contacted_at`, waiting > 1 h, conversion), matching properties in the inquiry panel. Exceptions: KPI tiles, filter chips, "Само моите", by-broker panel, snooze with an end date, a rules settings screen (`settings-rules.png`) with thresholds and severity for the rules that exist. No route map. Was `today-plus` + `exceptions-plus` | `phone-loop`, `matching` | Done |
 | `property-deals` | The property-side chain. Mandates on a listing (type, exclusivity, start and expiry, expiry reminder). Viewings (property, deal, attendees, time, status, buyer feedback and interest, a follow-up task when done, existing viewing tasks migrated, the "На оглед" broker state). Offers and counter-offers on a deal–property link with the deposit (капаро) step. New exception rules: exclusive expiring, deposit without contract. Was `mandates` + `viewings` + `offers`. Spec: `spec/property-deals.md` (approved 2026-11-30) | `properties`, `work-views` | Done |
-| `app-polish` | Contacts: role tabs with counts, temperature from the contact's deals, summary line. Properties: grid view, reserved / closed / archived tabs, price-change chips from the audit, buyer counts from matching. Shell: global + Ново, "Последно отворени", agency profile screen (name, timezone, logo), lead-source reorder (FR-SRC-03), in-app notifications with a bell and preferences, dark mode toggle, agency switcher for a user in two agencies. Was `list-polish` + `shell-plus` | `ui-bright` | Planned (~13 d) |
+| `app-polish` | Contacts: role tabs with counts, temperature from the contact's deals, summary line. Properties: grid view, reserved / closed / archived tabs, price-change chips from the audit, buyer counts from matching. Shell: global + Ново, "Последно отворени", agency profile screen (name, timezone, logo), lead-source reorder (FR-SRC-03), in-app notifications with a bell and preferences, dark mode toggle. Was `list-polish` + `shell-plus`. Spec: `spec/app-polish.md` (approved 2026-12-07; agency switcher moved to the backlog) | `ui-bright` | Done |
 | `manager-insight` | Deal board by stage, drag to change stage, cards coloured by next-action state. Reports replacing the Скоро placeholders: Табло KPIs (no commission figures), inquiry sources, funnel, speed to first contact, per-broker activity, portfolio health (60+ days on market, no owner), the Exceptions weekly chart, a weekly owner email, a seller activity report. Was `kanban` + `reports` | `data-history`, `property-deals` | Planned (~15 d) |
 | `pwa` | Installable app, mobile search, then push | `app-polish` | Planned (~6 d) |
 | `lead-flow` | Portal inquiry emails (homes.bg, imot.bg, alo.bg) and a website form → inquiries, parsed fields shown on the inquiry, parser fixtures per portal; then routing: round robin, on-duty broker, escalation, shared pool, broker status (Свободен / На оглед / Зает) and "Екипът днес" on Табло. Was `lead-intake` + `routing` | `property-deals` | Planned (~19 d) |
@@ -126,7 +126,7 @@ WhatsApp/Viber inbox, document generation. The `ui-bright` placeholder assumptio
 | `offers`, with the deposit step | E2: brief committed module; *#20* | 2+1+2+2 = 7 ÷ 7 = 1.0 | `property-deals` |
 | Kanban board | E0: *#10* | 2+1+2+0 = 5 ÷ 5 = 1.0 | `manager-insight` |
 | Dark mode toggle | E1: Bright PNGs; dark tokens already defined | 0+0+1+1 = 2 ÷ 2 = 1.0 | `app-polish` |
-| Agency switcher | E1: Bright PNGs; memberships already allow a user in several agencies | 0+0+1+1 = 2 ÷ 2 = 1.0 | `app-polish`; check in the spec how the current agency is picked today |
+| Agency switcher | E1: Bright PNGs; memberships already allow a user in several agencies | 0+0+1+1 = 2 ÷ 2 = 1.0 | backlog (founder, 2026-12-07): the app holds one agency per user (`getAuthContext`, `current_agency_id()`); a switcher needs a "current agency" behind every RLS policy, its own module |
 | Readable views (names instead of ids) | E1: founder request | 0+0+0+1 = 1 ÷ 1 = 1.0 | `data-history` |
 | Usage telemetry for the pilot | E0: *#33* | 0+2+0+0 = 2 ÷ 2 = 1.0 | backlog |
 | `reports`: Табло KPIs, sources, funnel, speed to lead, per broker, portfolio health, weekly chart, owner email, seller report | E2: brief committed module; *#12*, *#21*, *#23* | 2+2+1+2 = 7 ÷ 8 = 0.9 | `manager-insight` |
@@ -197,8 +197,8 @@ founder look before Phase 2 are not ticked in its checklist; Phases 3–4 and 5�
 `property-deals` is Done (2026-12-01, `spec/property-deals.md`, plan in
 `docs/archive/property-deals-plan.md`, scale check there); its migrations are `20261130000001`
 to `20261201000003`. Each phase was reviewed and the founder checked the UI; the `/review` of the
-whole branch was not run (founder's call). It is built on `feat/property-deals`, not yet merged
-to `main`.
+whole branch was not run (founder's call). It is merged to `main` (PR #21). `app-polish` is next (`spec/app-polish.md`, approved
+2026-12-07), built on `feat/app-polish`.
 
 ## 6. Pilot evidence
 

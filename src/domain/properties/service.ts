@@ -9,7 +9,7 @@ import { SettlementService } from '@/domain/settlements/service';
 import { PropertyRepository } from './repository';
 import type { PagedRows } from '@/lib/pagination';
 import type { PropertyListFilters } from './list-filters';
-import type { Property, PropertyDetail, PropertyListItem, PropertyListRow, PropertyOption } from './types';
+import type { Property, PropertyDetail, PropertyListCounts, PropertyListItem, PropertyListRow, PropertyOption } from './types';
 import { propertyFormSchema, type PropertyFormInput } from './validation';
 
 export class PropertyService {
@@ -57,6 +57,11 @@ export class PropertyService {
   ): Promise<PagedRows<PropertyListRow>> {
     const { rows, total } = await this.repo.findPage(agencyId, filters, page);
     return { rows: await this.withLocations(rows, agencyId, locale), total };
+  }
+
+  /** The `/properties` tab counts and this week's price drops (RLS scopes them to the agency). */
+  listCounts(): Promise<PropertyListCounts> {
+    return this.repo.listCounts();
   }
 
   /** At most 20 active properties matching a code or an address, for the pickers. */

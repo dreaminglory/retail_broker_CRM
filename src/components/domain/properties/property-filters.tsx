@@ -25,9 +25,11 @@ type PropertyFiltersProps = {
   areas: Pick<Area, "id" | "name">[];
   /** URL parameter changes; null clears one. */
   onChange: (changes: Record<string, string | null>) => void;
+  /** At the right of the pill row: the list/grid switch. */
+  trailing?: React.ReactNode;
 };
 
-export function PropertyFilters({ filters, brokers, settlement, areas, onChange }: PropertyFiltersProps) {
+export function PropertyFilters({ filters, brokers, settlement, areas, onChange, trailing }: PropertyFiltersProps) {
   const t = useTranslations("PropertyFilters");
   const enums = useTranslations("Enums");
 
@@ -77,8 +79,8 @@ export function PropertyFilters({ filters, brokers, settlement, areas, onChange 
     onChange({ min: clean("min"), max: clean("max") });
   }
 
-  const hasFilters =
-    Object.keys(filters).some((key) => key !== "status") || filters.status !== "active";
+  // The tab and the view aren't filters: "clear" keeps them.
+  const hasFilters = Object.keys(filters).some((key) => key !== "status" && key !== "view");
 
   return (
     <div className="space-y-3 border-b border-border px-4 py-3 sm:px-5">
@@ -145,23 +147,7 @@ export function PropertyFilters({ filters, brokers, settlement, areas, onChange 
           brokers.map((broker) => ({ value: broker.id, label: broker.display_name })),
           t("allBrokers"),
         )}
-        <div>
-          <Label htmlFor="filter-status" className="sr-only">
-            {t("status")}
-          </Label>
-          <Select value={filters.status} onValueChange={(next) => onChange({ status: next === "active" ? null : (next as string) })}>
-            <SelectTrigger id="filter-status" className={cn("h-9 min-w-28 rounded-full", filters.status !== "active" && "border-primary bg-accent text-primary")}>
-              <SelectValue>{(value: string) => t(`statuses.${value}` as never)}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {(["active", "archived", "all"] as const).map((value) => (
-                <SelectItem key={value} value={value}>
-                  {t(`statuses.${value}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        {trailing && <div className="ml-auto">{trailing}</div>}
       </div>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -194,7 +180,7 @@ export function PropertyFilters({ filters, brokers, settlement, areas, onChange 
             onClick={() =>
               onChange({
                 type: null, settlement: null, area: null, rooms: null, offer: null,
-                listing: null, broker: null, status: null, min: null, max: null,
+                listing: null, broker: null, min: null, max: null,
               })
             }
           >

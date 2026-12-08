@@ -3,7 +3,7 @@ import { DomainError } from '@/lib/errors';
 import { OPEN_LISTING_STATUSES } from '@/domain/listings/validation';
 import { escapeLikePattern } from '@/domain/contacts/validation';
 import { hasListingFilter, type PropertyListFilters } from './list-filters';
-import type { Property, PropertyWithOpenListings } from './types';
+import type { Property, PropertyListCounts, PropertyWithOpenListings } from './types';
 import type { PropertyFormValues } from './validation';
 
 /**
@@ -56,8 +56,8 @@ export class PropertyRepository {
   }
 
   /**
-   * One page of the list, newest first, with each property's open listings. A listing filter
-   * joins a second, `!inner` copy of listings, so a property shows once however many of its
+   * One page of a tab of `property_list_v`, newest first, with each property's open listings.
+   * A listing filter joins a second, `!inner` copy of listings, so a property shows once however many of its
    * listings match, and one without a match drops out.
    */
   async findPage(
@@ -69,16 +69,20 @@ export class PropertyRepository {
     const select = [
       '*',
       'open_listings:listings!fk_listings_property(id, offer_type, price, status)',
+      // The current owners, by name, for the grid card (FR-PRP-15).
+      'owners:property_parties!fk_property_parties_property(contact:contacts!fk_property_parties_contact(display_name))',
       ...(listingFilter ? ['matching:listings!fk_listings_property!inner(id)'] : []),
     ].join(', ');
 
     let query = this.db
-      .from('properties')
+      .from('property_list_v')
       .select(select, { count: 'exact' })
       .eq('agency_id', agencyId)
-      .in('open_listings.status', OPEN_LISTING_STATUSES);
+      .eq('tab', filters.status)
+      .in('open_listings.status', OPEN_LISTING_STATUSES)
+      .eq('owners.role', 'owner')
+      .is('owners.ended_at', null);
 
-    if (filters.status !== 'all') query = query.eq('status', filters.status);
     if (filters.type) query = query.eq('type', filters.type);
     if (filters.settlementId) query = query.eq('settlement_id', filters.settlementId);
     if (filters.areaId) query = query.eq('area_id', filters.areaId);
@@ -99,11 +103,33 @@ export class PropertyRepository {
 
     if (error) throw new DomainError('errors.loadFailed', `Failed to fetch properties: ${error.message}`);
     // The `matching` copy only filters; it isn't sent on to the page.
-    const rows = ((data ?? []) as unknown as (PropertyWithOpenListings & { matching?: unknown })[]).map((row) => {
+    type Raw = Omit<PropertyWithOpenListings, 'owner_names'> & {
+      matching?: unknown;
+      owners?: { contact: { display_name: string } | null }[];
+    };
+    const rows = ((data ?? []) as unknown as Raw[]).map((raw) => {
+      const { owners, ...row } = raw;
       delete row.matching;
-      return row as PropertyWithOpenListings;
+      return {
+        ...row,
+        owner_names: (owners ?? []).flatMap((owner) => (owner.contact ? [owner.contact.display_name] : [])),
+      };
     });
     return { rows, total: count ?? 0 };
+  }
+
+  /** The tab counts over the caller's agency (RLS), in one call. */
+  async listCounts(): Promise<PropertyListCounts> {
+    const { data, error } = await this.db.rpc('property_list_counts').single();
+    if (error) throw new DomainError('errors.loadFailed', `Failed to count properties: ${error.message}`);
+    const row = data as { active: number; reserved: number; closed: number; archived: number; dropped_this_week: number };
+    return {
+      active: row.active,
+      reserved: row.reserved,
+      closed: row.closed,
+      archived: row.archived,
+      droppedThisWeek: row.dropped_this_week,
+    };
   }
 
   async update(id: string, agencyId: string, changes: Partial<Property>): Promise<Property> {

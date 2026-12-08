@@ -14,6 +14,7 @@ import { FreshNowProvider } from "@/lib/i18n/fresh-now-provider";
 import { getAgencySettings } from "@/domain/agencies/settings";
 import { SmartListService } from "@/domain/smart-lists/service";
 import { ExceptionRulesRepository } from "@/domain/exceptions/rules-repository";
+import { RecordView } from "@/components/layout/record-view";
 
 export async function generateMetadata() {
   const t = await getTranslations("Metadata");
@@ -111,6 +112,8 @@ export default async function InquiriesPage({
   // A fresh `now` per render: relative times match between the server and hydration.
   return (
     <FreshNowProvider now={new Date().toISOString()}>
+      {/* The selected inquiry is the inquiry "page" (spec rule 11). */}
+      {selected && <RecordView type="inquiry" id={selected.id} />}
       <div className="mx-auto max-w-6xl">
         <InquiriesPageClient
           inquiries={inquiries}

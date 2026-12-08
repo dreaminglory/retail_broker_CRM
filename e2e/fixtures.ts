@@ -116,7 +116,7 @@ export async function createBuyerDeal(page: Page, m: Messages, title: string): P
   await expect(convertDialog).toBeHidden();
 
   await page.goto('/opportunities');
-  await page.getByRole('link', { name: title }).click();
+  await page.getByRole('main').getByRole('link', { name: title }).click();
   await page.waitForURL(/\/opportunities\/[0-9a-f-]+$/);
   return page.url();
 }

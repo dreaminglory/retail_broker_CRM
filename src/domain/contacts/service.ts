@@ -8,6 +8,8 @@ import { ContactRepository } from './repository';
 import type {
   Contact,
   ContactMethod,
+  ContactListCounts,
+  ContactListRow,
   ContactOption,
   ContactWithMethods,
   CreateContactInput,
@@ -31,15 +33,20 @@ export class ContactService {
 
   // ── Queries ───────────────────────────────────────────────────────────────
 
-  async list(agencyId: string, opts?: ContactListOptions): Promise<Contact[]> {
+  async list(agencyId: string, opts?: ContactListOptions): Promise<ContactListRow[]> {
     return this.repo.findAll(agencyId, opts);
   }
 
   async listPage(
     agencyId: string,
     opts?: ContactListOptions
-  ): Promise<{ rows: Contact[]; total: number }> {
+  ): Promise<{ rows: ContactListRow[]; total: number }> {
     return this.repo.findPage(agencyId, opts);
+  }
+
+  /** The tab counts and the summary line (FR-CON-16, FR-CON-18). */
+  async listCounts(): Promise<ContactListCounts> {
+    return this.repo.listCounts();
   }
 
   async searchForPicker(agencyId: string, query: string): Promise<ContactOption[]> {

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { DomainError } from '@/lib/errors';
 import type { Locale } from '@/i18n/config';
 import { AreaService } from '@/domain/areas/service';
 import { ContactService } from '@/domain/contacts/service';
@@ -8,6 +9,9 @@ import { MatchingRepository } from './repository';
 import type { MatchPage, MatchPageOptions, OpportunityMatch, PropertyMatch } from './types';
 
 export const MATCH_PAGE_SIZE = 20;
+
+/** The most property ids `match_counts` takes in one call: a page of `/properties`. */
+export const MATCH_COUNTS_MAX_IDS = 50;
 
 function paging(options: MatchPageOptions) {
   const page = Math.max(1, Math.floor(options.page ?? 1));
@@ -81,6 +85,19 @@ export class MatchingService {
       page,
       pageSize,
     };
+  }
+
+  /**
+   * The Купувачи column of `/properties` (FR-PRP-14): per property, the rows its matches section
+   * shows by default, in one call for the page. A property without a match is 0.
+   */
+  async countsForProperties(propertyIds: string[]): Promise<Record<string, number>> {
+    const ids = [...new Set(propertyIds)];
+    if (ids.length === 0) return {};
+    if (ids.length > MATCH_COUNTS_MAX_IDS) throw new DomainError('validation.failed', `At most ${MATCH_COUNTS_MAX_IDS} properties`);
+    const counts: Record<string, number> = Object.fromEntries(ids.map((id) => [id, 0]));
+    for (const row of await this.repo.countsForProperties(ids)) counts[row.property_id] = Number(row.buyers);
+    return counts;
   }
 
   /** The buyer and tenant deals that fit a property's open listings. */

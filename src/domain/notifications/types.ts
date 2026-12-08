@@ -43,3 +43,6 @@ export type Digest = {
   /** Null for a broker, and when both counts are zero. */
   agency: AgencyCounts | null;
 };
+
+/** The agency in the digest header (app-polish FR-SET-07): its logo's public URL or none. */
+export type DigestBrand = { name: string; logoUrl: string | null };

@@ -106,7 +106,7 @@ test('a manager imports properties, unticks a new area and reverts the import', 
 
   // 3. Preview: 20 new, one BGN price, four new owners, and the new area "Витоша" (3 rows).
   await expect(page.getByText(m.SettingsImport.wizard.step3.title)).toBeVisible();
-  const tile = (label: string) => page.getByText(label, { exact: true }).first().locator('..');
+  const tile = (label: string) => page.getByRole('main').getByText(label, { exact: true }).first().locator('..');
   await expect(tile(preview.counts.new)).toContainText('20');
   await expect(tile(preview.counts.duplicate)).toContainText('0');
   await expect(tile(preview.counts.invalid)).toContainText('0');

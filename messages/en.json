@@ -93,6 +93,11 @@
       "open_exists": "The listing already has a current contract. Renew or end it.",
       "ended": "This contract has ended and can't be changed.",
       "through_rpc": "Contracts are changed only through their actions."
+    },
+    "agency": {
+      "name_length": "The agency name must be 2 to 100 characters.",
+      "timezone_invalid": "Choose a timezone from the list.",
+      "logo_invalid": "The logo file isn't valid. Upload it again."
     }
   },
   "validation": {
@@ -174,6 +179,11 @@
     "description": "Something went wrong on our side. Your data is safe; try again in a moment.",
     "retry": "Try again"
   },
+  "NotFoundPage": {
+    "title": "This page doesn't exist",
+    "description": "The record may have been deleted, or you don't have access to it.",
+    "home": "Go to Today"
+  },
   "nav": {
     "dashboard": "Dashboard",
     "today": "Today",
@@ -231,7 +241,8 @@
     "lists": "Lists | BrokerCRM",
     "reports": "Reports | BrokerCRM",
     "rules": "Rules and exceptions | BrokerCRM",
-    "portals": "Portals | BrokerCRM"
+    "portals": "Portals | BrokerCRM",
+    "agencyProfile": "Agency profile"
   },
   "SettingsImport": {
     "title": "Import History",
@@ -560,6 +571,19 @@
       "saving": "Saving…",
       "saveChanges": "Save changes",
       "addLeadSource": "Add lead source"
+    },
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "dragToReorder": "Drag to reorder",
+    "savingOrder": "Saving order…",
+    "reorderFailed": "The new order wasn't saved. Try again.",
+    "orderHint": "The order here is the order in every source list.",
+    "dnd": {
+      "instructions": "To pick up a source, press space or enter. Use the arrow keys to move it, space or enter to drop it, and escape to cancel.",
+      "started": "Source picked up.",
+      "moved": "Source moved.",
+      "dropped": "Source dropped.",
+      "cancelled": "Move cancelled."
     }
   },
   "SettingsTeam": {
@@ -662,7 +686,20 @@
     "digestHelp": "An email every working morning with your overdue tasks, tasks due today and new inquiries. Owners and managers also get the agency's counts in it.",
     "digestOn": "Daily digest turned on",
     "digestOff": "Daily digest turned off",
-    "digestError": "Failed to update the daily digest"
+    "digestError": "Failed to update the daily digest",
+    "notifications": {
+      "title": "Notifications",
+      "help": "A bell notification when a colleague gives you work. Nothing when you assign it to yourself.",
+      "kinds": {
+        "inquiry_assigned": "Inquiry assigned to me",
+        "deal_assigned": "Deal assigned to me",
+        "task_assigned": "Task assigned to me",
+        "property_assigned": "Property assigned to me"
+      },
+      "on": "Notifications turned on",
+      "off": "Notifications turned off",
+      "error": "Couldn't update notifications"
+    }
   },
   "settings": {
     "title": "Settings",
@@ -688,7 +725,9 @@
     "areas": "Areas",
     "areasDesc": "Your agency's districts per settlement, used in property addresses.",
     "rules": "Rules and exceptions",
-    "portals": "Portals"
+    "portals": "Portals",
+    "agencyProfile": "Agency profile",
+    "agencyProfileDesc": "Name, timezone and logo of the agency."
   },
   "search": {
     "placeholder": "Search...",
@@ -938,9 +977,22 @@
   "ContactListTable": {
     "emptyTitle": "No contacts yet",
     "emptyDescription": "Create your first contact to get started.",
-    "typePerson": "Person",
-    "typeOrg": "Org",
-    "archived": "Archived"
+    "noMatchesTitle": "No contacts match",
+    "noMatchesDescription": "Try another tab or clear the filters.",
+    "archived": "Archived",
+    "roles": {
+      "buyer": "Buyer",
+      "owner": "Owner",
+      "tenant": "Tenant"
+    },
+    "temperature": {
+      "hot": "Hot",
+      "warm": "Warm",
+      "cold": "Cold"
+    },
+    "noResponsible": "No responsible broker",
+    "responsible": "Responsible: {name}",
+    "responsibleDeactivated": "Responsible: {name} (deactivated)"
   },
   "DuplicateSuggestionModal": {
     "title": "Potential Duplicates Found",
@@ -1176,9 +1228,6 @@
   },
   "ContactsPage": {
     "title": "Contacts",
-    "count": "{count} contact(s)",
-    "archivedBadge": " (archived)",
-    "matchingSearch": " matching \"{search}\"",
     "importBtn": "Import",
     "newContactBtn": "New contact",
     "newContactTitle": "New contact",
@@ -1187,7 +1236,31 @@
     "filters": {
       "active": "Active",
       "archived": "Archived",
-      "all": "All"
+      "all": "All",
+      "status": "Status",
+      "responsible": "Responsible",
+      "allResponsible": "All brokers",
+      "noResponsible": "No responsible broker",
+      "unknownBroker": "Unknown member",
+      "temperature": "Temperature",
+      "allTemperatures": "All temperatures",
+      "temperatures": {
+        "hot": "Hot",
+        "warm": "Warm",
+        "cold": "Cold"
+      }
+    },
+    "tabs": {
+      "label": "Contact roles",
+      "all": "All",
+      "buyer": "Buyers",
+      "owner": "Owners",
+      "tenant": "Tenants"
+    },
+    "summary": {
+      "buyers": "{count, plural, one {# active buyer} other {# active buyers}}",
+      "owners": "{count, plural, one {# owner} other {# owners}}",
+      "noResponsible": "{count} with no responsible broker"
     }
   },
   "ContactDetailClient": {
@@ -2074,9 +2147,26 @@
     "newProperty": "New property",
     "empty": "No properties yet. Add the first one.",
     "squareMeters": "{value} m²",
-    "count": "{count, plural, one {# property} other {# properties}}",
     "noMatches": "No properties match these filters.",
+    "tabs": {
+      "label": "Property tabs",
+      "active": "Active",
+      "reserved": "Reserved",
+      "closed": "Closed",
+      "archived": "Archive"
+    },
+    "summary": {
+      "active": "{count} active",
+      "reserved": "{count} reserved",
+      "dropped": "{count, plural, one {# price cut} other {# price cuts}} this week"
+    },
+    "priceChip": {
+      "dropped": "Price cut by",
+      "rose": "Price raised by"
+    },
     "noListing": "No listing",
+    "buyers": "{count, plural, one {# buyer} other {# buyers}}",
+    "noBuyers": "none",
     "perMonth": "{price}/mo",
     "archived": "Archived",
     "columns": {
@@ -2085,7 +2175,20 @@
       "location": "Location",
       "size": "Size",
       "listings": "Listings",
+      "buyers": "Buyers",
       "broker": "Broker"
+    },
+    "view": {
+      "label": "View",
+      "list": "List",
+      "grid": "Cards"
+    },
+    "grid": {
+      "title": "Property {code}",
+      "floor": "fl. {floor}",
+      "floorOf": "fl. {floor}/{total}",
+      "perSquareMeter": "{price}/m²",
+      "noOwner": "No owner"
     }
   },
   "PropertyForm": {
@@ -2235,12 +2338,6 @@
     "anyListingStatus": "Any",
     "broker": "Broker",
     "allBrokers": "All brokers",
-    "status": "Properties",
-    "statuses": {
-      "active": "Active",
-      "archived": "Archived",
-      "all": "All"
-    },
     "priceFrom": "Price from, €",
     "priceTo": "Price to, €",
     "applyPrice": "Apply",
@@ -3020,5 +3117,94 @@
       "cancel": "Cancel"
     },
     "reminderTitle": "Renew contract #{code}"
+  },
+  "NewMenu": {
+    "button": "New",
+    "open": "Create new",
+    "shortcutHint": "Shortcut",
+    "items": {
+      "inquiry": "Inquiry",
+      "contact": "Contact",
+      "deal": "Deal",
+      "property": "Property",
+      "task": "Task"
+    },
+    "taskTitle": "New task",
+    "dealLabel": "Deal",
+    "dealPlaceholder": "Search deals by name…",
+    "dealResults": "{count, plural, =0 {No deals found} one {# deal found} other {# deals found}}",
+    "searching": "Searching…",
+    "noDeals": "No deals found",
+    "changeDeal": "Change",
+    "taskCreated": "Task added",
+    "loading": "Loading…"
+  },
+  "RecentItems": {
+    "title": "Recently opened",
+    "roles": {
+      "buyer": "Buyer",
+      "owner": "Owner",
+      "tenant": "Tenant"
+    },
+    "types": {
+      "contact": "Contact",
+      "inquiry": "Inquiry"
+    },
+    "area": "{area} m²",
+    "unknownCaller": "Unknown caller"
+  },
+  "SettingsAgency": {
+    "title": "Agency profile",
+    "description": "The agency's name, timezone and logo, shown in the sidebar and the daily email.",
+    "ownerOnly": "Only the agency's owner can change the profile.",
+    "name": "Agency name",
+    "timezone": "Timezone",
+    "timezoneHelp": "Sets the agency's day: Today, due dates and the morning email.",
+    "timezoneWarning": "After saving, \"today\" and every due time follow {zone}.",
+    "logo": "Logo",
+    "logoAlt": "Agency logo",
+    "logoHelp": "PNG, JPEG or WebP, up to 512 KB. Without a logo the initials show.",
+    "uploadLogo": "Upload logo",
+    "replaceLogo": "Replace",
+    "removeLogo": "Remove",
+    "logoTooLarge": "The logo is larger than 512 KB.",
+    "logoWrongType": "Use a PNG, JPEG or WebP image.",
+    "uploadFailed": "The logo couldn't be uploaded. Try again.",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "saved": "Agency profile saved",
+    "saveFailed": "The profile couldn't be saved. Try again."
+  },
+  "Notifications": {
+    "open": "Notifications",
+    "openWithCount": "{count, plural, one {Notifications, # unread} other {Notifications, # unread}}",
+    "title": "Notifications",
+    "markAll": "Mark all as read",
+    "empty": "You have no new notifications",
+    "loading": "Loading…",
+    "loadFailed": "Notifications didn't load.",
+    "markFailed": "The notifications were not marked as read.",
+    "unread": "Unread",
+    "someone": "A colleague",
+    "unknownCaller": "an unknown caller",
+    "kinds": {
+      "inquiry_assigned": "{actor} assigned you an inquiry from {title}",
+      "deal_assigned": "{actor} assigned you the deal “{title}”",
+      "task_assigned": "{actor} assigned you the task “{title}”",
+      "property_assigned": "{actor} assigned you property {title}"
+    },
+    "groups": {
+      "inquiry_assigned": "{actor} handed you {count, plural, one {# inquiry} other {# inquiries}}",
+      "deal_assigned": "{actor} handed you {count, plural, one {# deal} other {# deals}}",
+      "task_assigned": "{actor} handed you {count, plural, one {# task} other {# tasks}}",
+      "property_assigned": "{actor} handed you {count, plural, one {# property} other {# properties}}"
+    }
+  },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "switch": "Theme: {current}. Switch to: {next}",
+    "error": "Couldn't change the theme"
   }
 }

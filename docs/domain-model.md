@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 103rd migration
-(`20261201000003_smart_list_property_deals.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 112th migration
+(`20261208000009_notification_pref_and_purge_index.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -112,6 +112,7 @@ erDiagram
     text name
     text slug UK
     jsonb settings "timezone, default_currency"
+    text logo_path "NULL | <agency id>/<file> in agency-logos"
   }
   agency_memberships {
     uuid user_id FK
@@ -129,8 +130,16 @@ erDiagram
     text display_name
     text locale "bg | en"
     boolean digest_enabled "default true; daily digest on/off"
+    jsonb notification_prefs "default {}; kind -> false turns a bell kind off"
   }
 ```
+
+- **Agency profile (AD-078):** name (2–100), `settings.timezone` (an IANA zone) and `logo_path`
+  change only through `update_agency_profile` (`SECURITY DEFINER`, owner of
+  `current_agency_id()`); no member has an `UPDATE` policy on `agencies`, so `slug`,
+  `property_code_seq` and other settings keys never change from the app. The logo lives in the
+  public Storage bucket `agency-logos` (≤ 512 KB, PNG/JPEG/WebP): read by public URL, written
+  and removed only by the owner, inside the folder named after their agency.
 
 ### 2.2 Lead intake
 
@@ -429,6 +438,44 @@ erDiagram
 Written only by the service role (the digest route and `after()` work); a member reads their
 own rows, an owner or manager the agency's. `pending` is a claim in flight; `sent` and
 `pending` block a repeat, `failed` and `skipped` (an empty digest) can be claimed again.
+
+**In-app notifications** (the bell; `spec/app-polish.md`, AD-076, migration
+`20261208000008_notifications_in_app.sql`):
+
+```mermaid
+erDiagram
+  agencies ||--o{ notifications : has
+  AUTH_USERS ||--o{ notifications : "recipient"
+  notifications {
+    uuid id PK
+    uuid agency_id FK
+    uuid user_id FK "recipient"
+    text kind "inquiry_assigned | deal_assigned | task_assigned | property_assigned"
+    text entity_type "inquiry | opportunity | task | property (matches kind)"
+    uuid entity_id "no FK: one of four tables"
+    uuid actor_id FK "who assigned; never NULL from the trigger"
+    timestamptz created_at
+    timestamptz read_at "NULL = unread"
+  }
+```
+
+- **Written only by `notify_assignment()`** (`SECURITY DEFINER`, `AFTER INSERT OR UPDATE OF
+  assigned_to` on `inquiries`, `opportunities`, `tasks`, `properties`): one row when the
+  assignee is set or changed by a signed-in member other than the assignee, the row has no
+  `import_job_id`, the assignee is an active member of the row's agency, and their
+  `profiles.notification_prefs` doesn't set the kind to `false`. Bulk changes and the handover
+  fire per row, so they write one row per record; the bell groups them.
+- **No stored text:** the bell builds it from i18n keys and the entity's current title; a row
+  whose entity is gone (or hidden by RLS) is skipped on read and marked read, so the count never
+  points at nothing.
+- **Grouped lines are counted and read by span:** one actor, one kind, a time range. The bell
+  reads the newest 100 rows; a line cut off by that limit is counted in SQL over its whole
+  grouping minute, and reading it marks every row in the span, also those past the 100.
+- Members read their own rows in their active agency and may set `read_at` only (column grant);
+  no insert or delete. Read rows older than 90 days (by `created_at`, partial index
+  `idx_notifications_read_created`) are purged by the daily-digest cron.
+- **Preferences change one key at a time** through `set_notification_pref(kind, enabled)`
+  (`SECURITY INVOKER`, the caller's own profile), so two quick toggles can't overwrite each other.
 
 ### 2.7 Property
 
@@ -916,6 +963,33 @@ erDiagram
   the property's Купувачи rows show the latest viewing that wasn't cancelled ("Оглед 20 ноември",
   `chipViewing`); the property overview counts the done ones.
 
+### 2.13 Shell: recently opened items
+
+`spec/app-polish.md`, AD-077, migration `20261208000006_recent_views.sql`.
+
+```mermaid
+erDiagram
+  agencies ||--o{ recent_views : has
+  recent_views {
+    uuid user_id PK "FK auth.users"
+    uuid agency_id PK "FK agencies"
+    text entity_type PK "contact | opportunity | property | inquiry"
+    uuid entity_id PK "no FK: one of four tables"
+    timestamptz viewed_at
+  }
+```
+
+- **One row per user, agency and record**, the newest 20 kept. Written only by `record_view`
+  (`SECURITY DEFINER`: checks the record is in `current_agency_id()`, upserts `viewed_at`,
+  trims to 20). Members read and delete their own rows in their active agency; nobody reads
+  anyone else's, a manager included.
+- **No FK to the record:** titles and sublines are resolved at read time under RLS
+  (`RecentViewRepository.resolve`, one `IN` query per type), so a deleted record, another
+  agency's id or a contact that lost a merge (a `merge_history` loser) never shows; an older
+  view fills its place. The sidebar shows 5.
+- **Written** from the contact, deal and property pages and the selected inquiry, after paint
+  (`RecordView` → `recordViewAction`), which returns the fresh list to the sidebar.
+
 ---
 
 ## 3. Lifecycles
@@ -1199,6 +1273,47 @@ contact with the exact phone or email (none when two match); then up to two of t
 or tenant deals with a requirement, three matches each (`MatchingService.forOpportunity`).
 Dismissed inquiries show none.
 
+**Contacts list** (`/contacts`, module `app-polish`): reads the view `contact_list_v`
+(`security_invoker`), the contact's columns plus figures computed on read, nothing stored. A
+contact's **open deals** are `active`/`nurture` deals where it is the primary contact or a
+participant in a role (`buyer`, `seller`, `landlord`, `tenant`); a representative or other
+participant takes no role, temperature or broker from a deal (AD-080).
+
+| Figure | Definition |
+|---|---|
+| `roles` | `buyer`: primary of a buyer deal or a `buyer` participant on an open deal. `owner`: primary of a seller or landlord deal, a `seller`/`landlord` participant on an open deal, or an open (`ended_at` null) `owner`/`co_owner` party of an `active` property. `tenant`: as buyer, for tenant deals. The primary contact counts with the deal's type as its role |
+| `temperature` | the hottest open deal (hot > warm > cold); NULL without one |
+| `responsible_id` | `assigned_to` of the open deal with the latest `updated_at` |
+| `has_active_owner` | some open deal's `assigned_to` is an `active` member of the agency |
+
+Tabs filter on `roles` (`?role=`), Всички is every contact of the status filter. "Без
+отговорник" (`?broker=none`) is a contact in a role with no open deal owned by an active member
+(a deactivated owner, no owner, or only an owner party; spec A2). `contact_list_counts()`
+(INVOKER) returns the tab counts and that one over the agency's `active` contacts in one pass.
+
+**Properties list** (`/properties`, module `app-polish`): reads the view `property_list_v`
+(`security_invoker`), the property's columns plus figures computed on read.
+
+| Figure | Definition |
+|---|---|
+| `tab` | the first that holds, in this order: `reserved` (active property with a `reserved` listing), `closed` (active property with a listing closed in the last 90 days by `COALESCE(closed_at, updated_at)`, or archived property with any closed listing), `archived`, `active`. Each property is in exactly one tab |
+| `price_changes` | for each open (`active`/`reserved`) listing, its latest `price` change in `audit_log` in the last 30 days: JSON `{listing_id, delta, changed_at}` (delta new − old, negative is a drop), newest first; NULL without one. Every open listing on the row gets its own chip |
+| `last_drop_at` | the newest of those changes that went down; NULL without one |
+
+`?status=active|reserved|closed|archived` picks the tab; an unknown value, the old `all`
+included, lands on Активни. `property_list_counts()` (INVOKER) returns the four tab counts and
+`dropped_this_week`: rows in Активни or С капаро with `last_drop_at` since the start of the
+agency-local day 6 days ago (`agencies.settings->>'timezone'`, Europe/Sofia by default).
+The Купувачи column (Активни and С капаро only, "—" elsewhere) comes from
+`match_counts(p_property_ids)` (INVOKER, at most 50 ids, one call per page): per property, the
+new rows of `private.deal_match_rows`, which is what its matches section shows by default
+(`match_opportunities` without linked deals; `115-app-polish-lists.sql` compares them). A
+property without a match is left out and reads as 0. The page streams the column (AD-081).
+
+**Lead-source order** (`/settings/lead-sources`, FR-SRC-03): `reorder_lead_sources(p_ids)`
+(INVOKER, owner/manager) sets each active source's `sort_order` to its position in one
+statement; an unknown or other agency's id, or an id twice, refuses the whole order.
+
 **Exceptions** (`/exceptions`, owner/manager only). Each section is a rule (§2.11, AD-070): a
 rule that is off skips its query and hides its card; thresholds narrow the rows in the query
 (`exceptionWindows`); severity sets the card's pill and tone and the order (critical, attention,
@@ -1261,6 +1376,7 @@ The "Enforced by" column tells you which layer to change and test.
 | T6 | Creating or editing stages, lead sources and areas, and merging contacts, is owner/manager only (AD-045) | RLS `current_user_role()` on `stages`, `lead_sources`, `areas`, `merge_history` + `requireRole()` in the actions + role check in RPC `merge_contacts` |
 | T7 | A pending invitation is resent only by whoever may send it (owner any, manager brokers), at most once per 5 minutes; the claim and the cooldown are one conditional `UPDATE` (AD-061) | RPC `claim_invitation_resend` + `083-invitation-resend.sql` |
 | T8 | Deactivating is owner only, never yourself, never the last active owner, only an `active` member; their open work (active deals, `new`/`contacted` inquiries, active properties, pending tasks) moves to another active member of the agency, or stays (NULL), in the same transaction, under the leaver's and the receiver's member locks (advisory, so a concurrent handover or bulk change waits); each moved deal, inquiry and property's assignment row has `reason = member_deactivated` (AD-068) | RPC `deactivate_member` (SECURITY INVOKER, so RLS also applies) + `requireRole(ctx, ['owner'])` in the action + `108-member-handover.sql` |
+| T9 | `agencies.settings->>'timezone'` is absent or a zone Postgres knows, so every agency-local day can be computed (AD-082) | `CHECK agencies_settings_timezone_valid` (`is_valid_timezone`) + Zod `agencySettingsSchema` + `119-agency-timezone.sql` |
 | C1 | Person needs a name; organization needs `company_name` | `CHECK` on `contacts` |
 | C2 | Phones E.164 (any country, BG default region, AD-041), emails lowercase | `normalizePhone()` / Zod on contact methods and inquiry callers; `callerContactMethods()` at conversion |
 | C3 | Duplicate check (phone, email, trigram name) before creating a contact, including at inquiry conversion | `duplicate-detection.ts` (service) |
@@ -1293,6 +1409,9 @@ The "Enforced by" column tells you which layer to change and test.
 | A1 | `audit_log` is append-only, written by triggers | no insert/update/delete policy for members; SECURITY DEFINER triggers on opportunities, contacts (imported contacts via `audit_imported_contact_created`, detail edits via `audit_contact_details`), contact methods (`audit_contact_methods`), inquiries (`audit_inquiry_changes`), properties, listings, opportunity–property links and requirements |
 | E1 | One delivery per `(user_id, kind, period_key)`: a send is claimed by inserting a `pending` row first (AD-051) | unique constraint `uq_notification_deliveries_key` + `071-notification-deliveries.sql` |
 | E2 | Clients never write `notification_deliveries`; members read their own rows, owners and managers the agency's | RLS (no write policy, writes revoked) + `071-notification-deliveries.sql` |
+| E3 | A bell notification is written only when someone else assigns you work: never for self-assignment, a system write (`auth.uid()` NULL), an import, an inactive member or a kind you turned off; one row per record (AD-076) | trigger function `notify_assignment()` on the four tables + `118-notifications.sql` |
+| E4 | A member reads only their own notifications in their active agency and changes only `read_at`; no member inserts or deletes them | RLS on `notifications`, `GRANT UPDATE (read_at)` only + `118-notifications.sql` |
+| E5 | `notification_prefs` holds only the four kinds, as booleans; a missing key means on | `CHECK profiles_notification_prefs_shape` + `118-notifications.sql` |
 | L1 | Settlements are read by every signed-in user and written only by migrations | RLS `FORCE` with a `SELECT` policy only, writes revoked from `authenticated`, all access from `anon` + `072-properties.sql` |
 | L2 | A property row points only at its own agency's rows (area, listing, party, link, task, note) | composite `(agency_id, x_id)` foreign keys (AD-057) + `072-properties.sql` |
 | L3 | An apartment has 1–9 rooms; a plot has `plot_m2` and no rooms or floor; `floor ≤ floors_total` (rule 3) | `CHECK`s on `properties` |
@@ -1343,6 +1462,8 @@ The "Enforced by" column tells you which layer to change and test.
 | D4 | `signed_with` is an open party of the property when set; ending that party later doesn't end the mandate; a merge moves it to the winner | trigger `trg_guard_mandate_write` (`errors.mandate.signed_with`), RPC `merge_contacts` + `113-mandates.sql` |
 | D5 | An exclusive mandate has an expiry; the expiry is after the start; notes ≤ 500; any member reads and writes the agency's mandates, only owners and managers delete them | `CHECK`s `mandates_exclusive_expiry`, `mandates_expiry_after_start`, RLS on `mandates` + `113-mandates.sql`; `saveMandateSchema` + `validation.test.ts` |
 | F5 | Any member reads the agency's offers and writes them through the RPCs; only owners and managers delete them, and a deleted offer takes its counters | RLS on `offers`, FK `fk_offers_parent` (`CASCADE`) + `112-offers.sql` |
+| T10 | Only the owner changes the agency's name, timezone and logo, and nothing else on the row; the logo path is in their own agency's folder; only the owner writes that folder (AD-078) | `update_agency_profile` (role, name, `pg_timezone_names`, path checks), no `UPDATE` policy on `agencies`, `CHECK agencies_logo_path_format`, Storage policies `agency_logos_owner_*` + `117-agency-profile.sql`, `040-role-policies.sql` |
+| R1 | A member's recent views are theirs alone, in their active agency; they point only at a record of that agency; at most 20 are kept (AD-077) | RLS on `recent_views` (own rows, no `INSERT`/`UPDATE` grant) + `record_view` (agency check, trim) + `116-recent-views.sql` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |

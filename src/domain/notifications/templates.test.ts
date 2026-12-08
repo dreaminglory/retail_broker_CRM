@@ -235,3 +235,26 @@ describe('renderImportSummary', () => {
     expect(renderImportSummary({ ...summary, count: 1, locale: 'bg' }).subject).toBe('1 ново запитване за вас');
   });
 });
+
+describe('renderDailyDigest header (app-polish FR-SET-07)', () => {
+  it("shows the agency's logo when it has one", () => {
+    const { html } = renderDailyDigest({
+      ...base,
+      locale: 'bg',
+      brand: { name: 'Alpha "Имоти"', logoUrl: 'https://x.supabase.co/storage/v1/object/public/agency-logos/a/l.png' },
+    });
+    expect(html).toContain('<img src="https://x.supabase.co/storage/v1/object/public/agency-logos/a/l.png"');
+    expect(html).toContain('alt="Alpha &quot;Имоти&quot;"');
+  });
+
+  it('shows the initials when there is no logo', () => {
+    const { html } = renderDailyDigest({ ...base, locale: 'en', brand: { name: 'Alpha Imoti', logoUrl: null } });
+    expect(html).not.toContain('<img');
+    expect(html).toContain('>AI<');
+    expect(html).toContain('Alpha Imoti');
+  });
+
+  it('has no header without a brand', () => {
+    expect(renderDailyDigest({ ...base, locale: 'en' }).html).not.toContain('data-brand');
+  });
+});

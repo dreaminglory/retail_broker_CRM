@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasListingFilter, parsePropertyListFilters } from './list-filters';
+import { hasListingFilter, isFilteredList, parsePropertyListFilters } from './list-filters';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -20,7 +20,8 @@ describe('parsePropertyListFilters', () => {
         max: '200 000',
         rooms: '2',
         broker: ID,
-        status: 'all',
+        status: 'reserved',
+        view: 'grid',
       }),
     ).toEqual({
       type: 'apartment',
@@ -32,14 +33,27 @@ describe('parsePropertyListFilters', () => {
       priceMax: 200000,
       rooms: 2,
       assignedTo: ID,
-      status: 'all',
+      status: 'reserved',
+      view: 'grid',
     });
   });
 
   it('ignores values that are not valid instead of failing the page', () => {
     expect(
-      parsePropertyListFilters({ type: 'castle', settlement: 'x', min: '-5', max: 'abc', rooms: '12', status: 'gone', offer: 'lease' }),
+      parsePropertyListFilters({ type: 'castle', settlement: 'x', min: '-5', max: 'abc', rooms: '12', status: 'gone', offer: 'lease', view: 'map' }),
     ).toEqual({ status: 'active' });
+  });
+
+  it('reads every tab, and lands on Активни for the old status=all (AC-4)', () => {
+    for (const status of ['active', 'reserved', 'closed', 'archived'] as const) {
+      expect(parsePropertyListFilters({ status })).toEqual({ status });
+    }
+    expect(parsePropertyListFilters({ status: 'all' })).toEqual({ status: 'active' });
+  });
+
+  it('reads the list or grid view and ignores any other', () => {
+    expect(parsePropertyListFilters({ view: 'list' })).toEqual({ status: 'active', view: 'list' });
+    expect(parsePropertyListFilters({ view: 'map' })).toEqual({ status: 'active' });
   });
 
   it('takes the first value of a repeated parameter', () => {
@@ -53,5 +67,18 @@ describe('hasListingFilter', () => {
     expect(hasListingFilter({ status: 'active', offerType: 'rent' })).toBe(true);
     expect(hasListingFilter({ status: 'active', listingStatus: 'closed' })).toBe(true);
     expect(hasListingFilter({ status: 'active', priceMax: 200000 })).toBe(true);
+  });
+});
+
+describe('isFilteredList', () => {
+  it('is false only for Активни with no filter, whatever the view', () => {
+    expect(isFilteredList({ status: 'active' })).toBe(false);
+    expect(isFilteredList({ status: 'active', view: 'grid' })).toBe(false);
+  });
+
+  it('is true in another tab, so an empty tab never says there are no properties yet', () => {
+    expect(isFilteredList({ status: 'archived' })).toBe(true);
+    expect(isFilteredList({ status: 'reserved' })).toBe(true);
+    expect(isFilteredList({ status: 'active', type: 'plot' })).toBe(true);
   });
 });

@@ -44,6 +44,7 @@ export async function updateProfile(formData: FormData): Promise<{ success?: boo
 import { cookies } from 'next/headers';
 import { updateDigestEnabledSchema, updateLocaleSchema } from '@/domain/profiles/validation';
 import { toActionError, ActionResult } from '@/lib/actions';
+import { updateNotificationPrefSchema } from '@/domain/notifications/in-app/prefs';
 
 export async function updateLocaleAction(formData: FormData): Promise<ActionResult> {
   const supabase = await createSupabaseServer();
@@ -95,6 +96,26 @@ export async function updateDigestEnabledAction(enabled: boolean): Promise<Actio
   try {
     const repo = new ProfileRepository(supabase);
     await repo.updateDigestEnabled(user.id, parsed.data.digest_enabled);
+    revalidatePath('/settings/profile');
+    return { success: true, data: undefined };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+/** One in-app notification kind on or off, for the signed-in user only (FR-NTF-06). */
+export async function updateNotificationPrefAction(kind: string, enabled: boolean): Promise<ActionResult> {
+  const parsed = updateNotificationPrefSchema.safeParse({ kind, enabled });
+  if (!parsed.success) return toActionError(parsed.error);
+
+  const supabase = await createSupabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return toActionError(new DomainError('errors.unauthorized'));
+
+  try {
+    await new ProfileRepository(supabase).setNotificationPref(parsed.data.kind, parsed.data.enabled);
     revalidatePath('/settings/profile');
     return { success: true, data: undefined };
   } catch (err) {

@@ -12,7 +12,7 @@ vi.mock('next-intl/server', () => ({
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ set: () => {} }) }));
 
-const { updateDigestEnabledAction } = await import('./actions');
+const { updateDigestEnabledAction, updateNotificationPrefAction } = await import('./actions');
 
 describe('updateDigestEnabledAction', () => {
   beforeEach(() => {
@@ -49,5 +49,43 @@ describe('updateDigestEnabledAction', () => {
     const result = await updateDigestEnabledAction(true);
 
     expect(result).toEqual({ success: false, error: 'errors.saveFailed' });
+  });
+});
+
+describe('updateNotificationPrefAction (FR-NTF-06)', () => {
+  beforeEach(() => {
+    fake = createFakeSupabase({
+      role: 'broker',
+      userId: 'user-me',
+      tables: { profiles: { id: 'user-me', notification_prefs: { deal_assigned: false } } },
+    });
+  });
+
+  it("turns one kind off in one statement, without reading or rewriting the user's other kinds", async () => {
+    const result = await updateNotificationPrefAction('task_assigned', false);
+
+    expect(result).toEqual({ success: true, data: undefined });
+    expect(fake.rpcCalls).toEqual([{ fn: 'set_notification_pref', args: { p_kind: 'task_assigned', p_enabled: false } }]);
+    expect(fake.touchedTables).not.toContain('profiles');
+    expect(fake.writes).toEqual([]);
+  });
+
+  it('shows a save error when the database refuses', async () => {
+    fake = createFakeSupabase({ role: 'broker', userId: 'user-me', rpcErrors: { set_notification_pref: { message: 'boom' } } });
+    const result = await updateNotificationPrefAction('task_assigned', false);
+    expect(result).toEqual({ success: false, error: 'errors.saveFailed' });
+  });
+
+  it('refuses an unknown kind without touching profiles', async () => {
+    const result = await updateNotificationPrefAction('mentions', false);
+    expect(result.success).toBe(false);
+    expect(fake.touchedTables).not.toContain('profiles');
+  });
+
+  it('refuses a caller with no session', async () => {
+    fake = createFakeSupabase({ role: 'broker', signedOut: true });
+    const result = await updateNotificationPrefAction('task_assigned', false);
+    expect(result).toEqual({ success: false, error: 'errors.unauthorized' });
+    expect(fake.touchedTables).not.toContain('profiles');
   });
 });

@@ -8,18 +8,25 @@ import { useTranslations } from "next-intl";
 import { findNavItem } from "./nav-config";
 import type { ShellUser } from "./shell-types";
 import { MobileSidebar } from "./sidebar";
+import { NewMenu } from "./new-menu";
+import { NotificationBell } from "./notification-bell";
+import type { RecentItem } from "@/domain/recent-views/types";
 
 type HeaderProps = {
   user: ShellUser;
   agencyName: string;
+  recent: RecentItem[];
+  agencyLogoUrl: string | null;
+  /** The bell's unread count, read by the layout on each page load. */
+  unreadNotifications: number;
 };
 
 /**
- * Bright header: the breadcrumb (group › page). Search and the profile menu live
- * in the sidebar (founder, checkpoint 1); no bell, no "+ Ново"
- * (spec ui-bright: left out, logged in SPEC.md).
+ * Bright header: the breadcrumb (group › page), then + Ново and the bell at the right (app-polish
+ * FR-SHL-01, FR-NTF-05).
+ * Search and the profile menu live in the sidebar (founder, checkpoint 1).
  */
-export function Header({ user, agencyName }: HeaderProps) {
+export function Header({ user, agencyName, recent, agencyLogoUrl, unreadNotifications }: HeaderProps) {
   const pathname = usePathname();
   const t = useTranslations("nav");
   const found = findNavItem(pathname);
@@ -27,7 +34,7 @@ export function Header({ user, agencyName }: HeaderProps) {
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-4 md:px-6">
-      <MobileSidebar user={user} agencyName={agencyName} />
+      <MobileSidebar user={user} agencyName={agencyName} recent={recent} agencyLogoUrl={agencyLogoUrl} />
 
       <nav aria-label={t("breadcrumb")} className="min-w-0 flex-1">
         {found && (
@@ -50,6 +57,11 @@ export function Header({ user, agencyName }: HeaderProps) {
           </ol>
         )}
       </nav>
+
+      <div className="flex shrink-0 items-center gap-2">
+        <NewMenu />
+        <NotificationBell unread={unreadNotifications} />
+      </div>
     </header>
   );
 }

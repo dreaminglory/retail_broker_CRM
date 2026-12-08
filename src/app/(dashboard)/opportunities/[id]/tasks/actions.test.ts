@@ -11,7 +11,7 @@ vi.mock('next-intl/server', () => ({
 }));
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 
-const { completeTaskAction, cancelTaskAction } = await import('./actions');
+const { completeTaskAction, cancelTaskAction, listTaskAssigneesAction } = await import('./actions');
 
 const TASK_ID = '11111111-1111-4111-8111-111111111111';
 const OPP_ID = '22222222-2222-4222-8222-222222222222';
@@ -61,5 +61,13 @@ describe('opportunity page task actions', () => {
     const result = await cancelTaskAction(TASK_ID, { reason: 'Duplicate' });
     expect(result).toEqual({ success: false, error: 'errors.task_not_pending' });
     expect(fake.writes).toEqual([]);
+  });
+});
+
+describe('listTaskAssigneesAction (+ Ново → Задача)', () => {
+  it('refuses without a session', async () => {
+    fake = createFakeSupabase({ role: 'broker', signedOut: true });
+    const result = await listTaskAssigneesAction();
+    expect(result.success).toBe(false);
   });
 });

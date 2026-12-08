@@ -1,12 +1,8 @@
 "use client";
 
-import { useState, useActionState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { DateTimePicker } from "@/components/ui/date-time-picker";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -17,19 +13,14 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { TaskCompleteDialog } from "../tasks/task-complete-dialog";
 import { TaskActionsMenu } from "../tasks/task-actions-menu";
+import { TaskCreateForm } from "../tasks/task-create-form";
 import type { Task, CompleteTaskWithNextInput } from "@/domain/tasks/types";
 import type { ActiveBroker } from "@/domain/members/types";
 import type { Stage } from "@/domain/stages/types";
 import type { ActionResult } from "@/lib/actions";
-import { BrokerSelect } from "@/components/domain/members/broker-select";
 import { Plus, Calendar, Check, CheckCircle2, Circle } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PropertyPicker } from "@/components/domain/properties/property-picker";
 import { TaskPropertyLine } from "../tasks/task-property-line";
 import { useTaskOutcome } from "../tasks/task-outcome";
-import { TASK_TYPE_CONFIG } from "../tasks/task-card";
-import { TASK_TYPES } from "@/domain/tasks/validation";
-import type { TaskType } from "@/domain/tasks/types";
 import type { PropertyOption } from "@/domain/properties/types";
 import { isPast } from "date-fns";
 import { useTranslations, useFormatter } from "next-intl";
@@ -52,8 +43,6 @@ interface TaskListProps {
   completeAction: (id: string, input: CompleteTaskWithNextInput) => Promise<ActionResult<unknown>>;
 }
 
-const initialState: ActionResult<{ id: string }> = { success: false, error: "" };
-
 export function TaskList({
   opportunityId,
   tasks,
@@ -70,33 +59,6 @@ export function TaskList({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [completeTarget, setCompleteTarget] = useState<Task | null>(null);
-  const tTypes = useTranslations("TaskCompleteDialog");
-  const [taskType, setTaskType] = useState<TaskType | "">("");
-  // Remounts the property picker so a saved form starts empty.
-  const [formKey, setFormKey] = useState(0);
-
-  const [state, formAction, pending] = useActionState(
-    createAction.bind(null, opportunityId) as (
-      prevState: ActionResult<{ id: string }>,
-      formData: FormData
-    ) => Promise<ActionResult<{ id: string }>>,
-    initialState
-  );
-  const formRef = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (state.success) {
-      setTimeout(() => {
-        setOpen(false);
-        formRef.current?.reset();
-        setTaskType("");
-        setFormKey((key) => key + 1);
-        router.refresh();
-      }, 0);
-    }
-  }, [state.success, router]);
-
-  const fieldErrors = !state.success ? state.fieldErrors : undefined;
 
   // The next step first (deal.png): the earliest due, undated last.
   const pendingTasks = tasks
@@ -125,102 +87,16 @@ export function TaskList({
             <DialogHeader>
               <DialogTitle>{t("addTitle")}</DialogTitle>
             </DialogHeader>
-            <form ref={formRef} action={formAction} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="title">
-                  {t("taskTitleLabel")} <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="title"
-                  name="title"
-                  maxLength={150}
-                  placeholder={t("taskTitlePlaceholder")}
-                  required
-                  aria-invalid={!!fieldErrors?.title}
-                />
-                {fieldErrors?.title && (
-                  <p className="text-xs text-destructive">{fieldErrors.title[0]}</p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="task_type">{t("typeLabel")}</Label>
-                <input type="hidden" name="task_type" value={taskType} />
-                <Select value={taskType} onValueChange={(value) => setTaskType((value as TaskType) ?? "")}>
-                  <SelectTrigger id="task_type" className="w-full">
-                    <SelectValue>{(value: string) => (value ? tTypes(`types.${value}` as never) : t("typePlaceholder"))}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TASK_TYPES.map((type) => {
-                      const Icon = TASK_TYPE_CONFIG[type].icon;
-                      return (
-                        <SelectItem key={type} value={type}>
-                          <span className="flex items-center gap-2">
-                            <Icon className="h-3.5 w-3.5" />
-                            {tTypes(`types.${type}` as never)}
-                          </span>
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {taskType === "viewing" && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="property_id">{t("propertyLabel")}</Label>
-                  <PropertyPicker
-                    key={formKey}
-                    id="property_id"
-                    name="property_id"
-                    suggestions={linkedProperties}
-                    invalid={!!fieldErrors?.property_id}
-                  />
-                  {fieldErrors?.property_id && (
-                    <p className="text-xs text-destructive">{fieldErrors.property_id[0]}</p>
-                  )}
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <Label htmlFor="due_at">{t("dueAtLabel")}</Label>
-                <DateTimePicker id="due_at" name="due_at" aria-invalid={!!fieldErrors?.due_at} />
-                {fieldErrors?.due_at && (
-                  <p className="text-xs text-destructive">{fieldErrors.due_at[0]}</p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="description">{t("descriptionLabel")}</Label>
-                <Textarea
-                  id="description"
-                  name="description"
-                  maxLength={1000}
-                  rows={3}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="assigned_to">{t("assignedToLabel")}</Label>
-                <BrokerSelect
-                  name="assigned_to"
-                  brokers={brokers}
-                />
-                {fieldErrors?.assigned_to && (
-                  <p className="text-xs text-destructive">{fieldErrors.assigned_to[0]}</p>
-                )}
-              </div>
-
-              {!state.success && state.error && !state.fieldErrors && (
-                <p className="text-sm text-destructive" role="alert">
-                  {state.error}
-                </p>
-              )}
-
-              <Button type="submit" disabled={pending} className="w-full">
-                {pending ? t("addingBtn") : t("submitAdd")}
-              </Button>
-            </form>
+            <TaskCreateForm
+              opportunityId={opportunityId}
+              brokers={brokers}
+              linkedProperties={linkedProperties}
+              createAction={createAction}
+              onCreated={() => {
+                setOpen(false);
+                router.refresh();
+              }}
+            />
           </DialogContent>
         </Dialog>
       </div>

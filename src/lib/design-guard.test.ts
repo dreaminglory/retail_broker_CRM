@@ -39,6 +39,8 @@ const RULES: { name: string; pattern: RegExp }[] = [
     name: 'hex in a style',
     pattern: /[:=]\s*['"`]?#(?:(?=\d*[a-fA-F])[0-9a-fA-F]{3,8}|\d{3}|\d{6}|\d{8})\b/g,
   },
+  // app-polish Task 17: a named white or black in a style or attribute is a white panel in dark.
+  { name: 'named white or black', pattern: /[:=]\s*\{?['"`](?:white|black)\b/g },
 ];
 
 export type Violation = { file: string; line: number; rule: string; match: string };
@@ -75,6 +77,11 @@ describe('design guard (AD-066)', () => {
     expect(rules("style={{ color: '#fff' }}")).toEqual(['hex in a style']);
     expect(rules('fill="#000000"')).toEqual(['hex in a style']);
     expect(rules('--x: oklch(1 0 0);')).toEqual(['oklch() literal']);
+    // Dark mode (app-polish Task 17): no white panel or black text by any spelling.
+    expect(rules('<div className="bg-white text-black" />')).toEqual(['black or white utility', 'black or white utility']);
+    expect(rules('<rect fill="#fff" />')).toEqual(['hex in a style']);
+    expect(rules('<rect fill="white" />')).toEqual(['named white or black']);
+    expect(rules("style={{ background: 'black' }}")).toEqual(['named white or black']);
   });
 
   it('allows tokens and property codes', () => {
@@ -85,8 +92,19 @@ describe('design guard (AD-066)', () => {
       ' * Active properties: "#1042" or "1042" matches the code',
       "boxShadow: 'var(--bright-shadow-float)'",
       '<div className="bg-ink/10 text-on-primary" />',
+      "whiteSpace: 'nowrap'",
     ];
     for (const line of ok) expect(findViolations('x.tsx', line)).toEqual([]);
+  });
+
+  it('src/ has no stylesheet but globals.css (colours live there once)', () => {
+    const sheets = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const full = join(dir, name);
+        if (statSync(full).isDirectory()) return sheets(full);
+        return name.endsWith('.css') ? [relative(SRC, full).split(sep).join('/')] : [];
+      });
+    expect(sheets(SRC)).toEqual(['app/globals.css']);
   });
 
   it('src/ holds no colour outside globals.css', () => {

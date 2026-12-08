@@ -3,6 +3,7 @@ import { ProfileRepository } from '@/domain/profiles/repository';
 import { ProfileForm } from './profile-form';
 import { LanguageSwitcher } from './language-switcher';
 import { DigestToggle } from './digest-toggle';
+import { NotificationPrefs } from './notification-prefs';
 
 import { getTranslations } from "next-intl/server";
 
@@ -50,11 +51,19 @@ export default async function ProfileSettingsPage() {
         <LanguageSwitcher
           currentLocale={profile?.locale ?? 'bg'}
         />
+      </div>
 
+      {/* Известия (FR-NTF-06): the bell kinds, then the existing daily-digest switch. */}
+      <section aria-labelledby="notifications-heading" className="mt-6 rounded-lg border border-border bg-surface p-6">
+        <h2 id="notifications-heading" className="text-body-strong text-ink">{t("notifications.title")}</h2>
+        <p className="mt-1 text-small text-muted-foreground">{t("notifications.help")}</p>
+        <div className="mt-3">
+          <NotificationPrefs current={profile?.notification_prefs ?? {}} />
+        </div>
         <DigestToggle
           currentEnabled={profile?.digest_enabled ?? true}
         />
-      </div>
+      </section>
     </div>
   );
 }

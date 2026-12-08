@@ -45,3 +45,14 @@ export const updateLeadSourceSchema = z.object({
 
 export type CreateLeadSourceSchema = z.infer<typeof createLeadSourceSchema>;
 export type UpdateLeadSourceSchema = z.infer<typeof updateLeadSourceSchema>;
+
+/** FR-SRC-03: the active sources' ids in their new order, each once. Ownership is checked by the database. */
+export const reorderLeadSourcesSchema = z.object({
+  ids: z
+    .array(z.string().uuid())
+    .min(1, 'validation.failed')
+    .max(200, 'validation.failed')
+    .refine((ids) => new Set(ids).size === ids.length, 'validation.failed'),
+});
+
+export type ReorderLeadSourcesInput = z.infer<typeof reorderLeadSourcesSchema>;

@@ -3,10 +3,19 @@ import { LISTING_STATUSES, OFFER_TYPES } from '@/domain/listings/validation';
 import type { ListingStatus, OfferType } from '@/domain/listings/types';
 import type { PropertyType } from './types';
 import { PROPERTY_TYPES } from './validation';
+import { pickParam as pick, type SearchParamValue as Param } from '@/lib/url-state';
 
-/** The `/properties` filters, kept in the URL (spec: properties, Screens). */
+/** The `/properties` tabs, in `property_list_v.tab` (spec: app-polish, Properties). */
+export const PROPERTY_TABS = ['active', 'reserved', 'closed', 'archived'] as const;
+export type PropertyTab = (typeof PROPERTY_TABS)[number];
+
+export const PROPERTY_VIEWS = ['list', 'grid'] as const;
+export type PropertyView = (typeof PROPERTY_VIEWS)[number];
+
+/** The `/properties` filters, kept in the URL (spec: properties, Screens; app-polish). */
 export type PropertyListFilters = {
-  status: 'active' | 'archived' | 'all';
+  status: PropertyTab;
+  view?: PropertyView;
   type?: PropertyType;
   settlementId?: string;
   areaId?: string;
@@ -18,7 +27,6 @@ export type PropertyListFilters = {
   assignedTo?: string;
 };
 
-type Param = string | string[] | undefined;
 
 const uuid = z.string().uuid();
 const price = z.preprocess(
@@ -26,19 +34,15 @@ const price = z.preprocess(
   z.number().nonnegative(),
 );
 
-function first(value: Param): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
-function pick<S extends z.ZodTypeAny>(schema: S, value: Param): z.output<S> | undefined {
-  const parsed = schema.safeParse(first(value));
-  return parsed.success ? parsed.data : undefined;
-}
-
-/** A filter that isn't valid is ignored, so a stale or edited link still shows a list. */
+/**
+ * A filter that isn't valid is ignored, so a stale or edited link still shows a list. The old
+ * `?status=all` is one of those: it lands on Активни (app-polish AC-4).
+ */
 export function parsePropertyListFilters(params: Record<string, Param>): PropertyListFilters {
   const filters: PropertyListFilters = {
-    status: pick(z.enum(['active', 'archived', 'all']), params.status) ?? 'active',
+    status: pick(z.enum(PROPERTY_TABS), params.status) ?? 'active',
+    view: pick(z.enum(PROPERTY_VIEWS), params.view),
     type: pick(z.enum(PROPERTY_TYPES), params.type),
     settlementId: pick(uuid, params.settlement),
     areaId: pick(uuid, params.area),
@@ -63,4 +67,12 @@ export function hasListingFilter(filters: PropertyListFilters): boolean {
     filters.priceMin !== undefined ||
     filters.priceMax !== undefined
   );
+}
+
+/**
+ * Whether the list is narrowed: a tab other than Активни or any filter (the view isn't one). An
+ * empty list then says nothing matches, not that the agency has no properties yet.
+ */
+export function isFilteredList(filters: PropertyListFilters): boolean {
+  return filters.status !== 'active' || Object.keys(filters).some((key) => key !== 'status' && key !== 'view');
 }

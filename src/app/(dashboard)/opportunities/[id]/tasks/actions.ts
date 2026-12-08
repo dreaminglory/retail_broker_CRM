@@ -17,6 +17,8 @@ import type {
   UpdateTaskInput,
 } from '@/domain/tasks/types';
 import { getAgencySettings } from '@/domain/agencies/settings';
+import { MemberRepository } from '@/domain/members/repository';
+import type { ActiveBroker } from '@/domain/members/types';
 import { getAuthContext, toActionError, type ActionResult, type AuthContext } from '@/lib/actions';
 
 export type { ActionResult };
@@ -112,5 +114,13 @@ export async function cancelTaskAction(id: string, input: CancelTaskInput): Prom
     const task = await service.cancel(id, ctx.agencyId, input);
     revalidateTask(task);
     return { success: true, data: undefined };
+  } catch (error) { return toActionError(error); }
+}
+
+/** The agency's active members for a task's "Assigned to", loaded when + Ново → Задача opens. */
+export async function listTaskAssigneesAction(): Promise<ActionResult<ActiveBroker[]>> {
+  try {
+    const ctx = await getAuthContext();
+    return { success: true, data: await new MemberRepository(ctx.supabase).getActiveBrokers(ctx.agencyId) };
   } catch (error) { return toActionError(error); }
 }

@@ -20,6 +20,7 @@ const user = (renderedAt: string, viewings = [VIEWING]): ShellUser => ({
   viewings,
   renderedAt,
   timeZone: "Europe/Sofia",
+  theme: "light",
 });
 
 function render(node: React.ReactNode, locale: "bg" | "en" = "bg") {

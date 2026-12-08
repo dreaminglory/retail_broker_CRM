@@ -108,7 +108,7 @@ test('a broker records, edits and removes a buyer requirement', async ({ page, m
 
   // 5. The summary line on the opportunities list (searched, so other specs' deals don't page it out).
   await page.goto('/opportunities?search=Alpha%20Opp%203');
-  const row = page.getByRole('link', { name: /Alpha Opp 3/ });
+  const row = page.getByRole('main').getByRole('link', { name: /Alpha Opp 3/ });
   await expect(row).toContainText('Младост 1');
   await expect(row).toContainText(amount(newMax));
   await page.goto(REQUIREMENTS_TAB);

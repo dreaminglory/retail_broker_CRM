@@ -5,6 +5,7 @@
 import type { Area } from '@/domain/areas/types';
 import type { Listing } from '@/domain/listings/types';
 import type { Settlement } from '@/domain/settlements/types';
+import type { PropertyTab } from './list-filters';
 
 export type PropertyType = 'apartment' | 'studio' | 'maisonette' | 'house' | 'house_floor' | 'plot' | 'garage';
 
@@ -38,10 +39,29 @@ export type Property = {
   updated_at: string;
 };
 
-/** A property with its open (`active` or `reserved`) listings. */
-export type PropertyWithOpenListings = Property & {
-  open_listings: Pick<Listing, 'id' | 'offer_type' | 'price' | 'status'>[];
+/** An open listing's latest price change in the last 30 days: new minus old, so a drop is negative. */
+export type ListingPriceChange = { listing_id: string; delta: number; changed_at: string };
+
+/**
+ * What `property_list_v` adds to a property: its tab, the latest price change of each open
+ * listing (newest first; null when none) and when the newest drop was.
+ */
+export type PropertyListFields = {
+  tab: PropertyTab;
+  price_changes: ListingPriceChange[] | null;
+  last_drop_at: string | null;
 };
+
+/** A row of `property_list_v` with its open (`active` or `reserved`) listings. */
+export type PropertyWithOpenListings = Property &
+  PropertyListFields & {
+    open_listings: Pick<Listing, 'id' | 'offer_type' | 'price' | 'status'>[];
+    /** The current owners' names (`property_parties`, role owner, not ended). */
+    owner_names: string[];
+  };
+
+/** The tab counts of `/properties` and the drops since the agency-local day 6 days ago. */
+export type PropertyListCounts = Record<PropertyTab, number> & { droppedThisWeek: number };
 
 /** A property with its location names in the user's locale. */
 export type PropertyListItem = Property & {

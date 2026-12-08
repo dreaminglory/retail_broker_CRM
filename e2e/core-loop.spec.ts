@@ -50,7 +50,7 @@ test('a broker takes an inquiry through to a scheduled next action', async ({ pa
 
   // 3. Schedule the first task on the opportunity page.
   await page.goto('/opportunities');
-  await page.getByRole('link', { name: `E2E opportunity ${run}` }).click();
+  await page.getByRole('main').getByRole('link', { name: `E2E opportunity ${run}` }).click();
   await page.waitForURL(/\/opportunities\/[0-9a-f-]+$/);
   const opportunityUrl = page.url();
   await page.getByRole('button', { name: m.OpportunityTaskList.addBtn }).click();
@@ -265,7 +265,7 @@ test('a broker calls an inquiry, retries from Today and sees both calls on the d
   await expect(convertDialog).toBeHidden();
 
   await page.goto('/opportunities');
-  await page.getByRole('link', { name: `E2E call deal ${run}` }).click();
+  await page.getByRole('main').getByRole('link', { name: `E2E call deal ${run}` }).click();
   await page.waitForURL(/\/opportunities\/[0-9a-f-]+$/);
   await expect(page.getByText(m.phoneLoop.titles.followUp.replace('{name}', caller)).first()).toBeVisible();
   // The calls are on the deal's History tab (ui-bright).

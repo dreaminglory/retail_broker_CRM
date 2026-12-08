@@ -2,7 +2,12 @@
 
 import { revalidatePath } from 'next/cache';
 import { LeadSourceService } from '@/domain/lead-sources/service';
-import { createLeadSourceSchema, updateLeadSourceSchema } from '@/domain/lead-sources/validation';
+import {
+  createLeadSourceSchema,
+  reorderLeadSourcesSchema,
+  updateLeadSourceSchema,
+  type ReorderLeadSourcesInput,
+} from '@/domain/lead-sources/validation';
 import { CONFIG_ROLES, getAuthContext, requireRole, toActionError, type ActionResult } from '@/lib/actions';
 
 export type { ActionResult };
@@ -71,6 +76,23 @@ export async function deactivateLeadSourceAction(id: string): Promise<ActionResu
     const service = new LeadSourceService(supabase);
     await service.deactivate(id, agencyId);
     revalidatePath('/settings/lead-sources');
+    return { success: true, data: undefined };
+  } catch (error) { return toActionError(error); }
+}
+
+/** FR-SRC-03: saves the whole order at once (the active sources' ids, in order); plain data, not FormData. */
+export async function reorderLeadSourcesAction(ids: ReorderLeadSourcesInput['ids']): Promise<ActionResult> {
+  try {
+    const ctx = await getAuthContext();
+    requireRole(ctx, CONFIG_ROLES);
+    const parsed = reorderLeadSourcesSchema.safeParse({ ids });
+    if (!parsed.success) return toActionError(parsed.error);
+
+    await new LeadSourceService(ctx.supabase).reorder(parsed.data);
+
+    revalidatePath('/settings/lead-sources');
+    revalidatePath('/inquiries');
+    revalidatePath('/opportunities');
     return { success: true, data: undefined };
   } catch (error) { return toActionError(error); }
 }

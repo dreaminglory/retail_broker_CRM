@@ -6,7 +6,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LeadSourceRepository } from './repository';
 import type { LeadSource, CreateLeadSourceInput, UpdateLeadSourceInput } from './types';
-import { createLeadSourceSchema, updateLeadSourceSchema } from './validation';
+import {
+  createLeadSourceSchema,
+  reorderLeadSourcesSchema,
+  updateLeadSourceSchema,
+  type ReorderLeadSourcesInput,
+} from './validation';
 
 export class LeadSourceService {
   private readonly repo: LeadSourceRepository;
@@ -44,6 +49,15 @@ export class LeadSourceService {
   ): Promise<LeadSource> {
     const parsed = updateLeadSourceSchema.parse(input);
     return this.repo.update(id, agencyId, parsed as UpdateLeadSourceInput);
+  }
+
+  /**
+   * Saves a new order (FR-SRC-03) in one statement. An unknown or foreign id refuses the whole
+   * reorder, in the database (`reorder_lead_sources`), so nothing is half saved.
+   */
+  async reorder(input: ReorderLeadSourcesInput): Promise<void> {
+    const { ids } = reorderLeadSourcesSchema.parse(input);
+    await this.repo.reorder(ids);
   }
 
   /**

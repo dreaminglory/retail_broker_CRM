@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Sofia_Sans, Sofia_Sans_Semi_Condensed } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
+import { cookies } from "next/headers";
+import { parseTheme, THEME_COOKIE, THEME_SCRIPT } from "@/lib/theme";
 
 const sofiaSans = Sofia_Sans({
   variable: "--font-sofia-sans",
@@ -28,16 +30,25 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const locale = await getLocale();
   const messages = await getMessages();
   const t = await getTranslations("ui");
+  // AD-079: the cookie goes on <html> as data-theme; the <head> script turns it into the `dark`
+  // class before paint. `dark` stays out of className so a re-render never removes it.
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 
   return (
     <html
       lang={locale}
       className={`${sofiaSans.variable} ${sofiaSansCondensed.variable} h-full antialiased`}
+      data-theme={theme}
+      // The script adds `dark` before hydration.
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <NextIntlClientProvider messages={messages}>
           {children}
-          <Toaster position="bottom-right" containerAriaLabel={t("notifications")} />
+          <Toaster position="bottom-right" containerAriaLabel={t("notifications")} theme={theme} />
         </NextIntlClientProvider>
       </body>
     </html>

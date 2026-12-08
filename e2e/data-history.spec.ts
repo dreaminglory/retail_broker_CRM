@@ -78,7 +78,7 @@ test('a contact edit and a removed phone show on the contact timeline (AC-1, AC-
   await page.reload();
   await page.getByRole('tab', { name: m.ContactDetailPage.activityHistory }).click();
   await expect(page.getByText(m.Timeline.events.contactDetailsChanged).first()).toBeVisible();
-  await expect(page.getByText(lastName).first()).toBeVisible();
+  await expect(page.getByRole('main').getByText(lastName).first()).toBeVisible();
   await expect(page.getByText(m.Timeline.events.contactMethodRemoved).first()).toBeVisible();
   // The removed number stays readable on the timeline, formatted.
   await expect(page.getByText('+359 88 765 4321')).toBeVisible();
@@ -195,7 +195,7 @@ test('a manager changes the owner of two deals at once, with no email (AC-12)', 
 test('a broker sees no bulk selection on the deal list (rule 15)', async ({ page, signInAs }) => {
   await signInAs('broker@alpha.bg');
   await page.goto('/opportunities');
-  await expect(page.locator('a[href^="/opportunities/"]').first()).toBeVisible();
+  await expect(page.getByRole('main').locator('a[href^="/opportunities/"]').first()).toBeVisible();
   await expect(page.getByTestId('select-deal')).toHaveCount(0);
   await expect(page.getByTestId('select-all-deals')).toHaveCount(0);
 });
