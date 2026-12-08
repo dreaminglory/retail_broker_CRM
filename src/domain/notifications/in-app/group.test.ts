@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupNotifications } from './group';
+import { groupNotifications, groupSpan } from './group';
 import type { NotificationRow } from './types';
 
 const MANAGER = 'm';
@@ -56,5 +56,21 @@ describe('groupNotifications', () => {
   it('never groups rows without an actor', () => {
     const rows = [row('1', { actor_id: null }), row('2', { actor_id: null })];
     expect(groupNotifications(rows)).toHaveLength(2);
+  });
+});
+
+describe('groupSpan', () => {
+  it('is null for a single row', () => {
+    expect(groupSpan([row('1')], false)).toBeNull();
+  });
+
+  it('runs from the oldest to the newest row read', () => {
+    const span = groupSpan([row('1', { created_at: at(30) }), row('2', { created_at: at(5) })], false);
+    expect(span).toEqual({ kind: 'deal_assigned', actorId: MANAGER, from: at(5), to: at(30) });
+  });
+
+  it('reaches back the whole grouping minute when the read limit cut the group off', () => {
+    const span = groupSpan([row('1', { created_at: at(59) }), row('2', { created_at: at(50) })], true);
+    expect(span).toEqual({ kind: 'deal_assigned', actorId: MANAGER, from: at(-1), to: at(59) });
   });
 });

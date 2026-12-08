@@ -1,7 +1,9 @@
 /**
  * The theme cookie (AD-079): `light` | `dark` | `system`, default `light`, per browser like
- * `NEXT_LOCALE`. The root layout puts `dark` on `<html>` for `dark`; for `system` the inline
- * script below resolves `prefers-color-scheme` before paint and follows later OS changes.
+ * `NEXT_LOCALE`. The root layout renders the cookie as `data-theme` on `<html>`; the `dark` class
+ * is never in React's `className` (a server re-render would wipe a class the browser added for
+ * `system`). The inline script below sets it before the first paint and follows OS changes, and
+ * the toggle sets it on click.
  */
 export const THEMES = ['light', 'dark', 'system'] as const;
 export type Theme = (typeof THEMES)[number];
@@ -17,13 +19,14 @@ export function nextTheme(theme: Theme): Theme {
   return THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
 }
 
-/** The class the server renders on `<html>`. */
-export function themeClass(theme: Theme): string {
-  return theme === 'dark' ? 'dark' : '';
+/** Whether `<html>` gets `dark`: always for `dark`, for `system` when the OS prefers dark. */
+export function isDarkTheme(theme: Theme, prefersDark: boolean): boolean {
+  return theme === 'dark' || (theme === 'system' && prefersDark);
 }
 
 /**
- * Inline in `<head>` when the cookie is `system`: sets `dark` before the first paint and keeps
- * following the OS. Static text, no user input.
+ * Inline in `<head>` on every load: puts `dark` on `<html>` from its `data-theme` before the
+ * first paint (the same rule as `isDarkTheme`) and keeps following the OS. Static text, no user
+ * input.
  */
-export const SYSTEM_THEME_SCRIPT = `(function(){try{var m=window.matchMedia('(prefers-color-scheme: dark)');var a=function(){if(document.cookie.indexOf('theme=system')===-1)return;document.documentElement.classList.toggle('dark',m.matches)};a();m.addEventListener('change',a)}catch(e){}})();`;
+export const THEME_SCRIPT = `(function(){try{var d=document.documentElement,m=window.matchMedia('(prefers-color-scheme: dark)');var a=function(){var t=d.dataset.theme;d.classList.toggle('dark',t==='dark'||(t==='system'&&m.matches))};a();m.addEventListener('change',a)}catch(e){}})();`;

@@ -10,7 +10,7 @@ vi.mock('next-intl/server', () => ({
   getTranslations: async () => Object.assign((key: string) => key, { has: () => true }),
 }));
 
-const { markNotificationsReadAction, listNotificationsAction } = await import('./actions');
+const { markNotificationsReadAction, markNotificationGroupReadAction, listNotificationsAction } = await import('./actions');
 
 describe('notification actions (FR-NTF-05)', () => {
   beforeEach(() => {
@@ -27,6 +27,19 @@ describe('notification actions (FR-NTF-05)', () => {
     const ids = Array.from({ length: 201 }, () => crypto.randomUUID());
     const result = await markNotificationsReadAction(ids);
     expect(result.success).toBe(false);
+    expect(fake.touchedTables).not.toContain('notifications');
+  });
+
+  it('refuses a group span with a bad kind, actor or reversed times before touching the database', async () => {
+    const span = { kind: 'deal_assigned', actorId: crypto.randomUUID(), from: '2026-12-08T10:00:00Z', to: '2026-12-08T10:01:00Z' };
+    for (const bad of [
+      { ...span, kind: 'contact_assigned' },
+      { ...span, actorId: 'nobody' },
+      { ...span, from: span.to, to: span.from },
+      { ...span, from: 'yesterday' },
+    ]) {
+      expect((await markNotificationGroupReadAction(bad)).success).toBe(false);
+    }
     expect(fake.touchedTables).not.toContain('notifications');
   });
 

@@ -12,7 +12,3 @@ export const updateNotificationPrefSchema = z.object({
 export function isKindOn(prefs: NotificationPrefs | null | undefined, kind: NotificationKind): boolean {
   return prefs?.[kind] !== false;
 }
-
-export function withPref(prefs: NotificationPrefs | null | undefined, kind: NotificationKind, enabled: boolean): NotificationPrefs {
-  return { ...(prefs ?? {}), [kind]: enabled };
-}

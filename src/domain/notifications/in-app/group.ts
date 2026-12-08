@@ -1,6 +1,6 @@
-import type { NotificationRow } from './types';
+import type { BellGroupSpan, NotificationRow } from './types';
 
-const GROUP_WINDOW_MS = 60_000;
+export const GROUP_WINDOW_MS = 60_000;
 
 /**
  * Spec rule 14: consecutive rows (newest first) of the same kind from the same actor within one
@@ -22,4 +22,21 @@ export function groupNotifications(rows: readonly NotificationRow[]): Notificati
     else groups.push([row]);
   }
   return groups;
+}
+
+/**
+ * The span a grouped line stands for (null for a single row or a row with no actor). A group cut
+ * off by the read limit (`truncated`) may have more rows in the database, so its span reaches
+ * back the whole grouping minute from its newest row; otherwise it ends at its oldest row read.
+ */
+export function groupSpan(group: readonly NotificationRow[], truncated: boolean): BellGroupSpan | null {
+  const head = group[0];
+  const tail = group.at(-1);
+  if (group.length < 2 || !head || !tail || head.actor_id === null) return null;
+  return {
+    kind: head.kind,
+    actorId: head.actor_id,
+    from: truncated ? new Date(Date.parse(head.created_at) - GROUP_WINDOW_MS).toISOString() : tail.created_at,
+    to: head.created_at,
+  };
 }

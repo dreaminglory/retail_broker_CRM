@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
+import { adminClient, createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
+import { BELL_ROWS_READ } from './types';
 import { PropertyService } from '@/domain/properties/service';
 import { SettlementService } from '@/domain/settlements/service';
 import { NotificationService } from './service';
@@ -18,7 +19,12 @@ describeServices('NotificationService against the local stack (FR-NTF-04, FR-NTF
     [{ id: settlementId }] = await new SettlementService(owner.db).search('София', 'bg');
   });
 
-  afterAll(() => cleanup.run());
+  const bulkIds: string[] = [];
+
+  afterAll(async () => {
+    if (bulkIds.length > 0) await adminClient().from('notifications').delete().in('id', bulkIds);
+    await cleanup.run();
+  });
 
   async function giveProperty() {
     const property = await new PropertyService(owner.db).create(owner.agencyId, owner.userId, {
@@ -57,6 +63,45 @@ describeServices('NotificationService against the local stack (FR-NTF-04, FR-NTF
 
     await service.markRead(broker.userId, broker.agencyId, line.ids);
     expect(await service.unreadCount(broker.userId, broker.agencyId)).toBe(before);
+  });
+
+  it('counts and clears a handover larger than the rows the bell reads', async () => {
+    const service = new NotificationService(broker.db);
+    const before = await service.unreadCount(broker.userId, broker.agencyId);
+    const property = await giveProperty();
+    // An hour ahead, so these are the newest rows whatever other suites wrote.
+    const start = Date.now() + 3_600_000;
+    const size = BELL_ROWS_READ + 30;
+    const { data, error } = await adminClient()
+      .from('notifications')
+      .insert(
+        Array.from({ length: size }, (_, i) => ({
+          agency_id: broker.agencyId,
+          user_id: broker.userId,
+          kind: 'property_assigned',
+          entity_type: 'property',
+          entity_id: property.id,
+          actor_id: owner.userId,
+          created_at: new Date(start + i * 100).toISOString(),
+        })),
+      )
+      .select('id');
+    expect(error).toBeNull();
+    bulkIds.push(...(data ?? []).map((row) => row.id as string));
+
+    try {
+      const [line] = await service.listForUser(broker.userId, broker.agencyId);
+      expect(line).toMatchObject({ kind: 'property_assigned', title: null, count: size });
+      expect(line.group).not.toBeNull();
+
+      await service.markGroupRead(broker.userId, broker.agencyId, line.group!);
+      // The trigger's row for giveProperty is older than the inserted span and stays unread.
+      expect(await service.unreadCount(broker.userId, broker.agencyId)).toBe(before + 1);
+    } finally {
+      // Future-dated rows would fill the next tests' 100 rows read.
+      await adminClient().from('notifications').delete().in('id', bulkIds);
+      bulkIds.length = 0;
+    }
   });
 
   it('skips a row whose record was deleted and stops counting it', async () => {

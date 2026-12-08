@@ -25,10 +25,24 @@ export type NotificationTarget = {
   href: string;
 };
 
+/**
+ * The rows a grouped line stands for: one actor, one kind, created in [from, to]. A handover can
+ * write more rows than the bell reads, so a group is counted and marked read by this span in SQL,
+ * never by the ids read.
+ */
+export type BellGroupSpan = {
+  kind: NotificationKind;
+  actorId: string;
+  from: string;
+  to: string;
+};
+
 /** One line of the bell: a single row, or rows of one kind by one actor within a minute. */
 export type BellItem = {
-  /** Every row the line stands for; reading the line marks them all. */
+  /** The rows read for the line (a single row: its id; reading it marks it). */
   ids: string[];
+  /** The span of a grouped line, read by `markGroupRead`; null for a single row. */
+  group: BellGroupSpan | null;
   kind: NotificationKind;
   actorName: string | null;
   /** The newest row's time. */
@@ -37,6 +51,7 @@ export type BellItem = {
   /** The record for a single row; null for a group, which links to `href` (the filtered list). */
   title: string | null;
   href: string;
+  /** For a group, every row in its span, also those past the rows read. */
   count: number;
 };
 

@@ -61,14 +61,19 @@ describe('updateNotificationPrefAction (FR-NTF-06)', () => {
     });
   });
 
-  it("turns one kind off on the signed-in user's own profile, keeping the others", async () => {
+  it("turns one kind off in one statement, without reading or rewriting the user's other kinds", async () => {
     const result = await updateNotificationPrefAction('task_assigned', false);
 
     expect(result).toEqual({ success: true, data: undefined });
-    expect(fake.writes).toEqual([
-      { table: 'profiles', op: 'update', values: { notification_prefs: { deal_assigned: false, task_assigned: false } } },
-    ]);
-    expect(fake.filters.every((filter) => filter.column === 'id' && filter.value === 'user-me')).toBe(true);
+    expect(fake.rpcCalls).toEqual([{ fn: 'set_notification_pref', args: { p_kind: 'task_assigned', p_enabled: false } }]);
+    expect(fake.touchedTables).not.toContain('profiles');
+    expect(fake.writes).toEqual([]);
+  });
+
+  it('shows a save error when the database refuses', async () => {
+    fake = createFakeSupabase({ role: 'broker', userId: 'user-me', rpcErrors: { set_notification_pref: { message: 'boom' } } });
+    const result = await updateNotificationPrefAction('task_assigned', false);
+    expect(result).toEqual({ success: false, error: 'errors.saveFailed' });
   });
 
   it('refuses an unknown kind without touching profiles', async () => {

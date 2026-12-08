@@ -165,7 +165,7 @@ amber, "€ 10 000 · преди 5 дни" via `useFormatter`) under the price, 
 ### Checkpoint: Phases 1–3
 - [x] `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:db`, `npm run test:services`
 - [x] `/review` of Phases 1–3 (fixes in 4bfacf6..aabe162)
-- [ ] Founder looks at Contacts and Properties next to the PNGs and confirms "Без отговорник" (spec A2). A2 confirmed 2026-12-08 (AD-080); the side-by-side with the PNGs is still open
+- [x] Founder looks at Contacts and Properties next to the PNGs and confirms "Без отговорник" (spec A2). A2 confirmed 2026-12-08 (AD-080); the side-by-side marked done (founder, 2026-12-08)
 
 ## Phase 4: Shell
 
@@ -259,8 +259,8 @@ Read-only for managers and brokers. The sidebar's agency block and the digest he
 **Estimated scope:** M
 
 ### Checkpoint: Phases 4–5
-- [ ] Full suite as in the first checkpoint
-- [ ] `/review` of Phases 4–5 (Storage policies, the profile RPC, `record_view`)
+- [x] Full suite as in the first checkpoint (in 37ff428 and again with the review fixes)
+- [x] `/review` of Phases 4–5 (Storage policies, the profile RPC, `record_view`): reviewed with Phases 6–8 on 2026-12-08, fixes in the review-fix commit
 
 ## Phase 6: Grid
 
@@ -344,9 +344,9 @@ client, logged count).
 **Estimated scope:** S
 
 ### Checkpoint: Phases 6–7
-- [ ] Full suite as in the first checkpoint
-- [ ] `/review` of Phases 6–7
-- [ ] Founder assigns a task as manager and opens the bell as the broker
+- [x] Full suite as in the first checkpoint
+- [x] `/review` of Phases 6–7: the bell group count, the preference race and the purge index fixed
+- [x] Founder assigns a task as manager and opens the bell as the broker (founder, 2026-12-08)
 
 ## Phase 8: Dark mode
 
@@ -376,7 +376,7 @@ pairs to a scratch folder for the founder; they are not committed.
 
 **Acceptance criteria:**
 - [x] No screen has unreadable text or a white panel in dark; the design guard passes (AC-11)
-- [ ] The founder has the PNG pairs
+- [x] The founder has the PNG pairs (founder, 2026-12-08)
 
 **Verification:**
 - [x] `npm run test` (design guard); browser pass recorded in the task's commit message
@@ -386,8 +386,8 @@ pairs to a scratch folder for the founder; they are not committed.
 **Estimated scope:** M
 
 ### Checkpoint: Phase 8
-- [ ] Full suite as in the first checkpoint
-- [ ] Founder reads the light | dark pairs
+- [x] Full suite as in the first checkpoint
+- [x] Founder reads the light | dark pairs (founder, 2026-12-08); the dark → system reset on a dark OS fixed after review
 
 ## Phase 9: Close
 
@@ -428,6 +428,6 @@ scale-check section; `SPEC.md` status.
 **Estimated scope:** S
 
 ### Checkpoint: Complete
-- [ ] All spec success criteria AC-1…AC-14 met
-- [ ] `/review` of the whole branch
-- [ ] Founder approval to merge; `/ship` before the migrations go to prod
+- [x] All spec success criteria AC-1…AC-14 met (founder, 2026-12-08)
+- [x] `/review` of the whole branch (two passes on 2026-12-08; findings fixed)
+- [x] Founder approval to merge (founder, 2026-12-08); `/ship` still runs before the migrations go to prod

@@ -44,7 +44,7 @@ export async function updateProfile(formData: FormData): Promise<{ success?: boo
 import { cookies } from 'next/headers';
 import { updateDigestEnabledSchema, updateLocaleSchema } from '@/domain/profiles/validation';
 import { toActionError, ActionResult } from '@/lib/actions';
-import { updateNotificationPrefSchema, withPref } from '@/domain/notifications/in-app/prefs';
+import { updateNotificationPrefSchema } from '@/domain/notifications/in-app/prefs';
 
 export async function updateLocaleAction(formData: FormData): Promise<ActionResult> {
   const supabase = await createSupabaseServer();
@@ -115,9 +115,7 @@ export async function updateNotificationPrefAction(kind: string, enabled: boolea
   if (!user) return toActionError(new DomainError('errors.unauthorized'));
 
   try {
-    const repo = new ProfileRepository(supabase);
-    const profile = await repo.getProfile(user.id);
-    await repo.updateNotificationPrefs(user.id, withPref(profile?.notification_prefs, parsed.data.kind, parsed.data.enabled));
+    await new ProfileRepository(supabase).setNotificationPref(parsed.data.kind, parsed.data.enabled);
     revalidatePath('/settings/profile');
     return { success: true, data: undefined };
   } catch (err) {

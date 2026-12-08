@@ -3183,6 +3183,7 @@
     "empty": "You have no new notifications",
     "loading": "Loading…",
     "loadFailed": "Notifications didn't load.",
+    "markFailed": "The notifications were not marked as read.",
     "unread": "Unread",
     "someone": "A colleague",
     "unknownCaller": "an unknown caller",

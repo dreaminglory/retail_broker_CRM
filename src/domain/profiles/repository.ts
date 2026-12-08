@@ -1,5 +1,6 @@
 import { DomainError } from '@/lib/errors';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { NotificationKind } from '@/domain/notifications/in-app/types';
 import type { Profile, UpdateProfileInput } from './types';
 
 /**
@@ -101,12 +102,17 @@ export class ProfileRepository {
   }
 
   /**
-   * Sets the user's in-app notification preferences (the whole object; the caller merges). RLS
-   * lets only the profile owner do this; the CHECK refuses unknown keys.
+   * Turns one in-app notification kind on or off for the signed-in user, in one statement
+   * (`set_notification_pref`), so two quick toggles can't overwrite each other.
    */
-  async updateNotificationPrefs(userId: string, prefs: Profile['notification_prefs']): Promise<void> {
-    const { error } = await this.db.from('profiles').update({ notification_prefs: prefs }).eq('id', userId).select('id').single();
-    if (error) throw new DomainError('errors.saveFailed', `Failed to update notification settings: ${error.message}`);
+  async setNotificationPref(kind: NotificationKind, enabled: boolean): Promise<void> {
+    const { error } = await this.db.rpc('set_notification_pref', { p_kind: kind, p_enabled: enabled });
+    if (error) {
+      throw new DomainError(
+        error.message.startsWith('errors.') || error.message.startsWith('validation.') ? error.message : 'errors.saveFailed',
+        `Failed to update notification settings: ${error.message}`,
+      );
+    }
   }
 
   /**

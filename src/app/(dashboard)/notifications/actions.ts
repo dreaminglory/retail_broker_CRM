@@ -2,7 +2,7 @@
 
 import { NotificationService } from '@/domain/notifications/in-app/service';
 import type { BellItem } from '@/domain/notifications/in-app/types';
-import { markReadSchema } from '@/domain/notifications/in-app/validation';
+import { markGroupReadSchema, markReadSchema } from '@/domain/notifications/in-app/validation';
 import { getAuthContext, toActionError, type ActionResult } from '@/lib/actions';
 
 type Bell = { items: BellItem[]; unread: number };
@@ -34,7 +34,24 @@ export async function markNotificationsReadAction(ids: string[]): Promise<Action
   }
 }
 
-/** Маркирай всички като прочетени. */
+/**
+ * Marks a grouped line read by its span (kind, actor, time), so rows past the ones the bell read
+ * are cleared too. RLS and the user filter keep it to the caller's own rows.
+ */
+export async function markNotificationGroupReadAction(span: unknown): Promise<ActionResult<number>> {
+  try {
+    const parsed = markGroupReadSchema.safeParse(span);
+    if (!parsed.success) return toActionError(parsed.error);
+    const ctx = await getAuthContext();
+    const service = new NotificationService(ctx.supabase);
+    await service.markGroupRead(ctx.userId, ctx.agencyId, parsed.data);
+    return { success: true, data: await service.unreadCount(ctx.userId, ctx.agencyId) };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+/** Marks every unread row of the caller read ("Маркирай всички като прочетени"). */
 export async function markAllNotificationsReadAction(): Promise<ActionResult<number>> {
   try {
     const ctx = await getAuthContext();

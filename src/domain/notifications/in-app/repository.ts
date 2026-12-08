@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/errors';
-import type { NotificationEntityType, NotificationRow, NotificationTarget } from './types';
+import type { BellGroupSpan, NotificationEntityType, NotificationRow, NotificationTarget } from './types';
 
 type Targets = Map<string, NotificationTarget>;
 
@@ -43,6 +43,36 @@ export class NotificationRepository {
     if (ids) query = query.in('id', ids);
     const { error } = await query;
     if (error) throw new DomainError('errors.saveFailed', `Failed to mark notifications read: ${error.message}`);
+  }
+
+  /** Every row of a grouped line's span, read or not (the line's count). */
+  async countSpan(userId: string, agencyId: string, span: BellGroupSpan): Promise<number> {
+    const { count, error } = await this.db
+      .from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('agency_id', agencyId)
+      .eq('kind', span.kind)
+      .eq('actor_id', span.actorId)
+      .gte('created_at', span.from)
+      .lte('created_at', span.to);
+    if (error) throw new DomainError('errors.loadFailed', `Failed to count a notification group: ${error.message}`);
+    return count ?? 0;
+  }
+
+  /** Sets `read_at` on the caller's unread rows in a grouped line's span. */
+  async markSpanRead(userId: string, agencyId: string, span: BellGroupSpan): Promise<void> {
+    const { error } = await this.db
+      .from('notifications')
+      .update({ read_at: new Date().toISOString() })
+      .eq('user_id', userId)
+      .eq('agency_id', agencyId)
+      .eq('kind', span.kind)
+      .eq('actor_id', span.actorId)
+      .gte('created_at', span.from)
+      .lte('created_at', span.to)
+      .is('read_at', null);
+    if (error) throw new DomainError('errors.saveFailed', `Failed to mark a notification group read: ${error.message}`);
   }
 
   async actorNames(ids: string[]): Promise<Map<string, string>> {

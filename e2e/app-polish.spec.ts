@@ -4,7 +4,8 @@ import { test, expect, formatMessage, pickDateTime, type Messages } from './fixt
 // app-polish AC-13: the module's screens end to end, in each project's locale and viewport.
 
 const ALPHA_OPP_1 = '/opportunities/11111111-6666-6666-6666-666666666661'; // seeded "Alpha Opp 1", owned by broker@
-const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768;
+const BETA_OPP_1 = '/opportunities/22222222-6666-6666-6666-666666666661'; // seeded, in the Beta agency
+const isMobile =(page: Page) => (page.viewportSize()?.width ?? 1280) < 768;
 
 /** On a phone the sidebar lives in the menu sheet. */
 async function openSidebar(page: Page, m: Messages) {
@@ -63,32 +64,45 @@ test('+ Ново creates a contact, and an opened deal shows in Последно
   await expect(recent.getByRole('link', { name: /Alpha Opp 1/ }).first()).toBeVisible();
 });
 
-test('a manager assigns a task to the broker, who sees it in the bell and opens it', async ({ page, m, signInAs }, testInfo) => {
-  const title = `E2E bell ${testInfo.project.name} ${Date.now()}`;
+/**
+ * Who assigns to whom, per project. The bell groups one actor's assignments of one kind within a
+ * minute (rule 14), so projects running in parallel each need their own recipient or their tasks
+ * become one grouped line. broker2@alpha is left out: its open work is counted elsewhere.
+ */
+const BELL_PAIRS: Record<string, { actor: string; deal: string; recipient: string; recipientName: string }> = {
+  'bg-desktop': { actor: 'manager@alpha.bg', deal: ALPHA_OPP_1, recipient: 'broker@alpha.bg', recipientName: 'Charlie AlphaBroker' },
+  'bg-mobile': { actor: 'manager@alpha.bg', deal: ALPHA_OPP_1, recipient: 'owner@alpha.bg', recipientName: 'Alice AlphaOwner' },
+  'en-desktop': { actor: 'manager@beta.bg', deal: BETA_OPP_1, recipient: 'broker@beta.bg', recipientName: 'Fiona BetaBroker' },
+  'en-mobile': { actor: 'manager@beta.bg', deal: BETA_OPP_1, recipient: 'broker2@beta.bg', recipientName: 'Hristo BetaBroker2' },
+};
 
-  await signInAs('manager@alpha.bg');
-  await page.goto(ALPHA_OPP_1);
+test('a manager assigns a task, and the assignee sees it in the bell and opens it', async ({ page, m, signInAs }, testInfo) => {
+  const title = `E2E bell ${testInfo.project.name} ${Date.now()}`;
+  const pair = BELL_PAIRS[testInfo.project.name];
+
+  await signInAs(pair.actor);
+  await page.goto(pair.deal);
   await page.getByRole('button', { name: m.OpportunityTaskList.addBtn }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(m.OpportunityTaskList.taskTitleLabel).fill(title);
   await pickDateTime(page, m, dialog.getByLabel(m.OpportunityTaskList.dueAtLabel), 2, 10);
   await dialog.getByLabel(m.OpportunityTaskList.assignedToLabel).click();
-  await page.getByRole('option', { name: 'Charlie AlphaBroker', exact: true }).click(); // seeded broker@alpha.bg
+  await page.getByRole('option', { name: pair.recipientName, exact: true }).click();
   await dialog.getByRole('button', { name: m.OpportunityTaskList.submitAdd }).click();
   await expect(dialog).toBeHidden();
 
   await page.context().clearCookies();
-  await signInAs('broker@alpha.bg');
+  await signInAs(pair.recipient);
   await page.goto('/today');
   const bell = page.getByRole('button', { name: new RegExp(`^${m.Notifications.open}`) });
-  // The seed leaves the broker other unread rows, so the count is at least this one.
+  // The seed may leave the assignee other unread rows, so the count is at least this one.
   await expect(bell).not.toHaveAccessibleName(m.Notifications.open);
   await bell.click();
   const row = page.getByRole('link', { name: new RegExp(title) });
   await expect(row).toBeVisible();
   await expect(row).toContainText(m.Notifications.unread);
   await row.click();
-  await page.waitForURL(/\/opportunities\/11111111-6666-6666-6666-666666666661/);
+  await page.waitForURL((url) => url.pathname === pair.deal);
   // Read: opening the bell again shows the row without the unread marker.
   await page.getByRole('button', { name: new RegExp(`^${m.Notifications.open}`) }).click();
   await expect(page.getByRole('link', { name: new RegExp(title) })).not.toContainText(m.Notifications.unread);
@@ -128,4 +142,24 @@ test('dark mode survives a reload', async ({ page, m, signInAs, appLocale }) => 
   await expect.poll(async () => (await page.context().cookies()).find((c) => c.name === 'theme')?.value).toBe('dark');
   await page.reload();
   await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+});
+
+// The server re-render after the theme action must not drop the `dark` the browser set for system.
+test('system on a dark OS stays dark after switching from dark', async ({ page, m, signInAs, appLocale }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await signInAs('broker@alpha.bg');
+  await page.context().addCookies([{ name: 'theme', value: 'dark', url: page.url() }]);
+  await page.goto('/today');
+  await openSidebar(page, m);
+  const label = formatMessage(appLocale, m.theme.switch, { current: m.theme.dark, next: m.theme.system });
+  await page.getByRole('button', { name: label }).click();
+  // Enabled again once the action and its re-render have landed.
+  const after = formatMessage(appLocale, m.theme.switch, { current: m.theme.system, next: m.theme.light });
+  await expect(page.getByRole('button', { name: after })).toBeEnabled();
+  await expect.poll(async () => (await page.context().cookies()).find((c) => c.name === 'theme')?.value).toBe('system');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  // The OS turning light is followed without a reload.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
 });

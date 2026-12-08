@@ -7,8 +7,8 @@
 /*
  * Bright theme (AD-066). The raw tokens are `--bright-*`, copied from
  * docs/design/tokens.json; the shadcn variables below point at them, so the
- * primitives inherit Bright without knowing it. `.dark` is defined but never
- * switched on (spec ui-bright: light only).
+ * primitives inherit Bright without knowing it. `.dark` on <html> switches on
+ * the dark set below (AD-079: the theme cookie, applied by the root layout's script).
  */
 :root {
   --bright-bg: #ffffff;

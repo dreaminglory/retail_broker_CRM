@@ -846,7 +846,12 @@ the mandate (non-goal).
   exists, and the recipient's `profiles.notification_prefs` doesn't turn the kind off (a missing
   key means on). Bulk changes and the handover write one row per record; the bell groups them.
 - The text is built at read time from i18n keys and the entity's current title (RPCs don't see
-  the locale); a row whose entity is gone is skipped on read.
+  the locale); a row whose entity is gone is skipped on read and marked read. "Gone" means the
+  caller's RLS can't see it, so a record that is only hidden is marked read for good too: fine
+  while every member sees the whole agency, to revisit if visibility is ever narrowed.
+- A grouped line is counted and marked read by its span (actor, kind, time range) in SQL, not by
+  the ids the bell read, so a handover larger than the 100 rows read is counted and cleared in
+  full. Preferences change one key per statement (`set_notification_pref`).
 - Members read and set `read_at` on their own rows only; no insert or delete. Read rows older than
   90 days are deleted by the daily-digest cron (AD-042).
 - **Rules out:** email, push and Realtime for these events (the inquiry-assigned email of
@@ -896,8 +901,12 @@ and nothing else on the row may move.
 ### AD-079: Theme in a cookie
 **Accepted** (`spec/app-polish.md`, approved 2026-12-07).
 - Cookie `theme` = `light` | `dark` | `system`, default `light`, one year, `SameSite=Lax`. The
-  root layout reads it and sets `class="dark"` on `<html>`; for `system` a small inline script in
-  `<head>` resolves `prefers-color-scheme` before paint. Per browser, like `NEXT_LOCALE`.
+  root layout reads it and renders it as `data-theme` on `<html>`; a small inline script in
+  `<head>` turns that into the `dark` class before paint (for `system`, from
+  `prefers-color-scheme`) and follows OS changes. Per browser, like `NEXT_LOCALE`.
+- `dark` is never in React's `className` on `<html>`: a server re-render (the theme action
+  revalidates the layout) would rewrite the class and drop the `dark` the browser set for
+  `system` (found in review 2026-12-08). The toggle sets the class itself on click.
 - The dark tokens already in `globals.css` are used as they are; screens use tokens only.
 - **Rules out:** a per-user stored theme (a column and a read on every request) and a client-only
   theme provider (flash of the wrong theme on load).

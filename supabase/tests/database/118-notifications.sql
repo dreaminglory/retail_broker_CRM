@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(24);
+SELECT plan(32);
 
 -- app-polish FR-NTF-04..06, AD-076: notifications, notify_assignment() and the preferences.
 -- Ids: 118 + kind + n. Agency a: broker 1, manager 2, broker 4 (task_assigned off),
@@ -141,6 +141,24 @@ SELECT is((SELECT count(*)::int FROM notifications), 0, 'Beta sees no Alpha noti
 SELECT tests.clear_auth();
 SET LOCAL role anon;
 SELECT throws_ok($$ SELECT count(*) FROM notifications $$, '42501', NULL, 'anon cannot read notifications');
+RESET role;
+
+-- set_notification_pref: one key, own row only, in one statement (review fix, FR-NTF-06).
+SELECT tests.authenticate_as('00000000-0000-0000-0000-118000000004');
+SELECT lives_ok($$ SELECT set_notification_pref('deal_assigned', false) $$, 'a member turns one kind off');
+SELECT is((SELECT notification_prefs FROM profiles WHERE id = '00000000-0000-0000-0000-118000000004'),
+  '{"task_assigned": false, "deal_assigned": false}'::jsonb, 'the other kinds are kept');
+SELECT lives_ok($$ SELECT set_notification_pref('task_assigned', true) $$, 'and another back on');
+SELECT is((SELECT notification_prefs FROM profiles WHERE id = '00000000-0000-0000-0000-118000000004'),
+  '{"task_assigned": true, "deal_assigned": false}'::jsonb, 'only that key changed');
+SELECT throws_ok($$ SELECT set_notification_pref('mentions', true) $$, '22023', 'validation.failed', 'an unknown kind is refused');
+RESET role;
+SELECT is((SELECT notification_prefs FROM profiles WHERE id = '00000000-0000-0000-0000-118000000001'),
+  '{}'::jsonb, 'another member''s prefs are untouched');
+SELECT has_index('public', 'notifications', 'idx_notifications_read_created', 'the purge has an index on created_at for read rows');
+SELECT tests.clear_auth();
+SET LOCAL role anon;
+SELECT throws_ok($$ SELECT set_notification_pref('deal_assigned', false) $$, '42501', NULL, 'anon cannot call set_notification_pref');
 RESET role;
 
 SELECT * FROM finish();

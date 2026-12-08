@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import {
   listNotificationsAction,
   markAllNotificationsReadAction,
+  markNotificationGroupReadAction,
   markNotificationsReadAction,
 } from "@/app/(dashboard)/notifications/actions";
 import type { BellItem } from "@/domain/notifications/in-app/types";
@@ -61,8 +62,9 @@ export function NotificationBell({ unread }: { unread: number }) {
     setOpen(false);
     if (!item.unread) return;
     setItems((current) => current?.map((candidate) => (candidate === item ? { ...candidate, unread: false } : candidate)) ?? null);
-    setCount((current) => Math.max(0, current - item.ids.length));
-    void markNotificationsReadAction(item.ids).then((result) => {
+    setCount((current) => Math.max(0, current - (item.group ? item.count : item.ids.length)));
+    const marked = item.group ? markNotificationGroupReadAction(item.group) : markNotificationsReadAction(item.ids);
+    void marked.then((result) => {
       if (result.success) setCount(result.data);
     });
   }
@@ -71,7 +73,7 @@ export function NotificationBell({ unread }: { unread: number }) {
     startTransition(async () => {
       const result = await markAllNotificationsReadAction();
       if (!result.success) {
-        toast.error(t("loadFailed"));
+        toast.error(t("markFailed"));
         return;
       }
       setCount(0);

@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 111th migration
-(`20261208000008_notifications_in_app.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 112th migration
+(`20261208000009_notification_pref_and_purge_index.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -466,9 +466,16 @@ erDiagram
   `profiles.notification_prefs` doesn't set the kind to `false`. Bulk changes and the handover
   fire per row, so they write one row per record; the bell groups them.
 - **No stored text:** the bell builds it from i18n keys and the entity's current title; a row
-  whose entity is gone is skipped on read.
+  whose entity is gone (or hidden by RLS) is skipped on read and marked read, so the count never
+  points at nothing.
+- **Grouped lines are counted and read by span:** one actor, one kind, a time range. The bell
+  reads the newest 100 rows; a line cut off by that limit is counted in SQL over its whole
+  grouping minute, and reading it marks every row in the span, also those past the 100.
 - Members read their own rows in their active agency and may set `read_at` only (column grant);
-  no insert or delete. Read rows older than 90 days are purged by the daily-digest cron.
+  no insert or delete. Read rows older than 90 days (by `created_at`, partial index
+  `idx_notifications_read_created`) are purged by the daily-digest cron.
+- **Preferences change one key at a time** through `set_notification_pref(kind, enabled)`
+  (`SECURITY INVOKER`, the caller's own profile), so two quick toggles can't overwrite each other.
 
 ### 2.7 Property
 
