@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 105th migration
-(`20261208000002_property_list.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 106th migration
+(`20261208000003_match_counts.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -1229,6 +1229,10 @@ Tabs filter on `roles` (`?role=`), Всички is every contact of the status f
 included, lands on Активни. `property_list_counts()` (INVOKER) returns the four tab counts and
 `dropped_this_week`: rows in Активни or С капаро whose change is a drop since the start of the
 agency-local day 6 days ago (`agencies.settings->>'timezone'`, Europe/Sofia by default).
+The Купувачи column (Активни and С капаро only, "—" elsewhere) comes from
+`match_counts(p_property_ids)` (INVOKER, at most 50 ids, one call per page): per property, the
+rows its matches section shows by default, i.e. `match_opportunities` without linked deals
+(same joins and `match_evaluate` test). A property without a match is left out and reads as 0.
 
 **Exceptions** (`/exceptions`, owner/manager only). Each section is a rule (§2.11, AD-070): a
 rule that is off skips its query and hides its card; thresholds narrow the rows in the query

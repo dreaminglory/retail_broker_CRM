@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(31);
+SELECT plan(36);
 
 -- app-polish (spec app-polish, plan answer 1): the contacts list view and its counts.
 -- Setup as the superuser. Ids: 115 + kind + n.
@@ -293,6 +293,39 @@ SELECT is(
   ARRAY['security_invoker=true'],
   'the property view runs as the caller'
 );
+
+-- ── match_counts (Task 7) ─────────────────────────────────────────────────────
+-- Against the seed: Alpha's manager, every Alpha property, compared with the rows its matches
+-- section shows by default (match_opportunities without linked deals).
+SELECT pg_temp.act_as('11111111-3333-3333-3333-333333333333');
+SELECT results_eq(
+  $$ SELECT property_id, buyers FROM match_counts(ARRAY(
+       SELECT id FROM properties WHERE agency_id = '11111111-1111-1111-1111-111111111111' ORDER BY code LIMIT 50))
+     ORDER BY property_id $$,
+  $$ SELECT p.id, m.n FROM properties p
+     CROSS JOIN LATERAL (SELECT count(*)::int AS n FROM match_opportunities(p.id, false, 100, 0)) m
+     WHERE p.id IN (SELECT id FROM properties WHERE agency_id = '11111111-1111-1111-1111-111111111111' ORDER BY code LIMIT 50)
+       AND m.n > 0
+     ORDER BY p.id $$,
+  'every Alpha property counts the rows of its matches section (AC-6)'
+);
+SELECT ok(
+  (SELECT sum(buyers) FROM match_counts(ARRAY(SELECT id FROM properties WHERE agency_id = '11111111-1111-1111-1111-111111111111' ORDER BY code LIMIT 50))) > 0,
+  'the seed has properties with buyers, so the comparison above is not empty'
+);
+SELECT is_empty(
+  $$ SELECT * FROM match_counts(ARRAY(SELECT id FROM properties WHERE agency_id = '22222222-1111-1111-1111-111111111111')) $$,
+  'Beta''s property ids count nothing for Alpha'
+);
+SELECT throws_ok(
+  $$ SELECT * FROM match_counts(ARRAY(SELECT gen_random_uuid() FROM generate_series(1, 51))) $$,
+  'P0001', 'validation.failed',
+  'more than 50 ids are refused'
+);
+RESET ROLE;
+SET ROLE anon;
+SELECT throws_ok($$ SELECT * FROM match_counts(ARRAY[]::uuid[]) $$, '42501', NULL, 'anon cannot call match_counts');
+RESET ROLE;
 
 SELECT * FROM finish();
 ROLLBACK;

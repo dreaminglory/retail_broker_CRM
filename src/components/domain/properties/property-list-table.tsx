@@ -11,6 +11,8 @@ import { propertyCode, propertyHeadline } from "./property-labels";
 
 type PropertyListTableProps = {
   rows: PropertyListRow[];
+  /** New-match counts by property id; null in Сключени and Архив, which show "—". */
+  buyers: Record<string, number> | null;
   brokerNames: Map<string, string>;
   /** Whether filters are on, for the empty message. */
   filtered: boolean;
@@ -28,7 +30,7 @@ const TYPE_ICON: Record<PropertyType, React.ComponentType<{ className?: string }
 };
 
 /** A table from md up, cards below (spec: mobile shows cards). */
-export function PropertyListTable({ rows, brokerNames, filtered }: PropertyListTableProps) {
+export function PropertyListTable({ rows, buyers, brokerNames, filtered }: PropertyListTableProps) {
   const t = useTranslations("PropertiesPage");
   const enums = useTranslations("Enums");
   const format = useFormatter();
@@ -45,6 +47,20 @@ export function PropertyListTable({ rows, brokerNames, filtered }: PropertyListT
   const size = (row: PropertyListRow) => {
     const value = row.type === "plot" ? row.plot_m2 : row.area_m2;
     return value ? t("squareMeters", { value: format.number(Number(value), { maximumFractionDigits: 2 }) }) : "—";
+  };
+  /** "4 купувачи" to the property's matches section, "няма" for 0, "—" outside Активни and С капаро. */
+  const buyerCount = (row: PropertyListRow, linked: boolean) => {
+    const n = buyers?.[row.id];
+    if (n === undefined) return <span className="text-muted-foreground">—</span>;
+    if (n === 0) return <span className="text-muted-foreground">{t("noBuyers")}</span>;
+    const label = t("buyers", { count: n });
+    return linked ? (
+      <Link href={`/properties/${row.id}?tab=deals#property-matches`} className="whitespace-nowrap text-primary hover:underline">
+        {label}
+      </Link>
+    ) : (
+      <span className="whitespace-nowrap text-primary">{label}</span>
+    );
   };
   const broker = (row: PropertyListRow) => (row.assigned_to ? brokerNames.get(row.assigned_to) ?? "—" : "—");
   const prices = (row: PropertyListRow) =>
@@ -81,6 +97,7 @@ export function PropertyListTable({ rows, brokerNames, filtered }: PropertyListT
               <th scope="col" className="px-5 py-3 font-semibold">{t("columns.property")}</th>
               <th scope="col" className="px-3 py-3 text-right font-semibold">{t("columns.size")}</th>
               <th scope="col" className="px-3 py-3 font-semibold">{t("columns.listings")}</th>
+              <th scope="col" className="px-3 py-3 font-semibold">{t("columns.buyers")}</th>
               <th scope="col" className="px-5 py-3 font-semibold">{t("columns.broker")}</th>
             </tr>
           </thead>
@@ -112,6 +129,7 @@ export function PropertyListTable({ rows, brokerNames, filtered }: PropertyListT
                   <td className="px-3 py-3">
                     {row.open_listings.length > 0 ? prices(row) : <span className="text-muted-foreground">{t("noListing")}</span>}
                   </td>
+                  <td className="px-3 py-3">{buyerCount(row, true)}</td>
                   <td className="px-5 py-3">{broker(row)}</td>
                 </tr>
               );
@@ -134,6 +152,7 @@ export function PropertyListTable({ rows, brokerNames, filtered }: PropertyListT
               <span className="block text-body">
                 {row.open_listings.length > 0 ? prices(row) : <span className="text-muted-foreground">{t("noListing")}</span>}
               </span>
+              {buyers && <span className="block text-small">{buyerCount(row, false)}</span>}
               <span className="flex items-center justify-between text-small text-muted-foreground">
                 {broker(row)}
                 {row.status === "archived" && <Badge variant="outline">{t("archived")}</Badge>}

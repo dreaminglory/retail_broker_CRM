@@ -4,6 +4,7 @@ import { FreshNowProvider } from "@/lib/i18n/fresh-now-provider";
 import { getCurrentMembership } from "@/lib/membership";
 import { PAGE_SIZE, loadPage, parsePage } from "@/lib/pagination";
 import { AreaService } from "@/domain/areas/service";
+import { MatchingService } from "@/domain/matching/service";
 import { MemberRepository } from "@/domain/members/repository";
 import { parsePropertyListFilters } from "@/domain/properties/list-filters";
 import { PropertyService } from "@/domain/properties/service";
@@ -39,6 +40,11 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
     filters.settlementId ? new SettlementService(supabase).getById(filters.settlementId, locale) : null,
     filters.settlementId ? new AreaService(supabase).listForSettlement(agencyId, filters.settlementId) : [],
   ]);
+  // One match_counts call for the page; Сключени and Архив show no count (spec app-polish rule 7).
+  const buyers =
+    filters.status === "active" || filters.status === "reserved"
+      ? await new MatchingService(supabase).countsForProperties(paged.rows.map((row) => row.id))
+      : null;
 
   return (
     <FreshNowProvider now={new Date().toISOString()}>
@@ -47,6 +53,7 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
           rows={paged.rows}
           pageInfo={paged.info}
           counts={counts}
+          buyers={buyers}
           filters={filters}
           brokers={brokers}
           settlement={settlement}

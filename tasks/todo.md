@@ -151,12 +151,12 @@ amber, "€ 10 000 · преди 5 дни" via `useFormatter`) under the price, 
   section, "няма" for 0, "—" in Сключени and Архив.
 
 **Acceptance criteria:**
-- [ ] For every seeded property the count equals the rows of its matches section (AC-6, pgTAP against `match_opportunities`)
-- [ ] The page makes one `match_counts` call (service test spies the RPC) (AC-6)
+- [x] For every seeded property the count equals the rows of its matches section (AC-6, pgTAP against `match_opportunities`)
+- [x] The page makes one `match_counts` call (service test spies the RPC) (AC-6)
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db`
-- [ ] `npx vitest run src/domain/matching`; browser check of the column
+- [x] `npx supabase db reset`, `npm run test:db`
+- [x] `npx vitest run src/domain/matching`; browser check of the column
 
 **Dependencies:** Task 6
 **Files likely touched:** `supabase/migrations/*_match_counts.sql`, `supabase/tests/database/115-app-polish-lists.sql`, `src/domain/matching/{repository,service}.ts` (+ tests), `src/app/(dashboard)/properties/*`, `messages/{bg,en}.json`

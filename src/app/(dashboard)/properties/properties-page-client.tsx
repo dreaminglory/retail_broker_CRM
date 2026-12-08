@@ -23,13 +23,15 @@ type PropertiesPageClientProps = {
   rows: PropertyListRow[];
   pageInfo: PageInfo;
   counts: PropertyListCounts;
+  /** New-match counts by property id; null in the tabs that show none. */
+  buyers: Record<string, number> | null;
   filters: PropertyListFilters;
   brokers: ActiveBroker[];
   settlement: Settlement | null;
   areas: Pick<Area, "id" | "name">[];
 };
 
-export function PropertiesPageClient({ rows, pageInfo, counts, filters, brokers, settlement, areas }: PropertiesPageClientProps) {
+export function PropertiesPageClient({ rows, pageInfo, counts, buyers, filters, brokers, settlement, areas }: PropertiesPageClientProps) {
   const t = useTranslations("PropertiesPage");
   const router = useRouter();
   const pathname = usePathname();
@@ -75,7 +77,7 @@ export function PropertiesPageClient({ rows, pageInfo, counts, filters, brokers,
           onChange={updateParams}
         />
         <div className={cn("transition-opacity", pending && "opacity-60")} aria-busy={pending}>
-          <PropertyListTable rows={rows} brokerNames={brokerNames} filtered={Object.keys(filters).some((key) => key !== "status" && key !== "view")} />
+          <PropertyListTable rows={rows} buyers={buyers} brokerNames={brokerNames} filtered={Object.keys(filters).some((key) => key !== "status" && key !== "view")} />
         </div>
         <div className="border-t border-border px-4 sm:px-5">
           <ListPager page={pageInfo.page} pageSize={pageInfo.pageSize} total={pageInfo.total} />

@@ -2137,6 +2137,8 @@
       "rose": "Price raised by"
     },
     "noListing": "No listing",
+    "buyers": "{count, plural, one {# buyer} other {# buyers}}",
+    "noBuyers": "none",
     "perMonth": "{price}/mo",
     "archived": "Archived",
     "columns": {
@@ -2145,6 +2147,7 @@
       "location": "Location",
       "size": "Size",
       "listings": "Listings",
+      "buyers": "Buyers",
       "broker": "Broker"
     }
   },

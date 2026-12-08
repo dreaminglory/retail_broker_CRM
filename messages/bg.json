@@ -2137,6 +2137,8 @@
     },
     "noMatches": "Няма имоти по тези филтри.",
     "noListing": "Без обява",
+    "buyers": "{count, plural, one {# купувач} other {# купувачи}}",
+    "noBuyers": "няма",
     "perMonth": "{price}/мес.",
     "archived": "Архивиран",
     "columns": {
@@ -2145,6 +2147,7 @@
       "location": "Местоположение",
       "size": "Площ",
       "listings": "Обяви",
+      "buyers": "Купувачи",
       "broker": "Брокер"
     }
   },
