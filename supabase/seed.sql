@@ -928,3 +928,69 @@ BEGIN
 
   PERFORM set_config('request.jwt.claims', '', true);
 END $$;
+
+-- ==============================================================================
+-- app-polish (Task 3, spec app-polish rules 1–4). Contacts for the role tabs, temperature pills
+-- and "Без отговорник". Names start with "AP " so other suites can tell them apart. Per agency:
+--   AP Hot buyer      active buyer deal, hot, the broker's
+--   AP Cold seller    nurture seller deal, cold, the manager's       → Собственици, Студен
+--   AP Lost buyer     only a lost buyer deal                          → no tab, no pill
+--   AP No owner       Alpha: active tenant deal owned by a deactivated broker (leaver@alpha.bg);
+--                     Beta: active tenant deal with no owner. Both count as "Без отговорник".
+--                     Beta keeps no deactivated member (an Exceptions suite relies on that).
+-- Ivan Ivanov (Alpha) and Maria Petrova (Beta) are already in two roles from earlier sections.
+-- ==============================================================================
+DO $$
+DECLARE
+  v_a RECORD;
+  v_stage UUID;
+  v_lost UUID;
+  v_contact UUID;
+  v_leaver UUID := '11111111-4444-4444-4444-44444444444f';
+BEGIN
+  INSERT INTO auth.users (
+    id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change_token_new, email_change_token_current,
+    email_change, phone_change
+  ) VALUES (
+    v_leaver, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'leaver@alpha.bg',
+    crypt('password123', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}',
+    jsonb_build_object('first_name', 'Lyuben', 'last_name', 'Leaver'), now(), now(),
+    '', '', '', '', '', ''
+  );
+  INSERT INTO public.agency_memberships (user_id, agency_id, role, status) VALUES
+    (v_leaver, '11111111-1111-1111-1111-111111111111', 'broker', 'deactivated');
+
+  FOR v_a IN
+    SELECT * FROM (VALUES
+      ('11111111-1111-1111-1111-111111111111'::uuid, '11111111-4444-4444-4444-444444444444'::uuid,
+       '11111111-3333-3333-3333-333333333333'::uuid, v_leaver),
+      ('22222222-1111-1111-1111-111111111111'::uuid, '22222222-4444-4444-4444-444444444444'::uuid,
+       '22222222-3333-3333-3333-333333333333'::uuid, NULL::uuid)
+    ) AS t(agency_id, broker_id, manager_id, gone_id)
+  LOOP
+    SELECT id INTO v_stage FROM public.stages WHERE agency_id = v_a.agency_id AND name = 'Active' LIMIT 1;
+    SELECT id INTO v_lost FROM public.stages WHERE agency_id = v_a.agency_id AND terminal_type = 'lost' LIMIT 1;
+
+    INSERT INTO public.contacts (agency_id, type, first_name, last_name, display_name, created_by)
+    VALUES (v_a.agency_id, 'person', 'AP', 'Hot buyer', 'AP Hot buyer', v_a.broker_id) RETURNING id INTO v_contact;
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, assigned_to, status, temperature, primary_contact_id)
+    VALUES (v_a.agency_id, 'AP Hot buyer', 'buyer', v_stage, v_a.broker_id, 'active', 'hot', v_contact);
+
+    INSERT INTO public.contacts (agency_id, type, first_name, last_name, display_name, created_by)
+    VALUES (v_a.agency_id, 'person', 'AP', 'Cold seller', 'AP Cold seller', v_a.broker_id) RETURNING id INTO v_contact;
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, assigned_to, status, temperature, primary_contact_id)
+    VALUES (v_a.agency_id, 'AP Cold seller', 'seller', v_stage, v_a.manager_id, 'nurture', 'cold', v_contact);
+
+    INSERT INTO public.contacts (agency_id, type, first_name, last_name, display_name, created_by)
+    VALUES (v_a.agency_id, 'person', 'AP', 'Lost buyer', 'AP Lost buyer', v_a.broker_id) RETURNING id INTO v_contact;
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, assigned_to, status, temperature, primary_contact_id, closed_at, lost_reason)
+    VALUES (v_a.agency_id, 'AP Lost buyer', 'buyer', v_lost, v_a.broker_id, 'lost', 'hot', v_contact, now() - interval '10 days', 'Купи от друга агенция');
+
+    INSERT INTO public.contacts (agency_id, type, first_name, last_name, display_name, created_by)
+    VALUES (v_a.agency_id, 'person', 'AP', 'No owner', 'AP No owner', v_a.broker_id) RETURNING id INTO v_contact;
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, assigned_to, status, temperature, primary_contact_id)
+    VALUES (v_a.agency_id, 'AP No owner', 'tenant', v_stage, v_a.gone_id, 'active', 'warm', v_contact);
+  END LOOP;
+END $$;

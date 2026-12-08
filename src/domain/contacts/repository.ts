@@ -8,6 +8,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   Contact,
   ContactMethod,
+  ContactListCounts,
+  ContactListFilters,
+  ContactListRow,
   ContactOption,
   ContactWithMethods,
   CreateContactInput,
@@ -16,11 +19,9 @@ import type {
 } from './types';
 import { escapeLikePattern, generateDisplayName, normalizeContactMethodValue } from './validation';
 
-export interface ContactListOptions {
+export interface ContactListOptions extends Partial<Omit<ContactListFilters, 'status'>> {
   /** Filter by status. Defaults to 'active'. */
   status?: 'active' | 'archived' | 'all';
-  /** Search on display_name (case-insensitive). */
-  search?: string;
   limit?: number;
   offset?: number;
 }
@@ -30,20 +31,24 @@ export class ContactRepository {
 
   // ── Contacts ─────────────────────────────────────────────────────────────
 
-  async findAll(agencyId: string, opts: ContactListOptions = {}): Promise<Contact[]> {
+  async findAll(agencyId: string, opts: ContactListOptions = {}): Promise<ContactListRow[]> {
     const { rows } = await this.findPage(agencyId, opts);
     return rows;
   }
 
-  /** One page of rows plus the total that match the filters (for the pager). */
+  /**
+   * One page of rows plus the total that match the filters (for the pager). Reads
+   * `contact_list_v` (spec app-polish): each row carries its roles, temperature and
+   * responsible broker.
+   */
   async findPage(
     agencyId: string,
     opts: ContactListOptions = {}
-  ): Promise<{ rows: Contact[]; total: number }> {
-    const { status = 'active', search, limit = 50, offset = 0 } = opts;
+  ): Promise<{ rows: ContactListRow[]; total: number }> {
+    const { status = 'active', search, role, temperature, responsible, limit = 50, offset = 0 } = opts;
 
     let query = this.db
-      .from('contacts')
+      .from('contact_list_v')
       .select('*', { count: 'exact' })
       .eq('agency_id', agencyId)
       .order('display_name', { ascending: true })
@@ -56,6 +61,18 @@ export class ContactRepository {
     if (search) {
       query = query.ilike('display_name', `%${search}%`);
     }
+    if (role) {
+      query = query.contains('roles', [role]);
+    }
+    if (temperature) {
+      query = query.eq('temperature', temperature);
+    }
+    if (responsible === 'none') {
+      // In a role, and no open deal is owned by an active member (spec A2).
+      query = query.neq('roles', '{}').eq('has_active_owner', false);
+    } else if (responsible) {
+      query = query.eq('responsible_id', responsible);
+    }
 
     const { data, count, error } = await query;
     if (error?.code === 'PGRST103') {
@@ -64,7 +81,15 @@ export class ContactRepository {
       if (!retry.error) return { rows: [], total: retry.count ?? 0 };
     }
     if (error) throw new DomainError('errors.loadFailed', `Failed to fetch contacts: ${error.message}`);
-    return { rows: (data ?? []) as Contact[], total: count ?? 0 };
+    return { rows: (data ?? []) as ContactListRow[], total: count ?? 0 };
+  }
+
+  /** The tab counts over the active contacts of the caller's agency (RLS), in one call. */
+  async listCounts(): Promise<ContactListCounts> {
+    const { data, error } = await this.db.rpc('contact_list_counts').single();
+    if (error) throw new DomainError('errors.loadFailed', `Failed to count contacts: ${error.message}`);
+    const row = data as { all_count: number; buyer: number; owner: number; tenant: number; no_responsible: number };
+    return { all: row.all_count, buyer: row.buyer, owner: row.owner, tenant: row.tenant, noResponsible: row.no_responsible };
   }
 
   /** Active contacts whose name matches `query`, for the async contact pickers. */

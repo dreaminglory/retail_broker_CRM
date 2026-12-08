@@ -64,13 +64,13 @@ with a rollback toast. Check every source select orders by `sort_order`.
   open deals, one whose only deal is lost, one whose deal owner is deactivated.
 
 **Acceptance criteria:**
-- [ ] Each role filter returns exactly the contacts the counts say; a buyer-and-seller contact is in both; a lost-only contact is in none (AC-1)
-- [ ] Temperature is the hottest open deal; the responsible broker is the latest-updated open deal's owner (AC-2)
-- [ ] `no_responsible` counts contacts in a role whose open deals have no active owner; Beta rows never appear (AC-3)
+- [x] Each role filter returns exactly the contacts the counts say; a buyer-and-seller contact is in both; a lost-only contact is in none (AC-1)
+- [x] Temperature is the hottest open deal; the responsible broker is the latest-updated open deal's owner (AC-2)
+- [x] `no_responsible` counts contacts in a role whose open deals have no active owner; Beta rows never appear (AC-3)
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db` (new `115-app-polish-lists.sql`, contacts part)
-- [ ] `npx vitest run src/domain/contacts` (parser; service suite with the local stack)
+- [x] `npx supabase db reset`, `npm run test:db` (new `115-app-polish-lists.sql`, contacts part)
+- [x] `npx vitest run src/domain/contacts` (parser; service suite with the local stack)
 
 **Dependencies:** Task 1
 **Files likely touched:** `supabase/migrations/*_contact_list.sql`, `supabase/tests/database/115-app-polish-lists.sql`, `supabase/seed.sql`, `src/domain/contacts/{types,repository,service,list-filters}.ts` (+ tests), `src/types/database.ts`

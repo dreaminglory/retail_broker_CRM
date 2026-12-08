@@ -203,3 +203,70 @@ describeServices('ContactService history against the local stack (data-history)'
     expect(data?.created_at).toBe(contact.created_at);
   });
 });
+
+describeServices('ContactService list tabs against the local stack (app-polish)', () => {
+  const cleanup = createRowCleanup();
+  let broker: TestSession;
+  let contacts: ContactService;
+
+  beforeAll(async () => {
+    broker = await signInAs('broker@alpha.bg');
+    contacts = new ContactService(broker.db);
+  });
+
+  afterAll(() => cleanup.run());
+
+  async function contactWithDeal(name: string, deal: { type: string; temperature: string; assigned_to: string | null }) {
+    const contact = await contacts.create(broker.agencyId, broker.userId, { type: 'person', first_name: name });
+    cleanup.track('contacts', contact.id);
+    const { data: stage } = await broker.db
+      .from('stages').select('id').eq('agency_id', broker.agencyId).eq('is_terminal', false).limit(1).single();
+    const { data: opp, error } = await broker.db
+      .from('opportunities')
+      .insert({ agency_id: broker.agencyId, title: name, stage_id: stage!.id, primary_contact_id: contact.id, ...deal })
+      .select('id')
+      .single();
+    if (error) throw new Error(error.message);
+    cleanup.track('opportunities', opp.id);
+    return contact;
+  }
+
+  it('filters by tab, temperature and broker and gives each row its figures (AC-1, AC-2)', async () => {
+    const name = `Tabs${crypto.randomUUID().slice(0, 8)}`;
+    const buyer = await contactWithDeal(name, { type: 'buyer', temperature: 'hot', assigned_to: broker.userId });
+    const seller = await contactWithDeal(name, { type: 'seller', temperature: 'cold', assigned_to: null });
+
+    const buyers = await contacts.listPage(broker.agencyId, { search: name, role: 'buyer' });
+    expect(buyers.total).toBe(1);
+    expect(buyers.rows[0]).toMatchObject({
+      id: buyer.id,
+      roles: ['buyer'],
+      temperature: 'hot',
+      responsible_id: broker.userId,
+      has_active_owner: true,
+    });
+
+    const owners = await contacts.listPage(broker.agencyId, { search: name, role: 'owner' });
+    expect(owners.rows.map((row) => row.id)).toEqual([seller.id]);
+
+    const cold = await contacts.listPage(broker.agencyId, { search: name, temperature: 'cold' });
+    expect(cold.rows.map((row) => row.id)).toEqual([seller.id]);
+
+    const mine = await contacts.listPage(broker.agencyId, { search: name, responsible: broker.userId });
+    expect(mine.rows.map((row) => row.id)).toEqual([buyer.id]);
+
+    const nobody = await contacts.listPage(broker.agencyId, { search: name, responsible: 'none' });
+    expect(nobody.rows.map((row) => row.id)).toEqual([seller.id]);
+  });
+
+  it('counts the tabs for the agency and moves with a new buyer (AC-1, AC-3)', async () => {
+    const before = await contacts.listCounts();
+    await contactWithDeal(`Count${crypto.randomUUID().slice(0, 8)}`, { type: 'buyer', temperature: 'warm', assigned_to: null });
+
+    const after = await contacts.listCounts();
+    expect(after.all).toBe(before.all + 1);
+    expect(after.buyer).toBe(before.buyer + 1);
+    expect(after.noResponsible).toBe(before.noResponsible + 1);
+    expect(after.owner).toBe(before.owner);
+  });
+});

@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 103rd migration
-(`20261201000003_smart_list_property_deals.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 104th migration
+(`20261208000001_contact_list.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -1198,6 +1198,23 @@ inquiry's panel shows matching properties when its caller resolves (`callerSourc
 contact with the exact phone or email (none when two match); then up to two of their open buyer
 or tenant deals with a requirement, three matches each (`MatchingService.forOpportunity`).
 Dismissed inquiries show none.
+
+**Contacts list** (`/contacts`, module `app-polish`): reads the view `contact_list_v`
+(`security_invoker`), the contact's columns plus figures computed on read, nothing stored. A
+contact's **open deals** are `active`/`nurture` deals where it is the primary contact or a
+participant.
+
+| Figure | Definition |
+|---|---|
+| `roles` | `buyer`: primary of a buyer deal or a `buyer` participant on an open deal. `owner`: primary of a seller or landlord deal, a `seller`/`landlord` participant on an open deal, or an open (`ended_at` null) `owner`/`co_owner` party of an `active` property. `tenant`: as buyer, for tenant deals. The primary contact counts with the deal's type as its role |
+| `temperature` | the hottest open deal (hot > warm > cold); NULL without one |
+| `responsible_id` | `assigned_to` of the open deal with the latest `updated_at` |
+| `has_active_owner` | some open deal's `assigned_to` is an `active` member of the agency |
+
+Tabs filter on `roles` (`?role=`), Всички is every contact of the status filter. "Без
+отговорник" (`?broker=none`) is a contact in a role with no open deal owned by an active member
+(a deactivated owner, no owner, or only an owner party; spec A2). `contact_list_counts()`
+(INVOKER) returns the tab counts and that one over the agency's `active` contacts in one pass.
 
 **Exceptions** (`/exceptions`, owner/manager only). Each section is a rule (§2.11, AD-070): a
 rule that is off skips its query and hides its card; thresholds narrow the rows in the query
