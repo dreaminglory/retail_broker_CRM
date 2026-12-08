@@ -14,10 +14,14 @@ import type { ShellUser } from "./shell-types";
 import { initials } from "@/lib/initials";
 import { UserMenu } from "./user-menu";
 import { ComingSoonBadge } from "./coming-soon";
+import { RecentItems } from "./recent-items";
+import type { RecentItem } from "@/domain/recent-views/types";
 
 type SidebarProps = {
   user: ShellUser;
   agencyName: string;
+  /** "Последно отворени" as the layout read it (FR-SHL-02). */
+  recent: RecentItem[];
 };
 
 /** The agency's mark: its initials on primary, as in the Bright sidebar. */
@@ -92,7 +96,7 @@ function SidebarNav({
   );
 }
 
-export function Sidebar({ user, agencyName }: SidebarProps) {
+export function Sidebar({ user, agencyName, recent }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const t = useTranslations("nav");
 
@@ -125,6 +129,9 @@ export function Sidebar({ user, agencyName }: SidebarProps) {
 
       <SidebarNav role={user.role} collapsed={collapsed} />
 
+      {/* Hidden when collapsed (spec rule 11): titles need the width. */}
+      {!collapsed && <RecentItems initial={recent} renderedAt={user.renderedAt} />}
+
       <div className="border-t border-border p-3">
         <UserMenu user={user} collapsed={collapsed} />
       </div>
@@ -132,7 +139,7 @@ export function Sidebar({ user, agencyName }: SidebarProps) {
   );
 }
 
-export function MobileSidebar({ user, agencyName }: SidebarProps) {
+export function MobileSidebar({ user, agencyName, recent }: SidebarProps) {
   const t = useTranslations("nav");
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -160,6 +167,7 @@ export function MobileSidebar({ user, agencyName }: SidebarProps) {
             />
           </div>
           <SidebarNav role={user.role} onNavigate={() => setOpen(false)} />
+          <RecentItems initial={recent} renderedAt={user.renderedAt} onNavigate={() => setOpen(false)} />
           <div className="border-t border-border p-3">
             <UserMenu user={user} />
           </div>

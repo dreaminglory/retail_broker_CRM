@@ -202,12 +202,12 @@ component). `N` opens the menu when no input has focus. At 390 px the button sho
   collapsed; at the bottom of the mobile sheet). The layout loads the list.
 
 **Acceptance criteria:**
-- [ ] Opening a deal puts it first; a merged contact drops out; another agency's id is refused by the RPC (AC-8)
-- [ ] The 21st view removes the oldest row (pgTAP)
+- [x] Opening a deal puts it first; a merged contact drops out; another agency's id is refused by the RPC (AC-8)
+- [x] The 21st view removes the oldest row (pgTAP)
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db` (new `116-recent-views.sql`, catalog)
-- [ ] `npx vitest run src/domain/recent-views`; browser bg and en, 1280 and 390 px
+- [x] `npx supabase db reset`, `npm run test:db` (new `116-recent-views.sql`, catalog)
+- [x] `npx vitest run src/domain/recent-views`; browser bg and en, 1280 and 390 px
 
 **Dependencies:** Task 1
 **Files likely touched:** `supabase/migrations/*_recent_views.sql`, `supabase/tests/database/{116-recent-views,010-rls-catalog}.sql`, `src/domain/recent-views/*`, `src/app/(dashboard)/recent-views/actions.ts`, `src/components/layout/{sidebar,recent-items,record-view}.tsx`, `src/app/(dashboard)/layout.tsx`, the four detail pages, `messages/{bg,en}.json`

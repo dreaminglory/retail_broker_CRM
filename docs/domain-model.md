@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 108th migration
-(`20261208000005_agency_timezone_check.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 109th migration
+(`20261208000006_recent_views.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -916,6 +916,33 @@ erDiagram
   the property's Купувачи rows show the latest viewing that wasn't cancelled ("Оглед 20 ноември",
   `chipViewing`); the property overview counts the done ones.
 
+### 2.13 Shell: recently opened items
+
+`spec/app-polish.md`, AD-077, migration `20261208000006_recent_views.sql`.
+
+```mermaid
+erDiagram
+  agencies ||--o{ recent_views : has
+  recent_views {
+    uuid user_id PK "FK auth.users"
+    uuid agency_id PK "FK agencies"
+    text entity_type PK "contact | opportunity | property | inquiry"
+    uuid entity_id PK "no FK: one of four tables"
+    timestamptz viewed_at
+  }
+```
+
+- **One row per user, agency and record**, the newest 20 kept. Written only by `record_view`
+  (`SECURITY DEFINER`: checks the record is in `current_agency_id()`, upserts `viewed_at`,
+  trims to 20). Members read and delete their own rows in their active agency; nobody reads
+  anyone else's, a manager included.
+- **No FK to the record:** titles and sublines are resolved at read time under RLS
+  (`RecentViewRepository.resolve`, one `IN` query per type), so a deleted record, another
+  agency's id or a contact that lost a merge (a `merge_history` loser) never shows; an older
+  view fills its place. The sidebar shows 5.
+- **Written** from the contact, deal and property pages and the selected inquiry, after paint
+  (`RecordView` → `recordViewAction`), which returns the fresh list to the sidebar.
+
 ---
 
 ## 3. Lifecycles
@@ -1385,6 +1412,7 @@ The "Enforced by" column tells you which layer to change and test.
 | D4 | `signed_with` is an open party of the property when set; ending that party later doesn't end the mandate; a merge moves it to the winner | trigger `trg_guard_mandate_write` (`errors.mandate.signed_with`), RPC `merge_contacts` + `113-mandates.sql` |
 | D5 | An exclusive mandate has an expiry; the expiry is after the start; notes ≤ 500; any member reads and writes the agency's mandates, only owners and managers delete them | `CHECK`s `mandates_exclusive_expiry`, `mandates_expiry_after_start`, RLS on `mandates` + `113-mandates.sql`; `saveMandateSchema` + `validation.test.ts` |
 | F5 | Any member reads the agency's offers and writes them through the RPCs; only owners and managers delete them, and a deleted offer takes its counters | RLS on `offers`, FK `fk_offers_parent` (`CASCADE`) + `112-offers.sql` |
+| R1 | A member's recent views are theirs alone, in their active agency; they point only at a record of that agency; at most 20 are kept (AD-077) | RLS on `recent_views` (own rows, no `INSERT`/`UPDATE` grant) + `record_view` (agency check, trim) + `116-recent-views.sql` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |

@@ -40,6 +40,7 @@ import { DetailTabs } from "@/components/layout/detail-tabs";
 import { PROPERTY_TABS } from "@/components/domain/properties/property-tabs";
 import { parseChoice } from "@/lib/url-state";
 import { FreshNowProvider } from "@/lib/i18n/fresh-now-provider";
+import { RecordView } from "@/components/layout/record-view";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -246,6 +247,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
   // A fresh `now` per render: relative times match between the server and hydration.
   return (
     <FreshNowProvider now={new Date().toISOString()}>
+      <RecordView type="property" id={property.id} />
       <div className="space-y-6">
         <Link
           href="/properties"

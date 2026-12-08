@@ -28,6 +28,7 @@ import { OpportunityDetailClient } from "./opportunity-detail-client";
 import { DEAL_TABS } from "./deal-tabs";
 import { parseChoice } from "@/lib/url-state";
 import { FreshNowProvider } from "@/lib/i18n/fresh-now-provider";
+import { RecordView } from "@/components/layout/record-view";
 
 export default async function OpportunityDetailPage({
   params,
@@ -168,6 +169,7 @@ export default async function OpportunityDetailPage({
   // A fresh `now` per render: relative times match between the server and hydration.
   return (
     <FreshNowProvider now={new Date().toISOString()}>
+      <RecordView type="opportunity" id={opportunity.id} />
       <div className="mx-auto max-w-5xl">
         <OpportunityDetailClient
           opportunity={opportunity}

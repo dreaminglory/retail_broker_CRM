@@ -3100,5 +3100,19 @@
     "changeDeal": "Смени",
     "taskCreated": "Задачата е добавена",
     "loading": "Зареждане…"
+  },
+  "RecentItems": {
+    "title": "Последно отворени",
+    "roles": {
+      "buyer": "Купувач",
+      "owner": "Собственик",
+      "tenant": "Наемател"
+    },
+    "types": {
+      "contact": "Контакт",
+      "inquiry": "Запитване"
+    },
+    "area": "{area} м²",
+    "unknownCaller": "Неизвестен"
   }
 }

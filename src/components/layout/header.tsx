@@ -9,17 +9,19 @@ import { findNavItem } from "./nav-config";
 import type { ShellUser } from "./shell-types";
 import { MobileSidebar } from "./sidebar";
 import { NewMenu } from "./new-menu";
+import type { RecentItem } from "@/domain/recent-views/types";
 
 type HeaderProps = {
   user: ShellUser;
   agencyName: string;
+  recent: RecentItem[];
 };
 
 /**
  * Bright header: the breadcrumb (group › page), then + Ново at the right (app-polish FR-SHL-01).
  * Search and the profile menu live in the sidebar (founder, checkpoint 1).
  */
-export function Header({ user, agencyName }: HeaderProps) {
+export function Header({ user, agencyName, recent }: HeaderProps) {
   const pathname = usePathname();
   const t = useTranslations("nav");
   const found = findNavItem(pathname);
@@ -27,7 +29,7 @@ export function Header({ user, agencyName }: HeaderProps) {
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-4 md:px-6">
-      <MobileSidebar user={user} agencyName={agencyName} />
+      <MobileSidebar user={user} agencyName={agencyName} recent={recent} />
 
       <nav aria-label={t("breadcrumb")} className="min-w-0 flex-1">
         {found && (

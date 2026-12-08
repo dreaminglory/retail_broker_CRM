@@ -21,6 +21,7 @@ import { FreshNowProvider } from "@/lib/i18n/fresh-now-provider";
 import { DetailTabs } from "@/components/layout/detail-tabs";
 import { parseChoice } from "@/lib/url-state";
 import { LogCallButton } from "@/components/domain/calls/log-call-button";
+import { RecordView } from "@/components/layout/record-view";
 
 const CONTACT_TABS = ["overview", "deals", "properties", "history"] as const;
 
@@ -167,6 +168,7 @@ export default async function ContactDetailPage({
   // A fresh `now` per render: relative times match between the server and hydration.
   return (
     <FreshNowProvider now={new Date().toISOString()}>
+      <RecordView type="contact" id={id} />
       <div className="space-y-6">
         <Link
           href="/contacts"

@@ -5,6 +5,7 @@ import { Header } from "@/components/layout/header";
 import { CallIntentProvider } from "@/components/domain/calls/call-intent-provider";
 import { getAgencySettings } from "@/domain/agencies/settings";
 import { ViewingRepository } from "@/domain/viewings/repository";
+import { RecentViewService } from "@/domain/recent-views/service";
 import { getTranslations } from "next-intl/server";
 import type { ShellUser } from "@/components/layout/shell-types";
 import type { MemberRole } from "@/lib/roles";
@@ -43,9 +44,11 @@ export default async function DashboardLayout({
   // (AC-11); the chip switches itself on and off from them. A failed read only leaves the role line
   // in place; it never blocks the app.
   const renderedAt = new Date();
-  const [{ timezone }, viewings] = await Promise.all([
+  // "Последно отворени" (FR-SHL-02): a failed read leaves the section out, never blocks the app.
+  const [{ timezone }, viewings, recent] = await Promise.all([
     getAgencySettings(membership.agency_id),
     new ViewingRepository(supabase).aroundNowFor(user.id, membership.agency_id, renderedAt).catch(() => []),
+    new RecentViewService(supabase).list(user.id, membership.agency_id).catch(() => []),
   ]);
 
   const t = await getTranslations("header");
@@ -64,11 +67,11 @@ export default async function DashboardLayout({
     <CallIntentProvider timeZone={timezone}>
       <div className="flex h-screen overflow-hidden">
         {/* Sidebar */}
-        <Sidebar user={shellUser} agencyName={agencyName} />
+        <Sidebar user={shellUser} agencyName={agencyName} recent={recent} />
 
         {/* Main content */}
         <div className="flex flex-1 flex-col overflow-hidden w-full max-w-full">
-          <Header user={shellUser} agencyName={agencyName} />
+          <Header user={shellUser} agencyName={agencyName} recent={recent} />
           <main className="relative flex-1 overflow-y-auto bg-background p-4 md:p-6">
             {children}
           </main>

@@ -3100,5 +3100,19 @@
     "changeDeal": "Change",
     "taskCreated": "Task added",
     "loading": "Loading…"
+  },
+  "RecentItems": {
+    "title": "Recently opened",
+    "roles": {
+      "buyer": "Buyer",
+      "owner": "Owner",
+      "tenant": "Tenant"
+    },
+    "types": {
+      "contact": "Contact",
+      "inquiry": "Inquiry"
+    },
+    "area": "{area} m²",
+    "unknownCaller": "Unknown caller"
   }
 }
