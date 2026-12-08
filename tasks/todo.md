@@ -293,12 +293,12 @@ RPC `mark_notifications_read(p_ids uuid[])` or a plain update under RLS (pick th
 the build). **Seed:** unread notifications for `broker@`, one group of 12 deal handovers.
 
 **Acceptance criteria:**
-- [ ] A manager assigning an inquiry, a deal, a task or a property to a broker writes one row each; self-assignment writes none; a system write (`auth.uid()` NULL) writes none; an imported inquiry writes none (AC-9)
-- [ ] A broker with `task_assigned` off gets no task rows; the 12-deal handover writes 12 rows (AC-9)
-- [ ] A user reads and marks only their own rows; can't change anything but `read_at`; Beta and `anon` see none (AC-9)
+- [x] A manager assigning an inquiry, a deal, a task or a property to a broker writes one row each; self-assignment writes none; a system write (`auth.uid()` NULL) writes none; an imported inquiry writes none (AC-9)
+- [x] A broker with `task_assigned` off gets no task rows; the 12-deal handover writes 12 rows (AC-9)
+- [x] A user reads and marks only their own rows; can't change anything but `read_at`; Beta and `anon` see none (AC-9)
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db` (new `118-notifications.sql`, catalog; `108-member-handover.sql` and `109-bulk-update-opportunities.sql` still pass)
+- [x] `npx supabase db reset`, `npm run test:db` (new `118-notifications.sql`, catalog; `108-member-handover.sql` and `109-bulk-update-opportunities.sql` still pass)
 
 **Dependencies:** Task 1
 **Files likely touched:** `supabase/migrations/*_notifications_in_app.sql`, `supabase/tests/database/{118-notifications,010-rls-catalog}.sql`, `supabase/seed.sql`, `src/types/database.ts`

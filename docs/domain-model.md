@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 110th migration
-(`20261208000007_agency_profile.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 111th migration
+(`20261208000008_notifications_in_app.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -130,6 +130,7 @@ erDiagram
     text display_name
     text locale "bg | en"
     boolean digest_enabled "default true; daily digest on/off"
+    jsonb notification_prefs "default {}; kind -> false turns a bell kind off"
   }
 ```
 
@@ -437,6 +438,37 @@ erDiagram
 Written only by the service role (the digest route and `after()` work); a member reads their
 own rows, an owner or manager the agency's. `pending` is a claim in flight; `sent` and
 `pending` block a repeat, `failed` and `skipped` (an empty digest) can be claimed again.
+
+**In-app notifications** (the bell; `spec/app-polish.md`, AD-076, migration
+`20261208000008_notifications_in_app.sql`):
+
+```mermaid
+erDiagram
+  agencies ||--o{ notifications : has
+  AUTH_USERS ||--o{ notifications : "recipient"
+  notifications {
+    uuid id PK
+    uuid agency_id FK
+    uuid user_id FK "recipient"
+    text kind "inquiry_assigned | deal_assigned | task_assigned | property_assigned"
+    text entity_type "inquiry | opportunity | task | property (matches kind)"
+    uuid entity_id "no FK: one of four tables"
+    uuid actor_id FK "who assigned; never NULL from the trigger"
+    timestamptz created_at
+    timestamptz read_at "NULL = unread"
+  }
+```
+
+- **Written only by `notify_assignment()`** (`SECURITY DEFINER`, `AFTER INSERT OR UPDATE OF
+  assigned_to` on `inquiries`, `opportunities`, `tasks`, `properties`): one row when the
+  assignee is set or changed by a signed-in member other than the assignee, the row has no
+  `import_job_id`, the assignee is an active member of the row's agency, and their
+  `profiles.notification_prefs` doesn't set the kind to `false`. Bulk changes and the handover
+  fire per row, so they write one row per record; the bell groups them.
+- **No stored text:** the bell builds it from i18n keys and the entity's current title; a row
+  whose entity is gone is skipped on read.
+- Members read their own rows in their active agency and may set `read_at` only (column grant);
+  no insert or delete. Read rows older than 90 days are purged by the daily-digest cron.
 
 ### 2.7 Property
 
@@ -1370,6 +1402,9 @@ The "Enforced by" column tells you which layer to change and test.
 | A1 | `audit_log` is append-only, written by triggers | no insert/update/delete policy for members; SECURITY DEFINER triggers on opportunities, contacts (imported contacts via `audit_imported_contact_created`, detail edits via `audit_contact_details`), contact methods (`audit_contact_methods`), inquiries (`audit_inquiry_changes`), properties, listings, opportunity–property links and requirements |
 | E1 | One delivery per `(user_id, kind, period_key)`: a send is claimed by inserting a `pending` row first (AD-051) | unique constraint `uq_notification_deliveries_key` + `071-notification-deliveries.sql` |
 | E2 | Clients never write `notification_deliveries`; members read their own rows, owners and managers the agency's | RLS (no write policy, writes revoked) + `071-notification-deliveries.sql` |
+| E3 | A bell notification is written only when someone else assigns you work: never for self-assignment, a system write (`auth.uid()` NULL), an import, an inactive member or a kind you turned off; one row per record (AD-076) | trigger function `notify_assignment()` on the four tables + `118-notifications.sql` |
+| E4 | A member reads only their own notifications in their active agency and changes only `read_at`; no member inserts or deletes them | RLS on `notifications`, `GRANT UPDATE (read_at)` only + `118-notifications.sql` |
+| E5 | `notification_prefs` holds only the four kinds, as booleans; a missing key means on | `CHECK profiles_notification_prefs_shape` + `118-notifications.sql` |
 | L1 | Settlements are read by every signed-in user and written only by migrations | RLS `FORCE` with a `SELECT` policy only, writes revoked from `authenticated`, all access from `anon` + `072-properties.sql` |
 | L2 | A property row points only at its own agency's rows (area, listing, party, link, task, note) | composite `(agency_id, x_id)` foreign keys (AD-057) + `072-properties.sql` |
 | L3 | An apartment has 1–9 rooms; a plot has `plot_m2` and no rooms or floor; `floor ≤ floors_total` (rule 3) | `CHECK`s on `properties` |

@@ -1040,3 +1040,45 @@ BEGIN
             now() - interval '200 days', now() - interval '150 days');
   END LOOP;
 END $$;
+
+-- ── app-polish: in-app notifications for broker@ (AD-076) ───────────────────
+-- Seeded directly (no signed-in user, so the triggers write nothing here). The manager handed
+-- 12 deals over within one minute (one grouped bell row), then gave a task, an inquiry and a
+-- property; one older property row is already read.
+DO $$
+DECLARE
+  v_a RECORD;
+BEGIN
+  FOR v_a IN
+    SELECT * FROM (VALUES
+      ('11111111-1111-1111-1111-111111111111'::uuid, '11111111-4444-4444-4444-444444444444'::uuid, '11111111-3333-3333-3333-333333333333'::uuid),
+      ('22222222-1111-1111-1111-111111111111'::uuid, '22222222-4444-4444-4444-444444444444'::uuid, '22222222-3333-3333-3333-333333333333'::uuid)
+    ) AS t(agency_id, broker_id, manager_id)
+  LOOP
+    INSERT INTO public.notifications (agency_id, user_id, kind, entity_type, entity_id, actor_id, created_at)
+    SELECT v_a.agency_id, v_a.broker_id, 'deal_assigned', 'opportunity', o.id, v_a.manager_id,
+           now() - interval '3 hours' + (row_number() OVER (ORDER BY o.id)) * interval '2 seconds'
+    FROM (SELECT id FROM public.opportunities
+          WHERE agency_id = v_a.agency_id AND assigned_to = v_a.broker_id
+          ORDER BY created_at DESC, id LIMIT 12) o;
+
+    INSERT INTO public.notifications (agency_id, user_id, kind, entity_type, entity_id, actor_id, created_at)
+    SELECT v_a.agency_id, v_a.broker_id, 'task_assigned', 'task', t.id, v_a.manager_id, now() - interval '25 minutes'
+    FROM public.tasks t
+    WHERE t.agency_id = v_a.agency_id AND t.assigned_to = v_a.broker_id AND t.status = 'pending'
+    ORDER BY t.due_at, t.id LIMIT 1;
+
+    INSERT INTO public.notifications (agency_id, user_id, kind, entity_type, entity_id, actor_id, created_at)
+    SELECT v_a.agency_id, v_a.broker_id, 'inquiry_assigned', 'inquiry', i.id, v_a.manager_id, now() - interval '10 minutes'
+    FROM public.inquiries i
+    WHERE i.agency_id = v_a.agency_id AND i.assigned_to = v_a.broker_id
+    ORDER BY i.created_at DESC, i.id LIMIT 1;
+
+    INSERT INTO public.notifications (agency_id, user_id, kind, entity_type, entity_id, actor_id, created_at, read_at)
+    SELECT v_a.agency_id, v_a.broker_id, 'property_assigned', 'property', p.id, v_a.manager_id,
+           now() - interval '2 days', now() - interval '1 day'
+    FROM public.properties p
+    WHERE p.agency_id = v_a.agency_id AND p.assigned_to = v_a.broker_id
+    ORDER BY p.code, p.id LIMIT 1;
+  END LOOP;
+END $$;
