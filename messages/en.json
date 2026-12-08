@@ -560,6 +560,19 @@
       "saving": "Saving…",
       "saveChanges": "Save changes",
       "addLeadSource": "Add lead source"
+    },
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "dragToReorder": "Drag to reorder",
+    "savingOrder": "Saving order…",
+    "reorderFailed": "The new order wasn't saved. Try again.",
+    "orderHint": "The order here is the order in every source list.",
+    "dnd": {
+      "instructions": "To pick up a source, press space or enter. Use the arrow keys to move it, space or enter to drop it, and escape to cancel.",
+      "started": "Source picked up.",
+      "moved": "Source moved.",
+      "dropped": "Source dropped.",
+      "cancelled": "Move cancelled."
     }
   },
   "SettingsTeam": {

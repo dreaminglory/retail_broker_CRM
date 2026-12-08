@@ -84,6 +84,19 @@ export class LeadSourceRepository {
     return data as LeadSource;
   }
 
+  /** One update per row (a few dozen sources at most), each scoped to the agency. */
+  async reorder(agencyId: string, rows: Array<{ id: string; sort_order: number }>): Promise<void> {
+    for (const { id, sort_order } of rows) {
+      const { error } = await this.db
+        .from('lead_sources')
+        .update({ sort_order })
+        .eq('id', id)
+        .eq('agency_id', agencyId);
+
+      if (error) throw new DomainError('errors.saveFailed', `Failed to reorder lead source ${id}: ${error.message}`);
+    }
+  }
+
   async delete(id: string, agencyId: string): Promise<void> {
     const { error } = await this.db
       .from('lead_sources')

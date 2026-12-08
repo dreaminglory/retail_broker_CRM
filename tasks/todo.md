@@ -37,12 +37,12 @@ caller's agency), `reorderLeadSourcesAction` in `settings/lead-sources/actions.t
 with a rollback toast. Check every source select orders by `sort_order`.
 
 **Acceptance criteria:**
-- [ ] Moving a source up saves at once and the inquiry form lists the new order (AC-12)
-- [ ] A broker's reorder is refused; an id from Beta is refused
+- [x] Moving a source up saves at once and the inquiry form lists the new order (AC-12)
+- [x] A broker's reorder is refused; an id from Beta is refused
 
 **Verification:**
-- [ ] `npx vitest run src/app/(dashboard)/settings/lead-sources src/domain/lead-sources`
-- [ ] Browser: reorder as manager, bg and en, 390 px
+- [x] `npx vitest run src/app/(dashboard)/settings/lead-sources src/domain/lead-sources`
+- [x] Browser: reorder as manager, bg and en, 390 px
 
 **Dependencies:** Task 1
 **Files likely touched:** `src/domain/lead-sources/{service,validation}.ts` (+ tests), `src/app/(dashboard)/settings/lead-sources/{actions.ts,actions.test.ts,lead-source-list-client.tsx}`, `messages/{bg,en}.json`
