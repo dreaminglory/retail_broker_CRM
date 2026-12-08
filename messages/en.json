@@ -3079,5 +3079,26 @@
       "cancel": "Cancel"
     },
     "reminderTitle": "Renew contract #{code}"
+  },
+  "NewMenu": {
+    "button": "New",
+    "open": "Create new",
+    "shortcutHint": "Shortcut",
+    "items": {
+      "inquiry": "Inquiry",
+      "contact": "Contact",
+      "deal": "Deal",
+      "property": "Property",
+      "task": "Task"
+    },
+    "taskTitle": "New task",
+    "dealLabel": "Deal",
+    "dealPlaceholder": "Search deals by name…",
+    "dealResults": "{count, plural, =0 {No deals found} one {# deal found} other {# deals found}}",
+    "searching": "Searching…",
+    "noDeals": "No deals found",
+    "changeDeal": "Change",
+    "taskCreated": "Task added",
+    "loading": "Loading…"
   }
 }

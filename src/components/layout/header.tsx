@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { findNavItem } from "./nav-config";
 import type { ShellUser } from "./shell-types";
 import { MobileSidebar } from "./sidebar";
+import { NewMenu } from "./new-menu";
 
 type HeaderProps = {
   user: ShellUser;
@@ -15,9 +16,8 @@ type HeaderProps = {
 };
 
 /**
- * Bright header: the breadcrumb (group › page). Search and the profile menu live
- * in the sidebar (founder, checkpoint 1); no bell, no "+ Ново"
- * (spec ui-bright: left out, logged in SPEC.md).
+ * Bright header: the breadcrumb (group › page), then + Ново at the right (app-polish FR-SHL-01).
+ * Search and the profile menu live in the sidebar (founder, checkpoint 1).
  */
 export function Header({ user, agencyName }: HeaderProps) {
   const pathname = usePathname();
@@ -50,6 +50,10 @@ export function Header({ user, agencyName }: HeaderProps) {
           </ol>
         )}
       </nav>
+
+      <div className="flex shrink-0 items-center gap-2">
+        <NewMenu />
+      </div>
     </header>
   );
 }

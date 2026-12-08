@@ -2,6 +2,7 @@
 
 import { useState, useTransition, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
+import { useNewParamDialog } from "@/lib/new-flow/use-new-param-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -115,7 +116,7 @@ export function OpportunitiesPageClient({
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
 
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useNewParamDialog();
   const [search, setSearch] = useState(initialSearch);
 
   const [quickResults, setQuickResults] = useState<Opportunity[]>([]);

@@ -2,6 +2,7 @@
 
 import { useState, useTransition, useEffect } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { useNewParamDialog } from "@/lib/new-flow/use-new-param-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -102,7 +103,7 @@ export function InquiriesPageClient({
   const duration = useDuration();
   const { handlers, dialogs } = useInquiryActions({ leadSources, stages, brokers, inactiveAssigneeNames, timeZone });
 
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useNewParamDialog();
   const [search, setSearch] = useState(initialSearch);
 
   const [quickResults, setQuickResults] = useState<Inquiry[]>([]);

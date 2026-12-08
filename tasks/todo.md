@@ -178,13 +178,13 @@ from the deal page into `components/domain/tasks/task-create-form.tsx` (the deal
 component). `N` opens the menu when no input has focus. At 390 px the button shows the icon only.
 
 **Acceptance criteria:**
-- [ ] Each of the five entries opens its create flow and saves (AC-8)
-- [ ] The deal page's add-task flow still works through the extracted form
-- [ ] `N` opens the menu; typing "n" in a field doesn't
+- [x] Each of the five entries opens its create flow and saves (AC-8)
+- [x] The deal page's add-task flow still works through the extracted form
+- [x] `N` opens the menu; typing "n" in a field doesn't
 
 **Verification:**
-- [ ] `npm run typecheck`, `npm run lint`, `npm run test`
-- [ ] Browser: all five, bg and en, 1280 and 390 px
+- [x] `npm run typecheck`, `npm run lint`, `npm run test`
+- [x] Browser: all five, bg and en, 1280 and 390 px
 
 **Dependencies:** Task 1
 **Files likely touched:** `src/components/layout/{header,new-menu}.tsx`, `src/components/domain/tasks/task-create-form.tsx`, `src/app/(dashboard)/{inquiries,contacts,opportunities}/*-page-client.tsx`, `src/app/(dashboard)/opportunities/[id]/opportunity-detail-client.tsx`, `messages/{bg,en}.json`
