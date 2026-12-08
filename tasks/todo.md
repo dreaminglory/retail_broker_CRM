@@ -375,11 +375,11 @@ dialogs in dark, bg and en, 1280 and 390 px. Fix what reads wrong through tokens
 pairs to a scratch folder for the founder; they are not committed.
 
 **Acceptance criteria:**
-- [ ] No screen has unreadable text or a white panel in dark; the design guard passes (AC-11)
+- [x] No screen has unreadable text or a white panel in dark; the design guard passes (AC-11)
 - [ ] The founder has the PNG pairs
 
 **Verification:**
-- [ ] `npm run test` (design guard); browser pass recorded in the task's commit message
+- [x] `npm run test` (design guard); browser pass recorded in the task's commit message
 
 **Dependencies:** Task 16
 **Files likely touched:** `src/lib/design-guard.test.ts`, `src/app/globals.css` (only if a token is missing), components found in the pass

@@ -179,6 +179,11 @@
     "description": "Something went wrong on our side. Your data is safe; try again in a moment.",
     "retry": "Try again"
   },
+  "NotFoundPage": {
+    "title": "This page doesn't exist",
+    "description": "The record may have been deleted, or you don't have access to it.",
+    "home": "Go to Today"
+  },
   "nav": {
     "dashboard": "Dashboard",
     "today": "Today",
