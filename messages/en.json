@@ -2119,8 +2119,23 @@
     "newProperty": "New property",
     "empty": "No properties yet. Add the first one.",
     "squareMeters": "{value} m²",
-    "count": "{count, plural, one {# property} other {# properties}}",
     "noMatches": "No properties match these filters.",
+    "tabs": {
+      "label": "Property tabs",
+      "active": "Active",
+      "reserved": "Reserved",
+      "closed": "Closed",
+      "archived": "Archive"
+    },
+    "summary": {
+      "active": "{count} active",
+      "reserved": "{count} reserved",
+      "dropped": "{count, plural, one {# price cut} other {# price cuts}} this week"
+    },
+    "priceChip": {
+      "dropped": "Price cut by",
+      "rose": "Price raised by"
+    },
     "noListing": "No listing",
     "perMonth": "{price}/mo",
     "archived": "Archived",
@@ -2280,13 +2295,6 @@
     "anyListingStatus": "Any",
     "broker": "Broker",
     "allBrokers": "All brokers",
-    "status": "Properties",
-    "statuses": {
-      "active": "Active",
-      "reserved": "Reserved",
-      "closed": "Closed",
-      "archived": "Archive"
-    },
     "priceFrom": "Price from, €",
     "priceTo": "Price to, €",
     "applyPrice": "Apply",

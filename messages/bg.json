@@ -2119,7 +2119,22 @@
     "newProperty": "Нов имот",
     "empty": "Още няма имоти. Добавете първия.",
     "squareMeters": "{value} м²",
-    "count": "{count, plural, one {# имот} other {# имота}}",
+    "tabs": {
+      "label": "Раздели на имотите",
+      "active": "Активни",
+      "reserved": "С капаро",
+      "closed": "Сключени",
+      "archived": "Архив"
+    },
+    "summary": {
+      "active": "{count} активни",
+      "reserved": "{count} с капаро",
+      "dropped": "{count} с намалена цена тази седмица"
+    },
+    "priceChip": {
+      "dropped": "Цената е намалена с",
+      "rose": "Цената е увеличена с"
+    },
     "noMatches": "Няма имоти по тези филтри.",
     "noListing": "Без обява",
     "perMonth": "{price}/мес.",
@@ -2280,13 +2295,6 @@
     "anyListingStatus": "Всякакъв",
     "broker": "Брокер",
     "allBrokers": "Всички брокери",
-    "status": "Имоти",
-    "statuses": {
-      "active": "Активни",
-      "reserved": "С капаро",
-      "closed": "Сключени",
-      "archived": "Архив"
-    },
     "priceFrom": "Цена от, €",
     "priceTo": "Цена до, €",
     "applyPrice": "Приложи",

@@ -6,6 +6,7 @@ import { Building2, Car, Home, LandPlot } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { PropertyType } from "@/domain/properties/types";
 import type { PropertyListRow } from "@/domain/properties/types";
+import { PriceChip } from "./price-chip";
 import { propertyCode, propertyHeadline } from "./property-labels";
 
 type PropertyListTableProps = {
@@ -61,6 +62,11 @@ export function PropertyListTable({ rows, brokerNames, filtered }: PropertyListT
               <Badge variant="secondary" className="ml-1">
                 {enums("listingStatus.reserved")}
               </Badge>
+            )}
+            {listing.id === row.price_listing_id && row.price_delta && row.price_changed_at && (
+              <span className="block">
+                <PriceChip delta={Number(row.price_delta)} changedAt={row.price_changed_at} />
+              </span>
             )}
           </span>
         );

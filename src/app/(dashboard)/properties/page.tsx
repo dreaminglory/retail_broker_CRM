@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { createSupabaseServer } from "@/lib/supabase/server";
+import { FreshNowProvider } from "@/lib/i18n/fresh-now-provider";
 import { getCurrentMembership } from "@/lib/membership";
 import { PAGE_SIZE, loadPage, parsePage } from "@/lib/pagination";
 import { AreaService } from "@/domain/areas/service";
@@ -30,25 +31,28 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
   const locale = (await getLocale()) as Locale;
   const { agencyId } = membership;
 
-  const [paged, brokers, settlement, areas] = await Promise.all([
-    loadPage(page, PAGE_SIZE, (offset, limit) =>
-      new PropertyService(supabase).listPage(agencyId, filters, locale, { offset, limit })
-    ),
+  const properties = new PropertyService(supabase);
+  const [paged, counts, brokers, settlement, areas] = await Promise.all([
+    loadPage(page, PAGE_SIZE, (offset, limit) => properties.listPage(agencyId, filters, locale, { offset, limit })),
+    properties.listCounts(),
     new MemberRepository(supabase).getActiveBrokers(agencyId),
     filters.settlementId ? new SettlementService(supabase).getById(filters.settlementId, locale) : null,
     filters.settlementId ? new AreaService(supabase).listForSettlement(agencyId, filters.settlementId) : [],
   ]);
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <PropertiesPageClient
-        rows={paged.rows}
-        pageInfo={paged.info}
-        filters={filters}
-        brokers={brokers}
-        settlement={settlement}
-        areas={areas.map(({ id, name }) => ({ id, name }))}
-      />
-    </div>
+    <FreshNowProvider now={new Date().toISOString()}>
+      <div className="mx-auto max-w-6xl">
+        <PropertiesPageClient
+          rows={paged.rows}
+          pageInfo={paged.info}
+          counts={counts}
+          filters={filters}
+          brokers={brokers}
+          settlement={settlement}
+          areas={areas.map(({ id, name }) => ({ id, name }))}
+        />
+      </div>
+    </FreshNowProvider>
   );
 }

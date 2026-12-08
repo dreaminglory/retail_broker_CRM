@@ -130,12 +130,12 @@ amber, "€ 10 000 · преди 5 дни" via `useFormatter`) under the price, 
 Портали column, no sync button, no map button.
 
 **Acceptance criteria:**
-- [ ] Tabs, chips and summary match `properties-list.png`; other filters keep working inside a tab (AC-4, AC-5)
-- [ ] bg and en at 1280 and 390 px; no hardcoded strings (AC-13)
+- [x] Tabs, chips and summary match `properties-list.png`; other filters keep working inside a tab (AC-4, AC-5)
+- [x] bg and en at 1280 and 390 px; no hardcoded strings (AC-13)
 
 **Verification:**
-- [ ] `npm run typecheck`, `npm run lint`, `npm run test`
-- [ ] Browser: each tab, bg and en, 1280 and 390 px
+- [x] `npm run typecheck`, `npm run lint`, `npm run test`
+- [x] Browser: each tab, bg and en, 1280 and 390 px
 
 **Dependencies:** Task 5
 **Files likely touched:** `src/app/(dashboard)/properties/{page.tsx,properties-page-client.tsx}`, `src/components/domain/properties/{property-tabs,price-chip,properties-summary}.tsx`, `messages/{bg,en}.json`
