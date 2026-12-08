@@ -9,6 +9,7 @@ import { findNavItem } from "./nav-config";
 import type { ShellUser } from "./shell-types";
 import { MobileSidebar } from "./sidebar";
 import { NewMenu } from "./new-menu";
+import { NotificationBell } from "./notification-bell";
 import type { RecentItem } from "@/domain/recent-views/types";
 
 type HeaderProps = {
@@ -16,13 +17,16 @@ type HeaderProps = {
   agencyName: string;
   recent: RecentItem[];
   agencyLogoUrl: string | null;
+  /** The bell's unread count, read by the layout on each page load. */
+  unreadNotifications: number;
 };
 
 /**
- * Bright header: the breadcrumb (group › page), then + Ново at the right (app-polish FR-SHL-01).
+ * Bright header: the breadcrumb (group › page), then + Ново and the bell at the right (app-polish
+ * FR-SHL-01, FR-NTF-05).
  * Search and the profile menu live in the sidebar (founder, checkpoint 1).
  */
-export function Header({ user, agencyName, recent, agencyLogoUrl }: HeaderProps) {
+export function Header({ user, agencyName, recent, agencyLogoUrl, unreadNotifications }: HeaderProps) {
   const pathname = usePathname();
   const t = useTranslations("nav");
   const found = findNavItem(pathname);
@@ -56,6 +60,7 @@ export function Header({ user, agencyName, recent, agencyLogoUrl }: HeaderProps)
 
       <div className="flex shrink-0 items-center gap-2">
         <NewMenu />
+        <NotificationBell unread={unreadNotifications} />
       </div>
     </header>
   );

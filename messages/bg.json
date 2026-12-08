@@ -3156,5 +3156,29 @@
     "saving": "Запазване…",
     "saved": "Профилът на агенцията е запазен",
     "saveFailed": "Профилът не можа да се запази. Опитай отново."
+  },
+  "Notifications": {
+    "open": "Известия",
+    "openWithCount": "{count, plural, one {Известия, # непрочетено} other {Известия, # непрочетени}}",
+    "title": "Известия",
+    "markAll": "Маркирай всички като прочетени",
+    "empty": "Нямаш нови известия",
+    "loading": "Зареждане…",
+    "loadFailed": "Известията не се заредиха.",
+    "unread": "Непрочетено",
+    "someone": "Колега",
+    "unknownCaller": "непознат",
+    "kinds": {
+      "inquiry_assigned": "{actor} ти възложи запитване от {title}",
+      "deal_assigned": "{actor} ти възложи сделка „{title}“",
+      "task_assigned": "{actor} ти възложи задача „{title}“",
+      "property_assigned": "{actor} ти възложи имот {title}"
+    },
+    "groups": {
+      "inquiry_assigned": "{actor} ти прехвърли {count, plural, one {# запитване} other {# запитвания}}",
+      "deal_assigned": "{actor} ти прехвърли {count, plural, one {# сделка} other {# сделки}}",
+      "task_assigned": "{actor} ти прехвърли {count, plural, one {# задача} other {# задачи}}",
+      "property_assigned": "{actor} ти прехвърли {count, plural, one {# имот} other {# имота}}"
+    }
   }
 }

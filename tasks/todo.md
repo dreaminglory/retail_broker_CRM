@@ -313,13 +313,13 @@ opened, rows with actor, text (i18n keys with the title), relative time and unre
 row links to the filtered list ("Мария К. ти прехвърли 12 сделки"); Маркирай всички; empty state.
 
 **Acceptance criteria:**
-- [ ] As the broker after a manager's assignment, the count shows 1; opening the row goes to the record and clears it (AC-9)
-- [ ] 12 handed-over deals show as one row and reading it marks all 12 (AC-9)
-- [ ] A row for a deleted record is skipped
+- [x] As the broker after a manager's assignment, the count shows 1; opening the row goes to the record and clears it (AC-9)
+- [x] 12 handed-over deals show as one row and reading it marks all 12 (AC-9)
+- [x] A row for a deleted record is skipped
 
 **Verification:**
-- [ ] `npx vitest run src/domain/notifications` (grouping, service suite)
-- [ ] Browser: bg and en, 1280 and 390 px
+- [x] `npx vitest run src/domain/notifications` (grouping, service suite)
+- [x] Browser: bg and en, 1280 and 390 px
 
 **Dependencies:** Task 13
 **Files likely touched:** `src/domain/notifications/in-app/*` (+ tests), `src/app/(dashboard)/notifications/actions.ts` (+ test), `src/components/layout/{header,notification-bell}.tsx`, `src/app/(dashboard)/layout.tsx`, `messages/{bg,en}.json`

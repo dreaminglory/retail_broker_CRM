@@ -6,6 +6,7 @@ import { CallIntentProvider } from "@/components/domain/calls/call-intent-provid
 import { getAgencySettings } from "@/domain/agencies/settings";
 import { ViewingRepository } from "@/domain/viewings/repository";
 import { RecentViewService } from "@/domain/recent-views/service";
+import { NotificationService } from "@/domain/notifications/in-app/service";
 import { agencyLogoUrl } from "@/lib/agency-logo";
 import { getTranslations } from "next-intl/server";
 import type { ShellUser } from "@/components/layout/shell-types";
@@ -46,10 +47,12 @@ export default async function DashboardLayout({
   // in place; it never blocks the app.
   const renderedAt = new Date();
   // "Последно отворени" (FR-SHL-02): a failed read leaves the section out, never blocks the app.
-  const [{ timezone }, viewings, recent] = await Promise.all([
+  // The bell's unread count (FR-NTF-05) is read on each page load; a failed read shows none.
+  const [{ timezone }, viewings, recent, unreadNotifications] = await Promise.all([
     getAgencySettings(membership.agency_id),
     new ViewingRepository(supabase).aroundNowFor(user.id, membership.agency_id, renderedAt).catch(() => []),
     new RecentViewService(supabase).list(user.id, membership.agency_id).catch(() => []),
+    new NotificationService(supabase).unreadCount(user.id, membership.agency_id).catch(() => 0),
   ]);
 
   const t = await getTranslations("header");
@@ -73,7 +76,13 @@ export default async function DashboardLayout({
 
         {/* Main content */}
         <div className="flex flex-1 flex-col overflow-hidden w-full max-w-full">
-          <Header user={shellUser} agencyName={agencyName} recent={recent} agencyLogoUrl={logoUrl} />
+          <Header
+            user={shellUser}
+            agencyName={agencyName}
+            recent={recent}
+            agencyLogoUrl={logoUrl}
+            unreadNotifications={unreadNotifications}
+          />
           <main className="relative flex-1 overflow-y-auto bg-background p-4 md:p-6">
             {children}
           </main>

@@ -3156,5 +3156,29 @@
     "saving": "Saving…",
     "saved": "Agency profile saved",
     "saveFailed": "The profile couldn't be saved. Try again."
+  },
+  "Notifications": {
+    "open": "Notifications",
+    "openWithCount": "{count, plural, one {Notifications, # unread} other {Notifications, # unread}}",
+    "title": "Notifications",
+    "markAll": "Mark all as read",
+    "empty": "You have no new notifications",
+    "loading": "Loading…",
+    "loadFailed": "Notifications didn't load.",
+    "unread": "Unread",
+    "someone": "A colleague",
+    "unknownCaller": "an unknown caller",
+    "kinds": {
+      "inquiry_assigned": "{actor} assigned you an inquiry from {title}",
+      "deal_assigned": "{actor} assigned you the deal “{title}”",
+      "task_assigned": "{actor} assigned you the task “{title}”",
+      "property_assigned": "{actor} assigned you property {title}"
+    },
+    "groups": {
+      "inquiry_assigned": "{actor} handed you {count, plural, one {# inquiry} other {# inquiries}}",
+      "deal_assigned": "{actor} handed you {count, plural, one {# deal} other {# deals}}",
+      "task_assigned": "{actor} handed you {count, plural, one {# task} other {# tasks}}",
+      "property_assigned": "{actor} handed you {count, plural, one {# property} other {# properties}}"
+    }
   }
 }
