@@ -3193,5 +3193,12 @@
       "task_assigned": "{actor} handed you {count, plural, one {# task} other {# tasks}}",
       "property_assigned": "{actor} handed you {count, plural, one {# property} other {# properties}}"
     }
+  },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "switch": "Theme: {current}. Switch to: {next}",
+    "error": "Couldn't change the theme"
   }
 }

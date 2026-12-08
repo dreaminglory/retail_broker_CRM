@@ -358,11 +358,11 @@ naming the next state; `setThemeAction` writes the cookie (1 year, `SameSite=Lax
 follow the cookie too.
 
 **Acceptance criteria:**
-- [ ] Each state survives reload with no flash of the wrong theme (AC-11)
-- [ ] `system` follows the OS setting (emulated in the browser pane)
+- [x] Each state survives reload with no flash of the wrong theme (AC-11)
+- [x] `system` follows the OS setting (emulated in the browser pane)
 
 **Verification:**
-- [ ] `npx vitest run src/lib/theme`; browser with `colorScheme` emulation
+- [x] `npx vitest run src/lib/theme`; browser with `colorScheme` emulation
 
 **Dependencies:** Task 1
 **Files likely touched:** `src/lib/theme.ts` (+ test), `src/app/layout.tsx`, `src/components/layout/{sidebar,theme-toggle}.tsx`, `src/app/(dashboard)/theme-actions.ts`, `messages/{bg,en}.json`

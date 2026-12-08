@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
@@ -66,6 +68,7 @@ export default async function DashboardLayout({
     viewings,
     renderedAt: renderedAt.toISOString(),
     timeZone: timezone,
+    theme: parseTheme((await cookies()).get(THEME_COOKIE)?.value),
   };
 
   return (

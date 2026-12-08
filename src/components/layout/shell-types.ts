@@ -1,5 +1,6 @@
 import type { CurrentViewingRow } from "@/domain/viewings/current";
 import type { MemberRole } from "@/lib/roles";
+import type { Theme } from "@/lib/theme";
 
 /** Who is signed in, loaded once by the dashboard layout for the sidebar and header. */
 export type ShellUser = {
@@ -15,4 +16,6 @@ export type ShellUser = {
   renderedAt: string;
   /** The agency's timezone, for the chip's time. */
   timeZone: string;
+  /** This browser's theme cookie (AD-079), for the toggle in the user block. */
+  theme: Theme;
 };

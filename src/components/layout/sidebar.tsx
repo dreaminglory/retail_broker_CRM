@@ -13,6 +13,7 @@ import { isNavItemActive, visibleNavGroups } from "./nav-config";
 import type { ShellUser } from "./shell-types";
 import { initials } from "@/lib/initials";
 import { UserMenu } from "./user-menu";
+import { ThemeToggle } from "./theme-toggle";
 import { ComingSoonBadge } from "./coming-soon";
 import { RecentItems } from "./recent-items";
 import type { RecentItem } from "@/domain/recent-views/types";
@@ -140,8 +141,11 @@ export function Sidebar({ user, agencyName, recent, agencyLogoUrl }: SidebarProp
       {/* Hidden when collapsed (spec rule 11): titles need the width. */}
       {!collapsed && <RecentItems initial={recent} renderedAt={user.renderedAt} />}
 
-      <div className="border-t border-border p-3">
-        <UserMenu user={user} collapsed={collapsed} />
+      <div className={cn("flex items-center gap-1 border-t border-border p-3", collapsed && "flex-col")}>
+        <div className="min-w-0 flex-1">
+          <UserMenu user={user} collapsed={collapsed} />
+        </div>
+        <ThemeToggle theme={user.theme} />
       </div>
     </aside>
   );
@@ -176,8 +180,11 @@ export function MobileSidebar({ user, agencyName, recent, agencyLogoUrl }: Sideb
           </div>
           <SidebarNav role={user.role} onNavigate={() => setOpen(false)} />
           <RecentItems initial={recent} renderedAt={user.renderedAt} onNavigate={() => setOpen(false)} />
-          <div className="border-t border-border p-3">
-            <UserMenu user={user} />
+          <div className="flex items-center gap-1 border-t border-border p-3">
+            <div className="min-w-0 flex-1">
+              <UserMenu user={user} />
+            </div>
+            <ThemeToggle theme={user.theme} />
           </div>
         </SheetContent>
       </Sheet>

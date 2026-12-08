@@ -3193,5 +3193,12 @@
       "task_assigned": "{actor} ти прехвърли {count, plural, one {# задача} other {# задачи}}",
       "property_assigned": "{actor} ти прехвърли {count, plural, one {# имот} other {# имота}}"
     }
+  },
+  "theme": {
+    "light": "Светла",
+    "dark": "Тъмна",
+    "system": "Като системата",
+    "switch": "Тема: {current}. Превключи на: {next}",
+    "error": "Темата не се смени"
   }
 }

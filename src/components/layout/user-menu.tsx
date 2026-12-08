@@ -95,7 +95,6 @@ export function UserMenu({ user, collapsed = false }: { user: ShellUser; collaps
                 <span className="block truncate text-small text-muted-foreground">{tRoles(user.role)}</span>
               )}
             </span>
-            <Settings className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </>
         )}
       </DropdownMenuTrigger>
