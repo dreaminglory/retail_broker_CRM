@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 109th migration
-(`20261208000006_recent_views.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 110th migration
+(`20261208000007_agency_profile.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -112,6 +112,7 @@ erDiagram
     text name
     text slug UK
     jsonb settings "timezone, default_currency"
+    text logo_path "NULL | <agency id>/<file> in agency-logos"
   }
   agency_memberships {
     uuid user_id FK
@@ -131,6 +132,13 @@ erDiagram
     boolean digest_enabled "default true; daily digest on/off"
   }
 ```
+
+- **Agency profile (AD-078):** name (2–100), `settings.timezone` (an IANA zone) and `logo_path`
+  change only through `update_agency_profile` (`SECURITY DEFINER`, owner of
+  `current_agency_id()`); no member has an `UPDATE` policy on `agencies`, so `slug`,
+  `property_code_seq` and other settings keys never change from the app. The logo lives in the
+  public Storage bucket `agency-logos` (≤ 512 KB, PNG/JPEG/WebP): read by public URL, written
+  and removed only by the owner, inside the folder named after their agency.
 
 ### 2.2 Lead intake
 
@@ -1412,6 +1420,7 @@ The "Enforced by" column tells you which layer to change and test.
 | D4 | `signed_with` is an open party of the property when set; ending that party later doesn't end the mandate; a merge moves it to the winner | trigger `trg_guard_mandate_write` (`errors.mandate.signed_with`), RPC `merge_contacts` + `113-mandates.sql` |
 | D5 | An exclusive mandate has an expiry; the expiry is after the start; notes ≤ 500; any member reads and writes the agency's mandates, only owners and managers delete them | `CHECK`s `mandates_exclusive_expiry`, `mandates_expiry_after_start`, RLS on `mandates` + `113-mandates.sql`; `saveMandateSchema` + `validation.test.ts` |
 | F5 | Any member reads the agency's offers and writes them through the RPCs; only owners and managers delete them, and a deleted offer takes its counters | RLS on `offers`, FK `fk_offers_parent` (`CASCADE`) + `112-offers.sql` |
+| T10 | Only the owner changes the agency's name, timezone and logo, and nothing else on the row; the logo path is in their own agency's folder; only the owner writes that folder (AD-078) | `update_agency_profile` (role, name, `pg_timezone_names`, path checks), no `UPDATE` policy on `agencies`, `CHECK agencies_logo_path_format`, Storage policies `agency_logos_owner_*` + `117-agency-profile.sql`, `040-role-policies.sql` |
 | R1 | A member's recent views are theirs alone, in their active agency; they point only at a record of that agency; at most 20 are kept (AD-077) | RLS on `recent_views` (own rows, no `INSERT`/`UPDATE` grant) + `record_view` (agency check, trim) + `116-recent-views.sql` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |

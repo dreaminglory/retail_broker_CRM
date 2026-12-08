@@ -224,12 +224,12 @@ must start with the agency id, touches only `name`, `settings.timezone`, `logo_p
 first folder is `current_agency_id()` and `current_user_role() = 'owner'`.
 
 **Acceptance criteria:**
-- [ ] The owner changes name, timezone and logo path; a manager and a broker are refused; `slug` can't change (AC-10)
-- [ ] An Alpha owner can't write to Beta's folder; an Alpha broker can't write to Alpha's (AC-10)
-- [ ] An unknown timezone and a 1-char name are refused with i18n keys
+- [x] The owner changes name, timezone and logo path; a manager and a broker are refused; `slug` can't change (AC-10)
+- [x] An Alpha owner can't write to Beta's folder; an Alpha broker can't write to Alpha's (AC-10)
+- [x] An unknown timezone and a 1-char name are refused with i18n keys
 
 **Verification:**
-- [ ] `npx supabase db reset`, `npm run test:db` (new `117-agency-profile.sql`)
+- [x] `npx supabase db reset`, `npm run test:db` (new `117-agency-profile.sql`)
 
 **Dependencies:** Task 1
 **Files likely touched:** `supabase/migrations/*_agency_profile.sql`, `supabase/tests/database/117-agency-profile.sql`, `src/types/database.ts`

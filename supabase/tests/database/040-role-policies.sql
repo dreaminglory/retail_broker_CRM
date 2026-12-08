@@ -65,9 +65,10 @@ SELECT lives_ok(
     'Owner can invite owner'
 );
 
-SELECT lives_ok(
-    $$ UPDATE agencies SET name = 'Renamed' WHERE id = current_setting('test.a1')::uuid $$,
-    'Owner can update agency settings'
+-- AD-078: no member writes agencies directly; the owner goes through update_agency_profile.
+SELECT is_empty(
+    $$ UPDATE agencies SET name = 'Renamed' WHERE id = current_setting('test.a1')::uuid RETURNING id $$,
+    'Owner cannot update the agency row directly (AD-078)'
 );
 
 

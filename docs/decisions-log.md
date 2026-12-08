@@ -876,7 +876,9 @@ policy).
 - Name, timezone (`settings->>'timezone'`) and the new `agencies.logo_path` change only through
   `update_agency_profile` (`SECURITY DEFINER`, owner of `current_agency_id()` only, fixed
   columns). There is no `UPDATE` policy on `agencies` for members: a policy can't limit columns,
-  and `slug`, `property_code_seq` and the other settings keys must not change.
+  and `slug`, `property_code_seq` and the other settings keys must not change. The older
+  `owners_can_update_agency` policy (any column) is dropped in `20261208000007_agency_profile.sql`;
+  no app code used it.
 - Logos live in the bucket `agency-logos`: public read, path `<agency_id>/<random>.<ext>`,
   ≤ 512 KB, PNG/JPEG/WebP, insert/update/delete only when the first folder is
   `current_agency_id()` and the caller is its owner. A logo isn't personal data, so a public URL
