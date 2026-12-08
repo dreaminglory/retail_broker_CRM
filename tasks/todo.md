@@ -163,9 +163,9 @@ amber, "€ 10 000 · преди 5 дни" via `useFormatter`) under the price, 
 **Estimated scope:** S
 
 ### Checkpoint: Phases 1–3
-- [ ] `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:db`, `npm run test:services`
-- [ ] `/review` of Phases 1–3
-- [ ] Founder looks at Contacts and Properties next to the PNGs and confirms "Без отговорник" (spec A2)
+- [x] `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:db`, `npm run test:services`
+- [x] `/review` of Phases 1–3 (fixes in 4bfacf6..aabe162)
+- [ ] Founder looks at Contacts and Properties next to the PNGs and confirms "Без отговорник" (spec A2). A2 confirmed 2026-12-08 (AD-080); the side-by-side with the PNGs is still open
 
 ## Phase 4: Shell
 
@@ -421,7 +421,7 @@ scale-check section; `SPEC.md` status.
 - [ ] Docs and BRD match what was built
 
 **Verification:**
-- [ ] `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:db`, `npm run test:services`, `npm run test:e2e`
+- [x] `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:db`, `npm run test:services`, `npm run test:e2e`
 
 **Dependencies:** Task 18
 **Files likely touched:** `docs/domain-model.md`, `docs/BRD.md`, `SPEC.md`, `scripts/app-polish/scale.sql`, `tasks/plan.md`

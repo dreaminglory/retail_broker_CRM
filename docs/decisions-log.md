@@ -903,8 +903,8 @@ and nothing else on the row may move.
 **Revisit if:** usage shows few dark or system cookies after two weeks (spec A5).
 
 ### AD-080: Who counts as a buyer, owner or tenant in the contacts list
-**Proposed** (app-polish Phases 1–3 review, 2026-12-08); awaits the founder's confirmation of
-spec A2 at the Phase 3 checkpoint. Cited from `20261208000001_contact_list.sql`.
+**Accepted** (app-polish Phases 1–3 review, 2026-12-08; spec A2 confirmed by the founder
+2026-12-08). Cited from `20261208000001_contact_list.sql`.
 - A deal's primary contact takes the deal's type as its role (buyer → Купувачи, seller or
   landlord → Собственици, tenant → Наематели): most deals have no participant row for it.
 - A participant counts only in the roles `buyer`, `seller`, `landlord`, `tenant`. A
@@ -919,7 +919,7 @@ owner nobody works with is exactly the contact a manager wants to see.
 **Revisit if:** pilot managers find owner-only contacts noisy in "Без отговорник".
 
 ### AD-081: The Купувачи column counts new matches and streams in
-**Proposed** (app-polish Phases 1–3 review, 2026-12-08); awaits the founder's confirmation.
+**Accepted** (app-polish Phases 1–3 review, 2026-12-08; confirmed by the founder 2026-12-08).
 Cited from `20261208000003_match_counts.sql` and `src/app/(dashboard)/properties/page.tsx`.
 - The count is what the property's matches section shows by default: open buyer/tenant deals
   that fit and are not linked to the property yet. A deal already proposed (linked) no longer
