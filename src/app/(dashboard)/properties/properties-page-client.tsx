@@ -8,13 +8,15 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ListPager } from "@/components/ui/list-pager";
 import { PropertyFilters } from "@/components/domain/properties/property-filters";
+import { PropertyGrid } from "@/components/domain/properties/property-grid";
 import type { BuyerCounts } from "@/components/domain/properties/buyer-count";
 import { PropertyListTable } from "@/components/domain/properties/property-list-table";
 import { PropertyListTabs } from "@/components/domain/properties/property-list-tabs";
 import { PropertiesSummary } from "@/components/domain/properties/properties-summary";
+import { ViewSwitch } from "@/components/domain/properties/view-switch";
 import type { Area } from "@/domain/areas/types";
 import type { ActiveBroker } from "@/domain/members/types";
-import { isFilteredList, type PropertyListFilters } from "@/domain/properties/list-filters";
+import { isFilteredList, type PropertyListFilters, type PropertyView } from "@/domain/properties/list-filters";
 import type { PropertyListCounts, PropertyListRow } from "@/domain/properties/types";
 import type { Settlement } from "@/domain/settlements/types";
 import type { PageInfo } from "@/lib/pagination";
@@ -51,6 +53,16 @@ export function PropertiesPageClient({ rows, pageInfo, counts, buyers, filters, 
     startTransition(() => router.push(query ? `${pathname}?${query}` : pathname));
   }
 
+  /** The list or the grid over the same rows; the page stays (AC-7). */
+  function setView(view: PropertyView) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (view === "grid") params.set("view", "grid");
+    else params.delete("view");
+    const query = params.toString();
+    startTransition(() => router.push(query ? `${pathname}?${query}` : pathname));
+  }
+
+  const view = filters.view ?? "list";
   const brokerNames = new Map(brokers.map((broker) => [broker.id, broker.display_name]));
 
   return (
@@ -76,9 +88,14 @@ export function PropertiesPageClient({ rows, pageInfo, counts, buyers, filters, 
           settlement={settlement}
           areas={areas}
           onChange={updateParams}
+          trailing={<ViewSwitch view={view} onChange={setView} />}
         />
         <div className={cn("transition-opacity", pending && "opacity-60")} aria-busy={pending}>
-          <PropertyListTable rows={rows} buyers={buyers} brokerNames={brokerNames} filtered={isFilteredList(filters)} />
+          {view === "grid" ? (
+            <PropertyGrid rows={rows} buyers={buyers} filtered={isFilteredList(filters)} />
+          ) : (
+            <PropertyListTable rows={rows} buyers={buyers} brokerNames={brokerNames} filtered={isFilteredList(filters)} />
+          )}
         </div>
         <div className="border-t border-border px-4 sm:px-5">
           <ListPager page={pageInfo.page} pageSize={pageInfo.pageSize} total={pageInfo.total} />

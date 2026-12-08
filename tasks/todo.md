@@ -271,12 +271,12 @@ illustration by type (plan answer 3), title and settlement, type line, price wit
 owner, buyer count. Three columns at 1280 px, one at 390 px; same pager, filters and tabs.
 
 **Acceptance criteria:**
-- [ ] The grid shows the same properties in the same order and pages as the list for any filter (AC-7)
-- [ ] Matches `properties-grid.png`; bg and en at 1280 and 390 px (AC-13)
+- [x] The grid shows the same properties in the same order and pages as the list for any filter (AC-7)
+- [x] Matches `properties-grid.png`; bg and en at 1280 and 390 px (AC-13)
 
 **Verification:**
-- [ ] `npm run typecheck`, `npm run lint`, `npm run test`
-- [ ] Browser: grid in each tab, bg and en, 1280 and 390 px
+- [x] `npm run typecheck`, `npm run lint`, `npm run test`
+- [x] Browser: grid in each tab, bg and en, 1280 and 390 px
 
 **Dependencies:** Task 7
 **Files likely touched:** `src/components/domain/properties/{property-grid,property-card,view-switch}.tsx`, `src/app/(dashboard)/properties/properties-page-client.tsx`, `src/components/illustrations/*` (if the art is reachable), `messages/{bg,en}.json`

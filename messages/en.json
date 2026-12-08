@@ -2159,6 +2159,18 @@
       "listings": "Listings",
       "buyers": "Buyers",
       "broker": "Broker"
+    },
+    "view": {
+      "label": "View",
+      "list": "List",
+      "grid": "Cards"
+    },
+    "grid": {
+      "title": "Property {code}",
+      "floor": "fl. {floor}",
+      "floorOf": "fl. {floor}/{total}",
+      "perSquareMeter": "{price}/m²",
+      "noOwner": "No owner"
     }
   },
   "PropertyForm": {

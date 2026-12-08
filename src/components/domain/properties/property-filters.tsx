@@ -25,9 +25,11 @@ type PropertyFiltersProps = {
   areas: Pick<Area, "id" | "name">[];
   /** URL parameter changes; null clears one. */
   onChange: (changes: Record<string, string | null>) => void;
+  /** At the right of the pill row: the list/grid switch. */
+  trailing?: React.ReactNode;
 };
 
-export function PropertyFilters({ filters, brokers, settlement, areas, onChange }: PropertyFiltersProps) {
+export function PropertyFilters({ filters, brokers, settlement, areas, onChange, trailing }: PropertyFiltersProps) {
   const t = useTranslations("PropertyFilters");
   const enums = useTranslations("Enums");
 
@@ -145,6 +147,7 @@ export function PropertyFilters({ filters, brokers, settlement, areas, onChange 
           brokers.map((broker) => ({ value: broker.id, label: broker.display_name })),
           t("allBrokers"),
         )}
+        {trailing && <div className="ml-auto">{trailing}</div>}
       </div>
 
       <div className="flex flex-wrap items-end justify-between gap-3">

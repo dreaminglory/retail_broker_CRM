@@ -2159,6 +2159,18 @@
       "listings": "Обяви",
       "buyers": "Купувачи",
       "broker": "Брокер"
+    },
+    "view": {
+      "label": "Изглед",
+      "list": "Списък",
+      "grid": "Карти"
+    },
+    "grid": {
+      "title": "Имот {code}",
+      "floor": "ет. {floor}",
+      "floorOf": "ет. {floor}/{total}",
+      "perSquareMeter": "{price}/м²",
+      "noOwner": "Без собственик"
     }
   },
   "PropertyForm": {

@@ -56,6 +56,8 @@ export type PropertyListFields = {
 export type PropertyWithOpenListings = Property &
   PropertyListFields & {
     open_listings: Pick<Listing, 'id' | 'offer_type' | 'price' | 'status'>[];
+    /** The current owners' names (`property_parties`, role owner, not ended). */
+    owner_names: string[];
   };
 
 /** The tab counts of `/properties` and the drops since the agency-local day 6 days ago. */

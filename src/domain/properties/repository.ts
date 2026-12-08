@@ -69,6 +69,8 @@ export class PropertyRepository {
     const select = [
       '*',
       'open_listings:listings!fk_listings_property(id, offer_type, price, status)',
+      // The current owners, by name, for the grid card (FR-PRP-15).
+      'owners:property_parties!fk_property_parties_property(contact:contacts!fk_property_parties_contact(display_name))',
       ...(listingFilter ? ['matching:listings!fk_listings_property!inner(id)'] : []),
     ].join(', ');
 
@@ -77,7 +79,9 @@ export class PropertyRepository {
       .select(select, { count: 'exact' })
       .eq('agency_id', agencyId)
       .eq('tab', filters.status)
-      .in('open_listings.status', OPEN_LISTING_STATUSES);
+      .in('open_listings.status', OPEN_LISTING_STATUSES)
+      .eq('owners.role', 'owner')
+      .is('owners.ended_at', null);
 
     if (filters.type) query = query.eq('type', filters.type);
     if (filters.settlementId) query = query.eq('settlement_id', filters.settlementId);
@@ -99,9 +103,17 @@ export class PropertyRepository {
 
     if (error) throw new DomainError('errors.loadFailed', `Failed to fetch properties: ${error.message}`);
     // The `matching` copy only filters; it isn't sent on to the page.
-    const rows = ((data ?? []) as unknown as (PropertyWithOpenListings & { matching?: unknown })[]).map((row) => {
+    type Raw = Omit<PropertyWithOpenListings, 'owner_names'> & {
+      matching?: unknown;
+      owners?: { contact: { display_name: string } | null }[];
+    };
+    const rows = ((data ?? []) as unknown as Raw[]).map((raw) => {
+      const { owners, ...row } = raw;
       delete row.matching;
-      return row as PropertyWithOpenListings;
+      return {
+        ...row,
+        owner_names: (owners ?? []).flatMap((owner) => (owner.contact ? [owner.contact.display_name] : [])),
+      };
     });
     return { rows, total: count ?? 0 };
   }

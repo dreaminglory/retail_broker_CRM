@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
 import { AreaService } from '@/domain/areas/service';
+import { ContactService } from '@/domain/contacts/service';
+import { PropertyPartyService } from '@/domain/property-parties/service';
 import { ListingService } from '@/domain/listings/service';
 import { SettlementService } from '@/domain/settlements/service';
 import type { PropertyListFilters } from './list-filters';
@@ -8,6 +10,7 @@ import { PropertyService } from './service';
 
 describeServices('PropertyService list filters and tabs against the local stack', () => {
   const cleanup = createRowCleanup();
+  const contactCleanup = createRowCleanup();
   let broker: TestSession;
   let properties: PropertyService;
   let areaId: string;
@@ -68,7 +71,10 @@ describeServices('PropertyService list filters and tabs against the local stack'
     await listings.setStatus(reservedListing.id, broker.agencyId, { status: 'reserved' });
   });
 
-  afterAll(() => cleanup.run());
+  afterAll(async () => {
+    await cleanup.run();
+    await contactCleanup.run();
+  });
 
   async function list(filters: Partial<PropertyListFilters>) {
     const page = await properties.listPage(broker.agencyId, { status: 'active', areaId, ...filters }, 'bg', { limit: 50, offset: 0 });
@@ -136,6 +142,30 @@ describeServices('PropertyService list filters and tabs against the local stack'
     expect((await list({ type: 'studio' })).ids).toEqual([]);
     expect((await list({ status: 'closed', type: 'studio' })).ids).toEqual([ids.studio]);
     expect((await list({ rooms: 3 })).ids).toEqual([ids.noListing, ids.expensive].sort());
+  });
+
+  it('names the current owners only, for the grid card (FR-PRP-15)', async () => {
+    const contacts = new ContactService(broker.db);
+    const parties = new PropertyPartyService(broker.db);
+    async function contact(name: string) {
+      const created = await contacts.create(broker.agencyId, broker.userId, {
+        type: 'person',
+        first_name: `${name}${crypto.randomUUID().slice(0, 6)}`,
+      });
+      contactCleanup.track('contacts', created.id);
+      return created;
+    }
+    const current = await contact('Owner');
+    const past = await contact('Past');
+    const agent = await contact('Agent');
+    await parties.add(broker.agencyId, broker.userId, { property_id: ids.noListing, contact_id: current.id, role: 'owner' });
+    const ended = await parties.add(broker.agencyId, broker.userId, { property_id: ids.noListing, contact_id: past.id, role: 'owner' });
+    await parties.end(ended.id, broker.agencyId);
+    await parties.add(broker.agencyId, broker.userId, { property_id: ids.noListing, contact_id: agent.id, role: 'representative' });
+
+    const rows = (await list({})).rows;
+    expect(rows.find((row) => row.id === ids.noListing)?.owner_names).toEqual([current.display_name]);
+    expect(rows.find((row) => row.id === ids.expensive)?.owner_names).toEqual([]);
   });
 
   it('pages without losing or repeating rows', async () => {
