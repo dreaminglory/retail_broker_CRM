@@ -39,10 +39,13 @@ test('an owner resends a pending invitation once, then waits', async ({ page, m,
   await row.getByRole('button', { name: m.SettingsTeam.resend.button }).click();
   await expect(page.getByText(m.SettingsTeam.resend.sent)).toBeVisible();
   // The toast can cover the button on a phone; wait for it to go before the next click.
+  await page.mouse.move(0, 0); // a hovered toast never times out
   await expect(page.getByText(m.SettingsTeam.resend.sent)).toBeHidden();
 
   await row.getByRole('button', { name: m.SettingsTeam.resend.button }).click();
   await expect(page.getByText(m.errors.members.resend_too_soon.split('{time}')[0].trim())).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(page.getByText(m.errors.members.resend_too_soon.split('{time}')[0].trim())).toBeHidden();
 
   // Clean up so reruns don't pile up pending members.
   await row.getByRole('button', { name: m.SettingsTeam.actions.openMenu }).click();

@@ -398,10 +398,10 @@ properties С капаро tab, a price chip, the grid; + Ново → new conta
 it; owner renames the agency; toggle dark and reload.
 
 **Acceptance criteria:**
-- [ ] The new specs pass with the existing core loop in both locales and widths (AC-13)
+- [x] The new specs pass with the existing core loop in both locales and widths (AC-13)
 
 **Verification:**
-- [ ] `npm run test:e2e`
+- [x] `npm run test:e2e`
 
 **Dependencies:** Tasks 2–17
 **Files likely touched:** `e2e/app-polish.spec.ts`, `e2e/helpers/*`

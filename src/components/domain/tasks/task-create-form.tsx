@@ -136,7 +136,7 @@ export function TaskCreateForm({ opportunityId, brokers, linkedProperties = [], 
 
       <div className="space-y-1.5">
         <Label htmlFor="assigned_to">{t("assignedToLabel")}</Label>
-        <BrokerSelect name="assigned_to" brokers={brokers} />
+        <BrokerSelect name="assigned_to" brokers={brokers} ariaLabel={t("assignedToLabel")} />
         {fieldErrors?.assigned_to && <p className="text-xs text-destructive">{fieldErrors.assigned_to[0]}</p>}
       </div>
 
