@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 112th migration
-(`20261208000009_notification_pref_and_purge_index.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 113th migration
+(`20261211000001_report_functions.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -1360,6 +1360,25 @@ gets it, linking to the opportunity, when they differ from the inquiry's assigne
 acting. An inquiry import sends each assignee other than the importer one summary with their
 count of `new` inquiries, the same count as the import preview, once the last batch is in.
 
+**Reports** (manager-insight, AD-083, AD-085): computed when the page loads by `SECURITY INVOKER
+STABLE` SQL functions, one per block, taking agency-local dates (`p_from`, `p_to`, both
+included) that each converts once with the agency's timezone. Every function filters by
+`current_agency_id()` and applies `report_scope(p_broker)`: a broker always gets their own
+figures, whatever id they pass; for owners and managers `NULL` means the whole agency. A figure
+belongs to the record's current `assigned_to`.
+
+| Function | Definition |
+|---|---|
+| `deal_value(opportunities)` | the deal's latest `accepted` offer `amount`, else `expected_value`, else `NULL` (AD-085) |
+| `report_kpis` | won deals (`status = 'won'`, `closed_at` in the span), their value and how many have none; new inquiries (`received_at` in the span); done viewings (`completed_at` in the span); the median of `contacted_at − received_at` in seconds over contacted ones; uncontacted ones that aren't `dismissed` |
+| `report_won_by_month` | 12 months (1–36) ending with the month of `p_today` (the agency's today by default): won count, value, count without value |
+| `report_funnel` | deals created in the span, then how many have reached each step **or a later one**: done viewing → any offer → paid deposit → won. Counts never rise |
+| `report_sources` | the span's new inquiries by `source_id` (`NULL` = no source), most first, and how many have an `opportunity_id`; the rows sum to `report_kpis.new_inquiries` |
+
+Inquiry figures place an inquiry by `received_at`, not `created_at`, and leave out imported ones
+(`import_job_id IS NULL`), as the inquiry desk does (AD-069). The spec's "created_at" was changed
+for this: an import or a backdated entry has an insert time that isn't when the inquiry came in.
+
 ---
 
 ## 5. Invariants
@@ -1464,6 +1483,8 @@ The "Enforced by" column tells you which layer to change and test.
 | F5 | Any member reads the agency's offers and writes them through the RPCs; only owners and managers delete them, and a deleted offer takes its counters | RLS on `offers`, FK `fk_offers_parent` (`CASCADE`) + `112-offers.sql` |
 | T10 | Only the owner changes the agency's name, timezone and logo, and nothing else on the row; the logo path is in their own agency's folder; only the owner writes that folder (AD-078) | `update_agency_profile` (role, name, `pg_timezone_names`, path checks), no `UPDATE` policy on `agencies`, `CHECK agencies_logo_path_format`, Storage policies `agency_logos_owner_*` + `117-agency-profile.sql`, `040-role-policies.sql` |
 | R1 | A member's recent views are theirs alone, in their active agency; they point only at a record of that agency; at most 20 are kept (AD-077) | RLS on `recent_views` (own rows, no `INSERT`/`UPDATE` grant) + `record_view` (agency check, trim) + `116-recent-views.sql` |
+| RP1 | A broker's report figures are only their own, whichever broker id they pass; no member sees another agency's figures; `anon` can't call a report function (AD-083) | `report_scope()` in every `report_*` function, `current_agency_id()` filters + RLS, grants + `120-reports-core.sql` |
+| RP2 | A won deal's value is its latest accepted offer, else its expected value, else none (AD-085) | `deal_value()` + `120-reports-core.sql` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |

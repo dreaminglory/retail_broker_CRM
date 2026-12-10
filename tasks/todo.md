@@ -67,12 +67,12 @@ Today from `agency-day.ts`.
   id; Beta sees no Alpha; `anon` refused.
 
 **Acceptance criteria:**
-- [ ] Each function returns the hand-counted figures on the fixture (AC-5)
-- [ ] A broker passing another broker's id gets their own figures (AC-8, part)
-- [ ] The funnel never rises (AC-6)
+- [x] Each function returns the hand-counted figures on the fixture (AC-5)
+- [x] A broker passing another broker's id gets their own figures (AC-8, part)
+- [x] The funnel never rises (AC-6)
 
 **Verification:**
-- [ ] `npx supabase db reset` · `npm run test:db`
+- [x] `npx supabase db reset` · `npm run test:db`
 
 **Dependencies:** Task 1
 **Files likely touched:** `supabase/migrations/20261211000001_report_functions.sql`, `supabase/seed.sql`, `supabase/tests/database/120-reports-core.sql`, `docs/domain-model.md`

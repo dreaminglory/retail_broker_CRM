@@ -968,6 +968,10 @@ settings page (Task 11) will write it.
   otherwise `p_broker` (NULL = all). Every function applies it, so a broker passing another id gets
   their own figures.
 - No stored figures except exception snapshots (AD-086), as AD-069.
+- Inquiry figures (new inquiries, speed to first contact, sources) place an inquiry by
+  `received_at` and leave out imported ones, as the inquiry desk does (AD-069). This replaces
+  the spec's `created_at` (Task 3, 2026-12-10), because an import's or a backdated entry's
+  `created_at` is not when the inquiry came in.
 - **Rules out:** materialised views, nightly aggregates, and broker scope enforced in the UI only.
 **Why:** a stored figure can disagree with the records; scope in the UI alone leaks on a direct
 call.
