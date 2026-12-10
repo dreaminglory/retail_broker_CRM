@@ -2,10 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { agencySettingsSchema } from '@/domain/agencies/settings';
 import type { MemberRole } from '@/domain/members/types';
 import { DomainError } from '@/lib/errors';
-import { ExceptionsRepository } from '@/domain/exceptions/repository';
-import { ExceptionRulesRepository } from '@/domain/exceptions/rules-repository';
-import { ExceptionSnoozeService } from '@/domain/exceptions/snooze-service';
-import { buildExceptionsView } from '@/domain/exceptions/view';
+import { loadExceptionCounts } from '@/domain/exceptions/state';
 import { topExceptionRules, type ExceptionSummary, type ReportedWeek, type WeeklyReportData } from './weekly-report';
 import type {
   DeliveryStatus,
@@ -86,13 +83,8 @@ export class NotificationRepository {
    * and snoozes, as an owner sees the page with no filter. Every query filters by the agency.
    */
   async getExceptionSummary(agencyId: string, timezone: string, now: Date): Promise<ExceptionSummary> {
-    const [rules, snoozes] = await Promise.all([
-      new ExceptionRulesRepository(this.db).resolve(agencyId),
-      new ExceptionSnoozeService(this.db).listActive(agencyId, now),
-    ]);
-    const data = await new ExceptionsRepository(this.db).getDashboardData(agencyId, timezone, rules, now);
-    const view = buildExceptionsView(data, rules, snoozes, now);
-    return { open: view.tiles.open, topRules: topExceptionRules(view.sections) };
+    const { open, sections } = await loadExceptionCounts(this.db, agencyId, timezone, now);
+    return { open, topRules: topExceptionRules(sections) };
   }
 
   private async recipientsWith(

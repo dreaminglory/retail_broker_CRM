@@ -1,7 +1,7 @@
 import { TZDate } from '@date-fns/tz';
 import { addDaysToKey, isDigestTime } from '@/lib/time/agency-day';
 import { delta, periodSpan, type Delta } from '@/domain/reports/periods';
-import type { RuleKey } from '@/domain/exceptions/rules';
+import type { ExceptionRuleCount } from '@/domain/exceptions/state';
 
 /**
  * The weekly owner report (spec manager-insight item 20, AD-087): last week (Mon–Sun) against the
@@ -32,8 +32,6 @@ export type WeeklyMemberRow = {
 
 /** `weekly_report_data` as the RPC returns it. */
 export type WeeklyReportData = { current: WeeklyKpis; previous: WeeklyKpis; members: WeeklyMemberRow[] };
-
-export type ExceptionRuleCount = { rule: RuleKey; count: number };
 
 /** The Exceptions page's open count and its fullest rules now (snoozed rows left out). */
 export type ExceptionSummary = { open: number; topRules: ExceptionRuleCount[] };
@@ -77,7 +75,7 @@ export function reportedWeek(today: string): ReportedWeek {
 }
 
 /** The three rules with most open items, most first; a rule with none is left out. */
-export function topExceptionRules(sections: readonly { rule: RuleKey; count: number }[], limit = 3): ExceptionRuleCount[] {
+export function topExceptionRules(sections: readonly ExceptionRuleCount[], limit = 3): ExceptionRuleCount[] {
   return sections
     .filter((section) => section.count > 0)
     .map(({ rule, count }) => ({ rule, count }))
