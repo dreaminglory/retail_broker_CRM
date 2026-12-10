@@ -199,8 +199,10 @@ founder look before Phase 2 are not ticked in its checklist; Phases 3–4 and 5�
 to `20261201000003`. Each phase was reviewed and the founder checked the UI; the `/review` of the
 whole branch was not run (founder's call). It is merged to `main` (PR #21). `app-polish` is Done (`spec/app-polish.md`, plan in
 `docs/archive/app-polish-plan.md`), merged to `main` (PR #22, 2026-12-08); its migrations run
-through `20261208000009` and are not in prod yet (`/ship` deferred). `manager-insight` is in progress on `feat/manager-insight`
-(`spec/manager-insight.md`, approved 2026-12-10).
+through `20261208000009` and are not in prod yet (`/ship` deferred). `manager-insight` is built on `feat/manager-insight`
+(`spec/manager-insight.md`, approved 2026-12-10; Tasks 1–19 done, migrations `20261211000001` to
+`20261211000007`, scale check in `tasks/plan.md`); it waits for the `/review` of the whole branch
+and the founder's look before it is closed. Not merged, not in prod.
 
 ## 6. Pilot evidence
 

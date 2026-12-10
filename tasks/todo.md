@@ -400,11 +400,11 @@ migration only where asked (plan answer 5); time one agency's snapshot (plan ans
 FR-RPT-01…08, FR-MGR-11, FR-NTF-07, FR-PRP-16, `SPEC.md` row and §5. Results in this plan.
 
 **Acceptance criteria:**
-- [ ] AC-14 timings recorded; any index added with its `EXPLAIN` before and after
-- [ ] Docs and BRD updated
+- [x] AC-14 timings recorded; any index added with its `EXPLAIN` before and after
+- [x] Docs and BRD updated
 
 **Verification:**
-- [ ] Full Definition of Done: typecheck, lint, test, db reset, test:db, test:services, test:e2e
+- [x] Full Definition of Done: typecheck, lint, test, db reset, test:db, test:services, test:e2e
 
 **Dependencies:** Tasks 1–18
 **Files likely touched:** `supabase/migrations/20261211000007_report_indexes.sql` (if needed), `docs/domain-model.md`, `docs/BRD.md`, `SPEC.md`, `tasks/plan.md`

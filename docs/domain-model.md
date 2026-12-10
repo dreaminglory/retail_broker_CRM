@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 118th migration
-(`20261211000006_exception_snapshots.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 119th migration
+(`20261211000007_report_ctx_materialized.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -1406,6 +1406,9 @@ which take the agency explicitly; the wrappers pass `current_agency_id()` and `r
 `weekly_report_data(p_agency, …)` reads the same bodies for the weekly owner report (AD-087):
 two weeks' `report_kpis` figures and each active member's won, viewings and overdue tasks now. It
 is granted to `service_role` only, as the cron has no user, and stays inside the agency it is given.
+Each body reads its context (agency, scope, the timezone's day bounds) in `WITH ctx AS MATERIALIZED`,
+so `report_scope()` and `mandate_agency_timezone()` run once a call, not once a row (AC-14;
+`126-report-ctx-materialized.sql`).
 
 Inquiry figures place an inquiry by `received_at`, not `created_at`, and leave out imported ones
 (`import_job_id IS NULL`), as the inquiry desk does (AD-069). The spec's "created_at" was changed

@@ -126,3 +126,38 @@ Written in Task 1, before any migration:
 After Phases 2, 3, 4, 6 and 9: `npm run typecheck`, `npm run lint`, `npm run test`,
 `npx supabase db reset`, `npm run test:db`, `npm run test:services`, browser check bg/en at 1280
 and 390 px, then `/review` and a founder look at the screens.
+
+## Results: scale check (Task 19, AC-14), 2026-12-10
+
+`scripts/manager-insight/scale.sql` on the local stack: a scratch agency with a manager and four
+brokers, 600 properties, 2,000 deals over two years (30% won, 15% lost), 3,000 viewings, 5,000
+inquiries, 4,500 tasks. Database time as the manager (RLS on), median of 10 runs, in ms:
+
+| Query | Before | After `ctx AS MATERIALIZED` |
+|---|---|---|
+| `report_kpis` month / year | 5.4 / 32.4 | 5.5 / 32.8 |
+| `report_won_by_month(12)` | 55.5 | 54.9 |
+| `report_funnel` year | **478.3** | 37.9 |
+| `report_sources` year | 186.5 | 3.1 |
+| `report_portfolio_health` | 164.7 | 4.4 |
+| `report_workload_today` | 3.4 | 3.3 |
+| `report_broker_table` month / year | 13.6 / 65.9 | 12.5 / 65.5 |
+| Табло, all 7 calls in sequence (month) | 578.7 | 76.2 |
+| Отчети, both periods in sequence | 23.0 | 20.9 |
+| Board first load, 14 list calls in sequence (1,100 active deals) | 165.3 | 162.9 |
+| `record_exception_snapshot`, 35 rows | 0.6 | 0.7 |
+
+- **Cause of the slow ones** (`EXPLAIN ANALYZE`): the `ctx` CTE was inlined, so `report_scope()`
+  and `mandate_agency_timezone()` ran in the scan's filter for every row (428 of 447 ms of the
+  funnel). Migration `20261211000007_report_ctx_materialized.sql` materializes it in all seven
+  bodies; `126-report-ctx-materialized.sql` guards it. The cohort query itself is 13 ms, its
+  `EXISTS` lookups use `idx_offers_opportunity` and `idx_viewings_opportunity`.
+- **No index added** (plan answer 5): no plan showed a sequential scan over the agency's rows.
+- **Snapshot** (plan answer 4): the Exceptions queries take 3.0 ms median at work-views scale
+  (`scripts/work-views/scale.sql`) plus 0.7 ms to write, far under the 2 s limit; it stays in TypeScript.
+- **Board load:** every active deal of each open stage is read, 100 a call (the list function's
+  cap), not the 50 a column shows. 163 ms of database time in sequence at 1,100 active deals; the
+  app runs the stages in parallel. Kept; revisit if an agency passes a few thousand active deals.
+- Against FR-LST-08 (list under 300 ms p95, overview under 1 s), database time p95: board 168 ms
+  (a list), Табло 77 ms and Отчети 22 ms (overviews). PostgREST and Next.js time on top was not
+  measured here.
