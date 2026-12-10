@@ -1,0 +1,84 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { describe, expect, it, vi } from 'vitest';
+import { ReportService } from './service';
+
+type Args = { p_from?: string; p_to?: string; p_broker?: string | null; p_months?: number; p_today?: string };
+
+/** An rpc stub: the current span (from 2026-11-01) and the comparison (from 2026-10-01) differ. */
+function fakeDb(overrides: { current?: Record<string, unknown>; previous?: Record<string, unknown> } = {}) {
+  const calls: { fn: string; args: Args }[] = [];
+  const rpc = vi.fn((fn: string, args: Args) => {
+    calls.push({ fn, args });
+    const isCurrent = args.p_from === '2026-11-01';
+    const data = {
+      report_kpis: [
+        {
+          won_count: 5, won_value: 500000, won_without_value: 1, new_inquiries: 40, viewings_done: 20,
+          median_speed_seconds: 600, uncontacted: 2, ...(isCurrent ? overrides.current : { won_count: 4, won_value: 400000, new_inquiries: 50, viewings_done: 10, median_speed_seconds: 1200, ...overrides.previous }),
+        },
+      ],
+      report_won_by_month: [{ month: '2026-11-01', won_count: 5, won_value: 500000, won_without_value: 1 }],
+      report_funnel: ['created', 'viewing', 'offer', 'deposit', 'won'].map((step, i) => ({ step, step_order: i + 1, deals: [10, 8, 4, 2, 1][i] })),
+      report_sources: [{ source_id: null, source_name: null, inquiries: 40, became_deal: 4 }],
+    }[fn];
+    return Promise.resolve({ data, error: null });
+  });
+  return { db: { rpc } as unknown as SupabaseClient, calls };
+}
+
+describe('ReportService.dashboard', () => {
+  it('returns tiles with deltas, and the three blocks, for the period', async () => {
+    const { db } = fakeDb();
+    const d = await new ReportService(db).dashboard('agency', { period: 'month' }, '2026-11-23');
+
+    expect(d.span).toEqual({ from: '2026-11-01', to: '2026-11-23' });
+    expect(d.comparison).toEqual({ from: '2026-10-01', to: '2026-10-23' });
+    expect(d.tiles.won.value).toBe(5);
+    expect(d.tiles.won.delta).toEqual({ kind: 'difference', direction: 'up', value: 1, tone: 'good' });
+    expect(d.tiles.wonValue.delta).toEqual({ kind: 'percent', direction: 'up', value: 25, tone: 'good' });
+    expect(d.tiles.wonValue.withoutValue).toBe(1);
+    expect(d.tiles.newInquiries.delta).toMatchObject({ kind: 'percent', direction: 'down', value: -20, tone: 'bad' });
+    expect(d.tiles.viewings.delta).toMatchObject({ kind: 'percent', value: 100 });
+    // Speed: lower is better, so a faster callback is good.
+    expect(d.tiles.speed).toMatchObject({ value: 600, uncontacted: 2 });
+    expect(d.tiles.speed.delta).toMatchObject({ direction: 'down', value: -50, tone: 'good' });
+    expect(d.wonByMonth).toEqual([{ month: '2026-11-01', wonCount: 5, wonValue: 500000, wonWithoutValue: 1 }]);
+    expect(d.funnel.steps[1]).toMatchObject({ step: 'viewing', deals: 8, ofPrevious: 0.8 });
+    expect(d.sources.rows[0]).toMatchObject({ inquiries: 40, share: 1, becameDeal: 4 });
+  });
+
+  it('passes the span, the broker and the agency today to every function', async () => {
+    const { db, calls } = fakeDb();
+    const broker = '11111111-1111-4111-8111-111111111111';
+    await new ReportService(db).dashboard('agency', { period: 'month', broker }, '2026-11-23');
+
+    expect(calls).toHaveLength(5);
+    const by = (fn: string) => calls.filter((c) => c.fn === fn).map((c) => c.args);
+    expect(by('report_kpis')).toEqual(
+      expect.arrayContaining([
+        { p_from: '2026-11-01', p_to: '2026-11-23', p_broker: broker },
+        { p_from: '2026-10-01', p_to: '2026-10-23', p_broker: broker },
+      ]),
+    );
+    expect(by('report_won_by_month')).toEqual([{ p_months: 12, p_broker: broker, p_today: '2026-11-23' }]);
+    expect(by('report_funnel')).toEqual([{ p_from: '2026-11-01', p_to: '2026-11-23', p_broker: broker }]);
+  });
+
+  it('passes null for "all brokers"', async () => {
+    const { db, calls } = fakeDb();
+    await new ReportService(db).dashboard('agency', { period: 'week' }, '2026-11-25');
+    expect(calls.every((c) => c.args.p_broker === null)).toBe(true);
+  });
+
+  it('shows no change when the comparison is 0 or the speed has no data', async () => {
+    const { db } = fakeDb({ previous: { won_count: 0, median_speed_seconds: null } });
+    const d = await new ReportService(db).dashboard('agency', { period: 'month' }, '2026-11-23');
+    expect(d.tiles.won.delta).toEqual({ kind: 'none' });
+    expect(d.tiles.speed.delta).toEqual({ kind: 'none' });
+  });
+
+  it('throws a DomainError when a function fails', async () => {
+    const db = { rpc: vi.fn(() => Promise.resolve({ data: null, error: { message: 'boom' } })) } as unknown as SupabaseClient;
+    await expect(new ReportService(db).dashboard('agency', { period: 'month' }, '2026-11-23')).rejects.toThrow(/boom/);
+  });
+});

@@ -85,11 +85,11 @@ parallel, deltas from `periods.ts`, won by month, funnel with step % from `funne
 with %). Generated DB types refreshed.
 
 **Acceptance criteria:**
-- [ ] Service returns the tiles with deltas and the three blocks for a period
-- [ ] Funnel and sources percentages are pure and tested (0 handled)
+- [x] Service returns the tiles with deltas and the three blocks for a period
+- [x] Funnel and sources percentages are pure and tested (0 handled)
 
 **Verification:**
-- [ ] `npx vitest run src/domain/reports` · `npm run test:services` (reports suite)
+- [x] `npx vitest run src/domain/reports` · `npm run test:services` (reports suite)
 
 **Dependencies:** Tasks 2, 3
 **Files likely touched:** `src/domain/reports/{types,repository,service,funnel}.ts` (+ tests), `src/types/database.ts`
