@@ -248,11 +248,11 @@ both with `report_scope`. Seed: a listing 70 days old, a property with no owner.
 `123-report-health-workload.sql`.
 
 **Acceptance criteria:**
-- [ ] Counts equal the filtered lists and the Today counts per broker (AC-7)
-- [ ] A broker gets only their own row and their own properties' 60+ count
+- [x] Counts equal the filtered lists and the Today counts per broker (AC-7)
+- [x] A broker gets only their own row and their own properties' 60+ count
 
 **Verification:**
-- [ ] `npx supabase db reset` · `npm run test:db`
+- [x] `npx supabase db reset` · `npm run test:db`
 
 **Dependencies:** Task 3
 **Files likely touched:** `supabase/migrations/20261211000004_report_health_workload.sql`, `supabase/seed.sql`, `supabase/tests/database/123-report-health-workload.sql`

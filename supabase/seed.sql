@@ -1218,3 +1218,30 @@ BEGIN
     ALTER TABLE public.inquiries ENABLE TRIGGER trg_inquiry_contacted_at;
   END LOOP;
 END $$;
+
+-- ==============================================================================
+-- manager-insight (Task 11). Per agency, for Табло's "Здраве на портфолиото": an MI garage on the
+-- market for 70 days (the broker's) and an MI garage with no owner. Garages, so no buyer's
+-- matches change.
+-- ==============================================================================
+DO $$
+DECLARE
+  v_a RECORD;
+  v_property UUID;
+BEGIN
+  FOR v_a IN
+    SELECT * FROM (VALUES
+      ('11111111-1111-1111-1111-111111111111'::uuid, '11111111-4444-4444-4444-444444444444'::uuid),
+      ('22222222-1111-1111-1111-111111111111'::uuid, '22222222-4444-4444-4444-444444444444'::uuid)
+    ) AS t(agency_id, broker_id)
+  LOOP
+    INSERT INTO public.properties (agency_id, type, settlement_id, status, assigned_to, location_note)
+    VALUES (v_a.agency_id, 'garage', (SELECT id FROM public.settlements WHERE ekatte = '68134'), 'active', v_a.broker_id, 'MI 70 days on the market')
+    RETURNING id INTO v_property;
+    INSERT INTO public.listings (agency_id, property_id, offer_type, price, status, listed_at)
+    VALUES (v_a.agency_id, v_property, 'sale', 18000, 'active', now() - interval '70 days');
+
+    INSERT INTO public.properties (agency_id, type, settlement_id, status, assigned_to, location_note)
+    VALUES (v_a.agency_id, 'garage', (SELECT id FROM public.settlements WHERE ekatte = '68134'), 'active', NULL, 'MI no owner');
+  END LOOP;
+END $$;

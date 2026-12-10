@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 115th migration
-(`20261211000003_report_broker_table.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 116th migration
+(`20261211000004_report_health_workload.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -1374,6 +1374,8 @@ belongs to the record's current `assigned_to`.
 | `report_won_by_month` | 12 months (1–36) ending with the month of `p_today` (the agency's today by default): won count, value, count without value |
 | `report_funnel` | deals created in the span, then how many have reached each step **or a later one**: done viewing → any offer → paid deposit → won. Counts never rise |
 | `report_sources` | the span's new inquiries by `source_id` (`NULL` = no source), most first, and how many have an `opportunity_id`; the rows sum to `report_kpis.new_inquiries` |
+| `report_portfolio_health` | one row: active properties with an `active` listing listed 60+ agency days ago (once each); active properties with no active member as owner; and `contact_list_counts().no_responsible` (AD-080). A broker gets their own properties' 60+ count and `NULL` for both "Без отговорник" |
+| `report_workload_today` | per active member, as Today counts them: pending tasks overdue (`due_at < now`) and due today (before the agency's next midnight), and `active` deals with no `next_action_at` (O4). A broker gets their own row |
 | `report_broker_table` | one row per **active** member (won, value, without value, lost, new deals, completed `call` tasks, done viewings, median speed, win rate = won ÷ (won + lost), `NULL` when none closed) plus a total row (`is_total`, `member_id` NULL) over the same records: its counts equal the member sum (AC-9), its median and win rate are over the records. Work on a deactivated member or on no one is in no row (Табло's agency figures include it). A broker gets the total and their own row only |
 
 Inquiry figures place an inquiry by `received_at`, not `created_at`, and leave out imported ones
