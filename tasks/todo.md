@@ -292,7 +292,7 @@ week. pgTAP `124-weekly-report.sql` (column default, kind, wrapper not callable 
 - [x] Bodies in bg and en with the spec's content
 
 **Verification:**
-- [ ] `npx supabase db reset` · `npm run test:db` · `npm run test:services` (notifications) · Mailpit check (all but the full reset run: Phase 4 checkpoint)
+- [x] `npx supabase db reset` · `npm run test:db` · `npm run test:services` (notifications) · Mailpit check
 
 **Dependencies:** Tasks 3, 9
 **Files likely touched:** `supabase/migrations/20261211000005_weekly_report.sql`, `supabase/tests/database/124-weekly-report.sql`, `src/domain/notifications/{weekly-report,weekly-report.test,service,repository}.ts`, `messages/{bg,en}.json`
@@ -329,11 +329,11 @@ the given agency (admin client); a Saturday run snapshots and sends no digest. p
 `125-exception-snapshots.sql`.
 
 **Acceptance criteria:**
-- [ ] Two runs on one day leave one row per key; a broker can't read the table (AC-10)
-- [ ] Saturday run: snapshot written, no digest
+- [x] Two runs on one day leave one row per key; a broker can't read the table (AC-10)
+- [x] Saturday run: snapshot written, no digest
 
 **Verification:**
-- [ ] `npx supabase db reset` · `npm run test:db` · `npx vitest run src/domain/exceptions src/app/api/cron` · `npm run test:services`
+- [x] `npx supabase db reset` · `npm run test:db` · `npx vitest run src/domain/exceptions src/app/api/cron` · `npm run test:services`
 
 **Dependencies:** Task 1
 **Files likely touched:** `supabase/migrations/20261211000006_exception_snapshots.sql`, `supabase/tests/database/125-exception-snapshots.sql`, `src/domain/exceptions/{snapshots,snapshots.test}.ts`, `src/app/api/cron/daily-digest/{route,route.test}.ts`, `vercel.json`

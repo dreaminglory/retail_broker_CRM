@@ -2,10 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const runDueAgencies = vi.fn();
 const purgeReadNotifications = vi.fn();
+const snapshotDueAgencies = vi.fn();
 
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdmin: () => ({}) }));
 vi.mock('@/domain/notifications/mailer', () => ({ createMailer: () => ({ send: vi.fn() }) }));
 vi.mock('@/domain/notifications/in-app/purge', () => ({ purgeReadNotifications: (...args: unknown[]) => purgeReadNotifications(...args) }));
+vi.mock('@/domain/exceptions/snapshots', () => ({
+  ExceptionSnapshotService: class {
+    runDueAgencies = snapshotDueAgencies;
+  },
+}));
 vi.mock('@/domain/notifications/service', () => ({
   NotificationService: class {
     runDueAgencies = runDueAgencies;
@@ -31,6 +37,7 @@ describe('GET /api/cron/daily-digest', () => {
     vi.stubEnv('NEXT_PUBLIC_APP_URL', 'http://localhost:3000');
     runDueAgencies.mockReset().mockResolvedValue(RESULT);
     purgeReadNotifications.mockReset().mockResolvedValue(4);
+    snapshotDueAgencies.mockReset().mockResolvedValue({ due: 2, written: 9, failed: 0 });
   });
 
   afterEach(() => {
@@ -91,6 +98,27 @@ describe('GET /api/cron/daily-digest', () => {
 
     expect(response.status).toBe(400);
     expect(runDueAgencies).not.toHaveBeenCalled();
+  });
+
+  it('takes the exception snapshot with the same clock, before the digest (AD-086)', async () => {
+    const response = await call('?now=2026-11-07T06:10:00Z');
+
+    expect(await response.json()).toMatchObject({ snapshots: { due: 2, written: 9, failed: 0 } });
+    expect(snapshotDueAgencies).toHaveBeenCalledWith(new Date('2026-11-07T06:10:00Z'));
+    expect(snapshotDueAgencies.mock.invocationCallOrder[0]).toBeLessThan(runDueAgencies.mock.invocationCallOrder[0]);
+  });
+
+  it('still sends the digest when the snapshot fails', async () => {
+    snapshotDueAgencies.mockRejectedValue(new Error('snapshot broke'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await call();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ...RESULT, snapshots: null });
+    expect(runDueAgencies).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith('Exception snapshot run failed:', expect.any(Error));
+    error.mockRestore();
   });
 
   it('ignores ?now= in production', async () => {

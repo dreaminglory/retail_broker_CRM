@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 117th migration
-(`20261211000005_weekly_report.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 118th migration
+(`20261211000006_exception_snapshots.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -66,6 +66,7 @@ flowchart LR
   subgraph X[Exception rules]
     exception_rules
     exception_snoozes
+    exception_snapshots
   end
   opportunities -->|snoozed on Exceptions| exception_snoozes
 
@@ -783,6 +784,14 @@ erDiagram
     timestamptz ended_at "Върни сега or replaced; set once"
     uuid ended_by
   }
+  agencies ||--o{ exception_snapshots : "daily (CASCADE)"
+  exception_snapshots {
+    date day "agency-local; unique with agency, rule, broker"
+    text rule "a rule key"
+    uuid broker_id "responsible member; NULL = no owner; user deleted, CASCADE"
+    int open_count ">= 0"
+    int critical_count "0..open_count"
+  }
 ```
 
 - **A missing row is the rule's default**, defined once in `src/domain/exceptions/rules.ts`
@@ -805,7 +814,16 @@ erDiagram
   ignores a snooze while its section is critical. Owners and managers read and write
   (`SECURITY INVOKER` RPCs over RLS, column grants and triggers that hold for direct writes too);
   no DELETE, rows go with the deal. **Read by Exceptions only**: Today, the deal list, Smart Lists
-  and the digest never read it (`snooze-boundary.test.ts`).
+  and the digest never read it (`snooze-boundary.test.ts`). The weekly report and the snapshot
+  get Exceptions' counts through `src/domain/exceptions/state.ts`, inside this domain.
+- **Snapshots** (`exception_snapshots`, AD-086, `manager-insight`): the cron route, at each
+  agency's 08:xx every day, records the open items per enabled rule and responsible member, dated
+  that agency day (`snapshotRows`: the sections' counts, an overdue-tasks row counting its
+  tasks, snoozed deals left out unless the rule is critical; `critical_count` = `open_count` on a
+  critical rule). Every enabled rule gets a no-owner row, zero when empty, so a quiet day is still
+  a day. `record_exception_snapshot` (service role only) replaces the day's rows and deletes
+  rows older than 400 days in one transaction. Owners and managers read their agency's rows;
+  brokers none; no member writes (no INSERT/UPDATE/DELETE grant). No backfill.
 
 ### 2.12 Property deals
 
@@ -1476,6 +1494,7 @@ The "Enforced by" column tells you which layer to change and test.
 | S3 | A member holds at most 50 smart lists, at most 5 of them opportunity lists with `has_new_matches` | triggers `smart_lists_limit` (`smartLists.errors.limit`) and `smart_lists_match_limit` (`smartLists.errors.matchListLimit`) + `090-smart-lists.sql`, `095-smart-list-review-fixes.sql` |
 | X1 | Exception rules: one row per agency and rule key, read by members, written by owners and managers in their own name, never deleted; thresholds within each rule's range, `owner_deactivated` always enabled; a missing row is the default from `rules.ts`, and an out-of-range or unknown value read back falls back to it (AD-070) | PK, `CHECK`s and RLS on `exception_rules` + `110-work-views.sql` §1; `resolveRules` + `rules.test.ts`, `rules.integration.test.ts` |
 | X2 | A snooze is on a deal item only (`deal_no_next_action` / `deal_stale`), never on a rule saved as critical, runs from after now to day +31 (at most 31 days and 1 hour, for the October clock change), holds a reason of at most 200 characters, is one open per deal, ends once (by the caller, at now), and is written and read by owners and managers of the deal's agency only; it touches Exceptions only (AD-071) | composite FK, `CHECK`s, `uq_exception_snoozes_open`, triggers `exception_snoozes_insert` / `exception_snoozes_end`, RLS and column grants on `exception_snoozes` + `110-work-views.sql` §2; `snoozeSchema` / `snoozeDateError`; `snooze-boundary.test.ts` |
+| X3 | One snapshot row per agency, day, rule and member (no owner included); only the service role writes, through `record_exception_snapshot`, which replaces the day; owners and managers read their agency's rows, brokers none; rows older than 400 days are deleted by the next run (AD-086) | `uq_exception_snapshots_key` (`COALESCE(broker_id, …)`), RLS `manager_select` and grants on `exception_snapshots` + `125-exception-snapshots.sql`; `snapshotRows` + `snapshots.test.ts` |
 | V1 | A viewing has exactly one task, a pending `viewing` task on the same deal and property when it is created; deleting the task deletes the viewing; the task's deal, property, type and due date can't change or be cleared, and a finished viewing task can't reopen (AD-073) | `uq_viewings_task`, composite FK `fk_viewings_task` (`CASCADE`), triggers `trg_guard_viewing_write` (insert) and `trg_sync_viewing_from_task` (`errors.viewing.task_locked`) + `111-viewings.sql` |
 | V2 | A viewing's time and broker are always its task's: moving or reassigning the task moves the viewing, a direct change that differs is refused, and a cancelled task cancels its scheduled viewing | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.move_through_task`) + `111-viewings.sql` |
 | V3 | A scheduled viewing's task is never completed plainly (`errors.viewing.complete_through_viewing`): `complete_viewing` sets the viewing, then the task, and every completion entry in the UI opens the viewing dialog for a viewing task with a deal and a property. A direct write can't change a viewing's outcome either: only the viewing RPCs and the task sync do. A done, no-show or cancelled viewing is read-only; `done` needs an interest | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.closed`; an outcome change without `app.viewing_outcome` → `errors.viewing.complete_through_viewing`), RPCs `complete_viewing` / `cancel_viewing` + `111-viewings.sql`; `TaskCompleteDialog` → `isViewingTask` (on the embedded `Task.viewing`) + `viewing-task.test.ts` |

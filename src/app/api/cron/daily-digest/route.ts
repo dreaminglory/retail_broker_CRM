@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { ExceptionSnapshotService, type SnapshotRunResult } from '@/domain/exceptions/snapshots';
 import { createMailer } from '@/domain/notifications/mailer';
 import { NotificationRepository } from '@/domain/notifications/repository';
 import { NotificationService } from '@/domain/notifications/service';
@@ -7,7 +8,9 @@ import { getAppUrl } from '@/lib/app-url';
 import { createSupabaseAdmin } from '@/lib/supabase/admin';
 
 /**
- * Sends the daily digest to every agency whose local time is 08:xx on a weekday (AD-042).
+ * Runs every day (vercel.json). Per agency at its local 08:xx: the exception snapshot (every day,
+ * AD-086), the daily digest (weekdays, AD-042) and the weekly owner report (Mondays, AD-087).
+ * A failed snapshot is logged and never stops the digest.
  *
  * The service role bypasses RLS, so the repository filters every query by `agency_id`.
  * The route stays off until `go-live` sets `CRON_SECRET`: while it is unset every call is refused.
@@ -49,6 +52,12 @@ export async function GET(request: Request): Promise<Response> {
 
   try {
     const admin = createSupabaseAdmin();
+    let snapshots: SnapshotRunResult | null = null;
+    try {
+      snapshots = await new ExceptionSnapshotService(admin).runDueAgencies(now);
+    } catch (error) {
+      console.error('Exception snapshot run failed:', error);
+    }
     const service = new NotificationService(new NotificationRepository(admin), createMailer(), appUrl);
     const result = await service.runDueAgencies(now);
     let purged: number | null = null;
@@ -58,7 +67,7 @@ export async function GET(request: Request): Promise<Response> {
     } catch (error) {
       console.error('Notification purge failed:', error);
     }
-    return json({ now: now.toISOString(), ...result, purged });
+    return json({ now: now.toISOString(), ...result, purged, snapshots });
   } catch (error) {
     console.error('Daily digest run failed:', error);
     return json({ error: 'run_failed', message: error instanceof Error ? error.message : 'Unknown error' }, 500);

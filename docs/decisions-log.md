@@ -1011,8 +1011,11 @@ entry.
 **Accepted** (manager-insight plan, 2026-12-10; `spec/manager-insight.md`, founder decision of
 2026-12-10 no. 11). Cited from the `exception_snapshots` migration.
 - Table `exception_snapshots` written by the cron route with the service role (AD-042) at the
-  agency's local 08:xx for the previous day, upserted, rows older than 400 days deleted by the
-  same run; owner/manager read only; no member writes.
+  agency's local 08:xx, every day (the cron now runs daily; the digest keeps its weekday check),
+  recording the items open at that moment, dated that agency day (founder, plan answer 3). A
+  rerun the same day replaces the day's rows (`record_exception_snapshot`, one transaction), and
+  rows older than 400 days are deleted by the same call; owner/manager read only; no member
+  writes. A failed snapshot is logged and never stops the digest.
 - No backfill: the chart starts empty on the day the module ships.
 - **Rules out:** reconstructing the trend from `audit_log`, and snapshotting in pg_cron.
 **Why:** exceptions are computed from current state and are not in the audit; the cron already
