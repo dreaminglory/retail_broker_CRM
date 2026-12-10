@@ -3,7 +3,7 @@ import bg from '../../../messages/bg.json';
 import en from '../../../messages/en.json';
 import type { Digest, DigestBrand, DigestInquiryRow, DigestSection, DigestTaskRow, NotificationLocale } from './types';
 import { initials } from '@/lib/initials';
-import { durationParts } from '@/components/domain/reports/duration';
+import { waitParts } from '@/domain/reports/wait';
 import type { Delta } from '@/domain/reports/periods';
 import type { ReportedWeek, WeeklyMemberRow, WeeklyReport } from './weekly-report';
 
@@ -239,7 +239,7 @@ export function renderWeeklyReport({ report, week, recipientName, locale, appUrl
   const number = (value: number) => format.number(value);
   const money = (value: number) => format.number(value, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
   const duration = (seconds: number) => {
-    const parts = durationParts(seconds);
+    const parts = waitParts(seconds);
     return dashboard(parts.key, parts.values);
   };
 

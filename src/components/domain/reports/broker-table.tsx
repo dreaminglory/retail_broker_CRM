@@ -12,7 +12,7 @@ import {
 import type { DateSpan, ReportPeriod } from '@/domain/reports/periods';
 import { initials } from '@/lib/initials';
 import { cn } from '@/lib/utils';
-import { durationParts } from './duration';
+import { waitParts } from '@/domain/reports/wait';
 import { reportHref } from './report-href';
 import { usePeriodLabels } from './use-period-labels';
 
@@ -47,7 +47,7 @@ export function BrokerTable({ data, period, span, comparison, ownMemberId }: Bro
     value === null ? tr('noData') : format.number(value, { style: 'percent', maximumFractionDigits: 1 });
   const speed = (seconds: number | null) => {
     if (seconds === null) return tr('noData');
-    const { key, values } = durationParts(seconds);
+    const { key, values } = waitParts(seconds);
     return tr(`duration.${key}`, values);
   };
 

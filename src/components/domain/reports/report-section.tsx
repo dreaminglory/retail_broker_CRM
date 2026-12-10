@@ -1,7 +1,7 @@
 import { useFormatter, useTranslations } from 'next-intl';
 import type { DashboardData, PortfolioHealth as Health, WorkloadRow } from '@/domain/reports/types';
 import { BrokerSelect } from './broker-select';
-import { durationParts } from './duration';
+import { waitParts } from '@/domain/reports/wait';
 import { Funnel } from './funnel';
 import { KpiTile } from './kpi-tile';
 import { PeriodSwitch } from './period-switch';
@@ -36,7 +36,7 @@ export function ReportSection({ data, brokers, selectedBroker, health, workload,
 
   const money = (value: number) => format.number(value, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
   const speed = tiles.speed.value === null ? t('noData') : (() => {
-    const { key, values } = durationParts(tiles.speed.value);
+    const { key, values } = waitParts(tiles.speed.value);
     return t(`duration.${key}`, values);
   })();
 

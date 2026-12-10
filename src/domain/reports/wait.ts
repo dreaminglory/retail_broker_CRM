@@ -1,4 +1,4 @@
-export type DurationParts =
+export type WaitParts =
   | { key: 'seconds'; values: { count: number } }
   | { key: 'minutes'; values: { count: number } }
   | { key: 'hours'; values: { hours: number } }
@@ -7,10 +7,11 @@ export type DurationParts =
   | { key: 'daysHours'; values: { days: number; hours: number } };
 
 /**
- * A wait as the two largest units that matter ("12 мин", "2 ч 5 мин", "1 д 3 ч"), rounded to the
+ * A wait (speed to first contact) as the two largest units that matter ("12 мин", "2 ч 5 мин", "1 д 3 ч"), rounded to the
  * nearest minute above a minute. Returns the message key under `Dashboard.report.duration`.
+ * Not `durationParts` in `inquiries/desk-kpis`, which takes minutes and has other units.
  */
-export function durationParts(seconds: number): DurationParts {
+export function waitParts(seconds: number): WaitParts {
   if (seconds < 60) return { key: 'seconds', values: { count: Math.round(seconds) } };
   const totalMinutes = Math.round(seconds / 60);
   if (totalMinutes < 60) return { key: 'minutes', values: { count: totalMinutes } };

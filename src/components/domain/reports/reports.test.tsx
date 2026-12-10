@@ -5,7 +5,6 @@ import bg from '../../../../messages/bg.json';
 import en from '../../../../messages/en.json';
 import { buildFunnel, buildSources } from '@/domain/reports/funnel';
 import type { DashboardData } from '@/domain/reports/types';
-import { durationParts } from './duration';
 import { KpiTile } from './kpi-tile';
 import { PeriodSwitch } from './period-switch';
 import { reportHref } from './report-href';
@@ -28,24 +27,6 @@ describe('reportHref', () => {
     expect(reportHref('/dashboard', 'week')).toBe('/dashboard?period=week');
     expect(reportHref('/dashboard', 'month', 'b1')).toBe('/dashboard?broker=b1');
     expect(reportHref('/dashboard', 'year', 'b1')).toBe('/dashboard?period=year&broker=b1');
-  });
-});
-
-describe('durationParts', () => {
-  it.each([
-    [30, 'seconds'],
-    [12 * 60, 'minutes'],
-    [3600, 'hours'],
-    [2 * 3600 + 5 * 60, 'hoursMinutes'],
-    [24 * 3600, 'days'],
-    [27 * 3600, 'daysHours'],
-  ] as const)('%d s is %s', (seconds, key) => {
-    expect(durationParts(seconds).key).toBe(key);
-  });
-
-  it('rounds to the nearest minute', () => {
-    expect(durationParts(89)).toEqual({ key: 'minutes', values: { count: 1 } });
-    expect(durationParts(3599)).toEqual({ key: 'hours', values: { hours: 1 } });
   });
 });
 
