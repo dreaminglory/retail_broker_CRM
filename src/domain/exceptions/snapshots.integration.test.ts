@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { NotificationRepository } from '@/domain/notifications/repository';
 import { NotificationService } from '@/domain/notifications/service';
 import { adminClient, describeServices, signInAs } from '@/test/supabase-test-client';
@@ -88,11 +88,32 @@ describeServices('Exception snapshots against the local stack (AD-086)', () => {
   });
 
   it('a Saturday run takes the snapshot and sends no digest', async () => {
-    const snapshots = await new ExceptionSnapshotService(admin).runDueAgencies(SATURDAY);
+    const alpha = await signInAs('broker@alpha.bg');
+    // The open inquiries the test above made: this run has to write the agency's rows again.
+    await admin.from('exception_snapshots').delete().eq('agency_id', agencyId).eq('day', DAY);
+
+    // The run reads every agency, and other suites make and delete agencies of their own in
+    // parallel: one deleted between the read and its snapshot fails, rightly. So a failure is
+    // allowed only for an agency that is gone, and the agencies this test knows must be written.
+    const failedIds: string[] = [];
+    const logged = vi.spyOn(console, 'error').mockImplementation((message: unknown) => {
+      const id = /^Exception snapshot failed for agency ([0-9a-f-]{36}):/.exec(String(message))?.[1];
+      if (id) failedIds.push(id);
+    });
+    let snapshots;
+    try {
+      snapshots = await new ExceptionSnapshotService(admin).runDueAgencies(SATURDAY);
+    } finally {
+      logged.mockRestore();
+    }
     expect(snapshots.due).toBeGreaterThanOrEqual(3);
-    expect(snapshots.failed).toBe(0);
-    const { count } = await admin.from('exception_snapshots').select('*', { count: 'exact', head: true }).eq('day', DAY);
-    expect(count).toBeGreaterThan(0);
+    expect(failedIds).toHaveLength(snapshots.failed);
+    if (failedIds.length > 0) {
+      const { data: stillThere } = await admin.from('agencies').select('id').in('id', failedIds);
+      expect(stillThere).toEqual([]);
+    }
+    const { data: written } = await admin.from('exception_snapshots').select('agency_id').eq('day', DAY).in('agency_id', [agencyId, alpha.agencyId]);
+    expect(new Set(written!.map((row) => row.agency_id))).toEqual(new Set([agencyId, alpha.agencyId]));
 
     const sent: string[] = [];
     const digest = await new NotificationService(
