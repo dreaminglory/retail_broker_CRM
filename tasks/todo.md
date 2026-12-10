@@ -136,11 +136,11 @@ empty until Phase 5 (no placeholder).
   closes; mismatch, not owner, closed deal, other agency's stage, missing reason refused.
 
 **Acceptance criteria:**
-- [ ] AC-3's RPC part: a won close into a lost stage is refused; a lost close sets all four fields
-- [ ] A broker can move their own deal and not another's; a manager can
+- [x] AC-3's RPC part: a won close into a lost stage is refused; a lost close sets all four fields
+- [x] A broker can move their own deal and not another's; a manager can
 
 **Verification:**
-- [ ] `npx supabase db reset` · `npm run test:db`
+- [x] `npx supabase db reset` · `npm run test:db`
 
 **Dependencies:** Task 1
 **Files likely touched:** `supabase/migrations/20261211000002_move_opportunity_stage.sql`, `supabase/tests/database/121-move-opportunity-stage.sql`, `docs/domain-model.md` (O-invariant, known gap 1 narrowed)

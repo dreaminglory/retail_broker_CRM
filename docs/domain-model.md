@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 113th migration
-(`20261211000001_report_functions.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 114th migration
+(`20261211000002_move_opportunity_stage.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -1416,6 +1416,7 @@ The "Enforced by" column tells you which layer to change and test.
 | O4 | `active` with no `next_action_at` ⇒ at risk | derived view (section 4) |
 | O5 | A deal, inquiry or property reassigned from an owner deactivated in its agency takes that owner's pending tasks on it (`opportunity_id`, `inquiry_id`, `property_id`) to the new owner; an active owner's tasks stay; unassigning moves nothing (AD-068) | trigger `trg_tasks_follow_deactivated_owner` on all three tables + `108-member-handover.sql` sections 4–5 |
 | O6 | A bulk change on the deal list is owner/manager only, 1–200 deals all of the caller's agency or nothing changes, exactly one of a new active owner, an open (non-terminal) stage of the agency or one pending task per deal to its owner (the caller when the deal has no active owner: none, or deactivated); closed deals (`status <> active`) are skipped and counted, deals already so are counted as unchanged; a terminal stage is refused (`errors.bulk.stage_terminal`); the new owner is checked under their member lock, so a concurrent `deactivate_member` can't leave deals on a leaver; each deal gets its own history row; no email (AD-068, FR-OPP-17) | RPC `bulk_update_opportunities` (SECURITY INVOKER) + `requireRole(ctx, CONFIG_ROLES)` and Zod `bulkUpdateSchema` in the action + agency check in `OpportunityService.bulkUpdate` + `109-bulk-update-opportunities.sql` |
+| O7 | `move_opportunity_stage` moves an `active` deal: to an open stage it changes the stage only; to a terminal stage it needs a close whose outcome is that stage's `terminal_type` (`lost` with a reason, trimmed) and sets stage, `status`, `closed_at` and `lost_reason` in one statement under a row lock. Only the deal's owner or an owner/manager may move or close it (founder, 2026-12-10: the board and the deal page's close; the stage select stays open to any member). A product rule, not a security boundary: RLS lets any member update the agency's deals (AD-084) | RPC `move_opportunity_stage` (SECURITY INVOKER; `errors.board.*`, `errors.not_found`) + `121-move-opportunity-stage.sql` |
 | S1 | `terminal_type` set iff `is_terminal` | `CHECK terminal_type_consistency` |
 | S2 | At least one won and one lost stage per agency | `StageService` |
 | K1 | Completing a task requires an outcome | Zod `completeWithNext` in `taskSchemas()` |
@@ -1504,6 +1505,9 @@ module that fixes it is named where there is one. Remove a row when the fix land
    terminal stage, and moving it to a terminal stage (including via `completeWithNext`)
    does not change `status`. An opportunity can sit in stage "Won" with status `active`.
    A bulk move (`bulk_update_opportunities`) refuses terminal stages, so it can't add to this (O6).
+   `move_opportunity_stage` (O7) sets stage and status together; the board uses it, and the deal
+   page's close moves to it with the board (manager-insight Task 7). The stage select and
+   `completeWithNext` still move a deal into a terminal stage without closing it.
 2. *Fixed in `data-history`:* inquiries are audited (`trg_audit_inquiry_changes`, AD-067). The
    number is kept so the later gaps, cited from code, keep theirs.
 3. **Opportunity status transitions are unchecked.** `close()` and `reactivate()` don't check

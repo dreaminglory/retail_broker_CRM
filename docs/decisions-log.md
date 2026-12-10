@@ -986,6 +986,11 @@ call.
   (lowest `sort_order`) of the chosen terminal type.
 - The board lets the deal's owner or an owner/manager move it; the deal page's stage select stays
   open to any member (founder, 2026-12-10).
+- The same rule covers the deal page's **Close**, which now goes through the RPC: a broker
+  closes only their own deals, and the button is hidden on other brokers' deals (founder,
+  2026-12-10, at Task 6). Before this any member could close any deal.
+- The check sits in the RPC (and the action); RLS is unchanged, so it is a product rule, not a
+  security boundary.
 - **Rules out:** a trigger syncing status from stage, and restricting the deal page's stage select
   now.
 **Why:** a deal in a Won stage with an open status is counted by no report.
