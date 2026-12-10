@@ -109,8 +109,8 @@ New RPC **`move_opportunity_stage(p_opportunity_id, p_stage_id, p_close jsonb de
 - Rights: the deal's owner or owner/manager (`errors.board.not_owner`), checked in the RPC and in
   the action. Cross-agency stage → `errors.board.stage_agency`.
 
-This fixes known gap 1 for the board only; the deal page's close and stage select are unchanged
-(Open question 1).
+The deal page's close uses the same RPC with the agency's first stage of the outcome (founder,
+2026-12-10, plan answer 1); its stage select is unchanged and stays open to any member.
 
 ### Exception snapshots (AD-086)
 
@@ -138,8 +138,8 @@ exception_snapshots
 
 - `profiles.weekly_report_enabled boolean NOT NULL default true`; the switch shows only to owners
   and managers, next to the daily digest.
-- New table **`weekly_report_runs (agency_id, week_start date, sent_at)`**, primary key
-  `(agency_id, week_start)`, service role only (no member policies), so a cron rerun sends once.
+- One `notification_deliveries` row per recipient and week (new kind `weekly_report`,
+  `period_key` = the week's Monday), so a cron rerun sends once (plan correction: no new table).
 - Sent by the existing cron route on the agency's Monday at 08:xx (the digest's hour check), to
   every active owner and manager with the switch on, in the recipient's locale.
 
@@ -248,7 +248,7 @@ exception_snapshots
 ## Where it lives
 
 - Migration `supabase/migrations/20261211000001_manager_insight.sql` (split as the plan needs):
-  the `report_*` functions, `move_opportunity_stage`, `exception_snapshots`, `weekly_report_runs`,
+  the `report_*` functions, `move_opportunity_stage`, `exception_snapshots`, the `weekly_report` delivery kind,
   `profiles.weekly_report_enabled`, indexes the scale check asks for. pgTAP
   `supabase/tests/database/120-manager-insight.sql`.
 - `src/domain/reports/`: `periods.ts` (span and comparison, pure), `types.ts`, `repository.ts`
@@ -323,7 +323,7 @@ FR-PRP-16 seller activity report.
 - **pgTAP `120-manager-insight.sql`:** each `report_*` function on a fixture (counts, won value
   rule, speed median, funnel monotonic, broker scope forced, Beta isolated, `anon` refused);
   `move_opportunity_stage` (open move, terminal close, mismatch, not owner, closed deal, cross
-  agency); `exception_snapshots` and `weekly_report_runs` RLS (owner/manager read, broker none,
+  agency); `exception_snapshots` RLS (owner/manager read, broker none,
   no member writes); `weekly_report_enabled` default.
 - **Vitest (pure):** period spans and comparison (week starts Monday, quarter edges, 31st vs a
   30-day month, DST), deltas and their colours, card order and next-action state, board column
@@ -350,7 +350,7 @@ FR-PRP-16 seller activity report.
   agency; changing the deal page's close or stage select (known gap 1 beyond the board); report
   export; new exception rules.
 - Never: commission figures, rankings, podiums or medals; buyer personal data in the seller report;
-  members writing `exception_snapshots` or `weekly_report_runs`; weekly email to brokers.
+  members writing `exception_snapshots`; weekly email to brokers.
 
 ## Out of scope
 
@@ -410,7 +410,7 @@ Highest value first; cut from the bottom.
 12. **Brokers drag their own deals; owner/manager any.** (Rejected: anyone any; managers only.)
 13. **One module with a cut order**, not split.
 
-## Open questions (for the plan)
+## Open questions (answered in `tasks/plan.md`, 2026-12-10)
 
 1. **Close on the deal page.** The board closes with stage and status together; the deal page's
    close still sets status only. Fixing it there too is small (call the same RPC with the agency's
