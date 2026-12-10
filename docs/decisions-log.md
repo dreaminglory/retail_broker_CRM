@@ -958,6 +958,69 @@ the count.
 settings page (Task 11) will write it.
 **Revisit if:** zones need to be limited to a list (the settings page shows IANA zones).
 
+### AD-083: Reports are computed at read time, broker scope enforced in SQL
+**Accepted** (manager-insight plan, 2026-12-10; `spec/manager-insight.md`, founder decisions of
+2026-12-10 nos. 2, 8). Cited from the `report_*` migration.
+- One `SECURITY INVOKER STABLE` function per report block, agency from `current_agency_id()`,
+  dates agency-local (`p_from`, `p_to` as `date`, converted with the agency's timezone inside the
+  function).
+- `report_scope(p_broker uuid)` returns `auth.uid()` when `current_user_role() = 'broker'`,
+  otherwise `p_broker` (NULL = all). Every function applies it, so a broker passing another id gets
+  their own figures.
+- No stored figures except exception snapshots (AD-086), as AD-069.
+- **Rules out:** materialised views, nightly aggregates, and broker scope enforced in the UI only.
+**Why:** a stored figure can disagree with the records; scope in the UI alone leaks on a direct
+call.
+**Revisit if:** a report function exceeds 300 ms at 2,000 deals (spec AC-14) after indexing.
+
+### AD-084: Closing a deal moves it to a terminal stage
+**Accepted** (manager-insight plan, 2026-12-10; `spec/manager-insight.md`, founder decisions of
+2026-12-10 nos. 1, 12 and the plan's answer 1). Cited from `move_opportunity_stage`.
+- RPC `move_opportunity_stage` sets stage, status, `closed_at` and `lost_reason` in one statement
+  under a row lock, and refuses a terminal stage type that does not match the outcome. The board
+  and the deal page's close both use it; the deal page closes into the agency's first stage
+  (lowest `sort_order`) of the chosen terminal type.
+- The board lets the deal's owner or an owner/manager move it; the deal page's stage select stays
+  open to any member (founder, 2026-12-10).
+- **Rules out:** a trigger syncing status from stage, and restricting the deal page's stage select
+  now.
+**Why:** a deal in a Won stage with an open status is counted by no report.
+**Revisit if:** pilot brokers move each other's deals from the stage select by mistake.
+
+### AD-085: A won deal's value
+**Accepted** (manager-insight plan, 2026-12-10; `spec/manager-insight.md`, founder decision of
+2026-12-10 no. 3). Cited from `deal_value`.
+- Value = the latest accepted offer's `amount`, else `expected_value`, else none. SQL function
+  `deal_value(opportunities)` is used by every report and the board's column sums; a deal with no
+  value adds to the count only.
+- **Rules out:** requirement budgets, listing prices, and a new "final price" column.
+**Why:** the accepted offer is the nearest recorded figure to the sale price and needs no extra
+entry.
+**Revisit if:** pilot managers say won values are wrong for many deals.
+
+### AD-086: Daily exception snapshots
+**Accepted** (manager-insight plan, 2026-12-10; `spec/manager-insight.md`, founder decision of
+2026-12-10 no. 11). Cited from the `exception_snapshots` migration.
+- Table `exception_snapshots` written by the cron route with the service role (AD-042) at the
+  agency's local 08:xx for the previous day, upserted, rows older than 400 days deleted by the
+  same run; owner/manager read only; no member writes.
+- No backfill: the chart starts empty on the day the module ships.
+- **Rules out:** reconstructing the trend from `audit_log`, and snapshotting in pg_cron.
+**Why:** exceptions are computed from current state and are not in the audit; the cron already
+loops agencies at local time.
+**Revisit if:** the run is slow at scale, then compute the rules in SQL.
+
+### AD-087: The weekly owner report rides the digest cron
+**Accepted** (manager-insight plan, 2026-12-10; `spec/manager-insight.md`, founder decision of
+2026-12-10 no. 4b). Cited from the cron route.
+- Sent by the existing cron route on the agency's Monday at 08:xx local, to active owners and
+  managers with `profiles.weekly_report_enabled`, in the recipient's locale.
+- One `notification_deliveries` row per user and week (kind `weekly_report`, `period_key` = the
+  week's Monday), so a rerun sends once.
+- **Rules out:** a second cron, a separate run table, and sending to brokers.
+**Why:** the digest route already has the hour check, the locale and the idempotency key.
+**Revisit if:** owners ask for another day or a broker version.
+
 ---
 
 ## Retired

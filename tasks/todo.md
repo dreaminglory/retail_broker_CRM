@@ -18,10 +18,10 @@ report on the digest cron) in `docs/decisions-log.md` as the plan's "Architectur
 describe them, citing the spec and the founder decisions of 2026-12-10.
 
 **Acceptance criteria:**
-- [ ] The five ADs are in the log, each citing `spec/manager-insight.md` and naming what it rules out
+- [x] The five ADs are in the log, each citing `spec/manager-insight.md` and naming what it rules out
 
 **Verification:**
-- [ ] `npm run lint`
+- [x] `npm run lint`
 
 **Dependencies:** None
 **Files likely touched:** `docs/decisions-log.md`
