@@ -204,11 +204,11 @@ rate) plus a total row (`member_id` NULL). As a broker: the total row and their 
 members absent; Beta isolated.
 
 **Acceptance criteria:**
-- [ ] Called directly as `broker@alpha.bg` it returns only their row and the total (AC-8)
-- [ ] Total counts equal the member sum (AC-9)
+- [x] Called directly as `broker@alpha.bg` it returns only their row and the total (AC-8)
+- [x] Total counts equal the member sum (AC-9)
 
 **Verification:**
-- [ ] `npx supabase db reset` · `npm run test:db`
+- [x] `npx supabase db reset` · `npm run test:db`
 
 **Dependencies:** Task 3
 **Files likely touched:** `supabase/migrations/20261211000003_report_broker_table.sql`, `supabase/tests/database/122-report-broker-table.sql`, `docs/domain-model.md`

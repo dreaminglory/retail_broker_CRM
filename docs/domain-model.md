@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 114th migration
-(`20261211000002_move_opportunity_stage.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 115th migration
+(`20261211000003_report_broker_table.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -1374,6 +1374,7 @@ belongs to the record's current `assigned_to`.
 | `report_won_by_month` | 12 months (1–36) ending with the month of `p_today` (the agency's today by default): won count, value, count without value |
 | `report_funnel` | deals created in the span, then how many have reached each step **or a later one**: done viewing → any offer → paid deposit → won. Counts never rise |
 | `report_sources` | the span's new inquiries by `source_id` (`NULL` = no source), most first, and how many have an `opportunity_id`; the rows sum to `report_kpis.new_inquiries` |
+| `report_broker_table` | one row per **active** member (won, value, without value, lost, new deals, completed `call` tasks, done viewings, median speed, win rate = won ÷ (won + lost), `NULL` when none closed) plus a total row (`is_total`, `member_id` NULL) over the same records: its counts equal the member sum (AC-9), its median and win rate are over the records. Work on a deactivated member or on no one is in no row (Табло's agency figures include it). A broker gets the total and their own row only |
 
 Inquiry figures place an inquiry by `received_at`, not `created_at`, and leave out imported ones
 (`import_job_id IS NULL`), as the inquiry desk does (AD-069). The spec's "created_at" was changed
@@ -1486,6 +1487,7 @@ The "Enforced by" column tells you which layer to change and test.
 | R1 | A member's recent views are theirs alone, in their active agency; they point only at a record of that agency; at most 20 are kept (AD-077) | RLS on `recent_views` (own rows, no `INSERT`/`UPDATE` grant) + `record_view` (agency check, trim) + `116-recent-views.sql` |
 | RP1 | A broker's report figures are only their own, whichever broker id they pass; no member sees another agency's figures; `anon` can't call a report function (AD-083) | `report_scope()` in every `report_*` function, `current_agency_id()` filters + RLS, grants + `120-reports-core.sql` |
 | RP2 | A won deal's value is its latest accepted offer, else its expected value, else none (AD-085) | `deal_value()` + `120-reports-core.sql` |
+| RP3 | Отчети's total row covers active members' records only, so its counts equal the sum of the member rows; a broker calling `report_broker_table` gets the total and their own row (AD-083) | `report_broker_table` + `122-report-broker-table.sql` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |
