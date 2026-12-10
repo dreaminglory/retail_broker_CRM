@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import {
   applyMoves,
   BOARD_PAGE_SIZE,
+  rollbackMove,
   type BoardCard as BoardCardData,
   type BoardData,
 } from "@/domain/opportunities/board";
@@ -40,7 +41,9 @@ type Props = {
   currency: string;
 };
 
-const NO_MOVES: Record<string, string> = {};
+type Moves = Readonly<Record<string, string>>;
+
+const NO_MOVES: Moves = {};
 
 type PendingClose = { card: BoardCardData; stageId: string; outcome: TerminalType };
 
@@ -54,9 +57,9 @@ export function DealBoard({ data, stages, viewer, ownerNames, now, timeZone, cur
   const getStageName = useStageTranslation();
   // Optimistic moves belong to the data they were made on: fresh data from the server (the action
   // revalidates the page) replaces them, so none can outlive the move it stands for.
-  const [moveState, setMoveState] = useState<{ base: BoardData; moves: Record<string, string> }>({ base: data, moves: {} });
+  const [moveState, setMoveState] = useState<{ base: BoardData; moves: Moves }>({ base: data, moves: {} });
   const moves = moveState.base === data ? moveState.moves : NO_MOVES;
-  function updateMoves(change: (current: Record<string, string>) => Record<string, string>) {
+  function updateMoves(change: (current: Moves) => Moves) {
     setMoveState((prev) => ({ base: data, moves: change(prev.base === data ? prev.moves : {}) }));
   }
   const [shown, setShown] = useState<Record<string, number>>({});
@@ -98,11 +101,7 @@ export function DealBoard({ data, stages, viewer, ownerNames, now, timeZone, cur
     updateMoves((m) => ({ ...m, [card.id]: stageId }));
     const result = await moveOpportunityStageAction({ opportunity_id: card.id, stage_id: stageId });
     if (!result.success) {
-      updateMoves((m) => {
-        const rest = { ...m };
-        delete rest[card.id];
-        return before === undefined ? rest : { ...rest, [card.id]: before };
-      });
+      updateMoves((m) => rollbackMove(m, card.id, stageId, before));
       toast.error(result.error || t("moveFailed"));
     }
   }

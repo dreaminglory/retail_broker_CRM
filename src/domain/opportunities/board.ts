@@ -108,6 +108,23 @@ export function overdueDays(nextActionAt: string, now: Date): number {
 }
 
 /**
+ * Undoes a failed optimistic move: the card goes back to `before` (its move before this one, or
+ * none). If the card has moved again since (`failedStageId` is no longer its move), the later move
+ * stands and the moves are returned unchanged.
+ */
+export function rollbackMove(
+  moves: Readonly<Record<string, string>>,
+  cardId: string,
+  failedStageId: string,
+  before: string | undefined
+): Readonly<Record<string, string>> {
+  if (moves[cardId] !== failedStageId) return moves;
+  const rest = { ...moves };
+  delete rest[cardId];
+  return before === undefined ? rest : { ...rest, [cardId]: before };
+}
+
+/**
  * Where a card lands when moved optimistically: every card of the open columns and the terminal
  * drop targets with `moves` (card id → stage id) applied, regrouped by stage. Pure, so the board
  * and its tests share one rule.

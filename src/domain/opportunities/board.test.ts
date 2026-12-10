@@ -5,6 +5,7 @@ import {
   canMoveDeal,
   nextActionState,
   overdueDays,
+  rollbackMove,
   sortBoardCards,
   sumValues,
   type BoardCard,
@@ -115,5 +116,18 @@ describe('applyMoves', () => {
     expect(next.columns[0].cards.map((c) => c.id)).toEqual(['a']);
     expect(next.terminals[0]).toMatchObject({ count: 1 });
     expect(next.terminals[0].cards.map((c) => c.id)).toEqual(['b']);
+  });
+});
+
+describe('rollbackMove', () => {
+  it('puts the card back where it was before the failed move', () => {
+    expect(rollbackMove({ a: 's-b', x: 's-x' }, 'a', 's-b', undefined)).toEqual({ x: 's-x' });
+    expect(rollbackMove({ a: 's-c' }, 'a', 's-c', 's-b')).toEqual({ a: 's-b' });
+  });
+
+  it('keeps a later move of the same card when an earlier one fails', () => {
+    // A → B, then B → C before the first save returns; the A → B save fails.
+    const moves = { a: 's-c' };
+    expect(rollbackMove(moves, 'a', 's-b', undefined)).toBe(moves);
   });
 });
