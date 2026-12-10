@@ -46,7 +46,7 @@ const pages: [string, () => Promise<unknown>][] = [
   ['inquiries', () => inquiries.default(list)],
   ['contacts', () => contacts.default(list)],
   ['contacts/[id]', () => contact.default(detail)],
-  ['dashboard', () => dashboard.default()],
+  ['dashboard', () => dashboard.default(list)],
   ['opportunities', () => opportunities.default(list)],
   ['opportunities/[id]', () => opportunity.default(detail)],
 ];

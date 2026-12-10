@@ -42,17 +42,17 @@ for (const path of ['/settings/rules', '/settings/portals']) {
   });
 }
 
-// ui-bright T28: Табло keeps its real tiles and adds one Скоро section below them, with no control.
-for (const email of ['owner@alpha.bg', 'broker@alpha.bg']) {
-  test(`dashboard shows the Скоро section as ${email.split('@')[0]}`, async ({ page, m, signInAs }) => {
+// manager-insight: Табло has real figures, no Скоро banner; only owner/manager get the broker select.
+for (const [email, isManager] of [['owner@alpha.bg', true], ['broker@alpha.bg', false]] as const) {
+  test(`dashboard shows real figures and no Скоро banner as ${email.split('@')[0]}`, async ({ page, m, signInAs }) => {
     await signInAs(email);
     await page.goto('/dashboard');
 
-    const soon = page.locator('section[aria-labelledby="dashboard-soon"]');
-    await expect(soon.getByRole('heading', { level: 2, name: m.DashboardSoon.title })).toBeVisible();
-    await expect(soon.getByRole('note').filter({ hasText: m.ComingSoon.banner })).toBeVisible();
-    await expect(soon.locator('button, a, input')).toHaveCount(0);
-    // The real tiles are still there, above it.
+    const report = page.locator('section[aria-labelledby="dashboard-report"]');
+    await expect(report.getByRole('heading', { level: 2, name: isManager ? m.Dashboard.report.titleAgency : m.Dashboard.report.titleMine })).toBeVisible();
+    await expect(report.getByRole('heading', { level: 3, name: m.Dashboard.report.wonByMonth.title })).toBeVisible();
+    await expect(page.getByRole('note').filter({ hasText: m.ComingSoon.banner })).toHaveCount(0);
+    await expect(report.getByRole('combobox', { name: m.Dashboard.report.broker.label })).toHaveCount(isManager ? 1 : 0);
     await expect(page.getByRole('heading', { level: 2, name: m.Dashboard.todayWorkTitle })).toBeVisible();
   });
 }

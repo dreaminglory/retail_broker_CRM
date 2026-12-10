@@ -1804,7 +1804,99 @@
       "contactsTitle": "Contacts",
       "contactsDesc": "People and organizations"
     },
-    "yourAgency": "Your agency"
+    "yourAgency": "Your agency",
+    "report": {
+      "titleAgency": "Agency figures",
+      "titleMine": "My figures",
+      "period": {
+        "label": "Period",
+        "week": "Week",
+        "month": "Month",
+        "quarter": "Quarter",
+        "year": "Year"
+      },
+      "broker": {
+        "label": "Broker",
+        "all": "All brokers"
+      },
+      "subtitle": {
+        "week": "{from} – {to}",
+        "month": "{month} {year}",
+        "quarter": "Q{quarter} {year}",
+        "to": "to {date}",
+        "against": "vs {label}"
+      },
+      "compare": {
+        "week": "last week",
+        "quarter": "last quarter",
+        "year": "last year"
+      },
+      "tiles": {
+        "won": "Won deals",
+        "wonValue": "Value of won deals",
+        "newInquiries": "New inquiries",
+        "viewings": "Viewings",
+        "speed": "Speed to first contact"
+      },
+      "withoutValue": "{count} without a value",
+      "uncontacted": "{count} not contacted",
+      "noData": "—",
+      "delta": {
+        "change": "{value} vs {label}",
+        "flat": "no change vs {label}",
+        "none": "— vs {label}",
+        "up": "Up: ",
+        "down": "Down: "
+      },
+      "duration": {
+        "seconds": "{count} sec",
+        "minutes": "{count} min",
+        "hours": "{hours} h",
+        "hoursMinutes": "{hours} h {minutes} min",
+        "days": "{days} d",
+        "daysHours": "{days} d {hours} h"
+      },
+      "wonByMonth": {
+        "title": "Won by month",
+        "summary": "{month} {year} · {value} · {count, plural, one {# deal} other {# deals}}",
+        "item": "{count, plural, one {# deal} other {# deals}}, {value}",
+        "empty": "No deals won in the last 12 months."
+      },
+      "funnel": {
+        "title": "Deal funnel",
+        "cohort": "new deals in the period",
+        "steps": {
+          "created": "New deals",
+          "viewing": "Viewings",
+          "offer": "Offers",
+          "deposit": "Deposit",
+          "won": "Won"
+        },
+        "overall": "From new deal to won",
+        "note": "Deals from recent periods are still moving down the funnel."
+      },
+      "sources": {
+        "title": "Inquiry sources",
+        "none": "No source",
+        "deals": "→ {count, plural, one {# deal} other {# deals}}",
+        "empty": "No new inquiries in this period."
+      },
+      "months": {
+        "1": "Jan",
+        "2": "Feb",
+        "3": "Mar",
+        "4": "Apr",
+        "5": "May",
+        "6": "Jun",
+        "7": "Jul",
+        "8": "Aug",
+        "9": "Sep",
+        "10": "Oct",
+        "11": "Nov",
+        "12": "Dec"
+      },
+      "shortDate": "{day} {month}"
+    }
   },
   "ExceptionsPage": {
     "title": "Exceptions Dashboard",
@@ -2859,74 +2951,6 @@
       },
       "olx": {
         "name": "OLX.bg"
-      }
-    }
-  },
-  "DashboardSoon": {
-    "title": "Agency numbers",
-    "commissions": {
-      "title": "Commissions by month",
-      "note": "last 12 months · sample figures"
-    },
-    "funnel": {
-      "title": "Deal funnel",
-      "steps": {
-        "inquiries": "Inquiries",
-        "viewings": "Viewings",
-        "offers": "Offers",
-        "deposit": "Deposit",
-        "deals": "Deals"
-      },
-      "conversion": "From inquiry to deal"
-    },
-    "sources": {
-      "title": "Inquiry sources",
-      "items": {
-        "imot": "Imot.bg",
-        "homes": "Homes.bg",
-        "site": "Website",
-        "referrals": "Referrals",
-        "facebook": "Facebook",
-        "phone": "Phone"
-      }
-    },
-    "health": {
-      "title": "Portfolio health",
-      "items": {
-        "stale": {
-          "title": "Stale listings",
-          "note": "price or photos not synced"
-        },
-        "noPhotos": {
-          "title": "Without photos",
-          "note": "cannot be published"
-        },
-        "slow": {
-          "title": "Over 60 days on the market",
-          "note": "time to talk about the price"
-        },
-        "noOwner": {
-          "title": "Without an owner",
-          "note": "3 properties · 14 contacts"
-        }
-      }
-    },
-    "team": {
-      "title": "Team today",
-      "free": "{count} free",
-      "tasks": "{count, plural, one {# task} other {# tasks}}",
-      "until": "until {time}",
-      "status": {
-        "free": "Free",
-        "viewing": "On a viewing",
-        "busy": "Busy"
-      },
-      "members": {
-        "b1": "Maria S.",
-        "b2": "Elitsa G.",
-        "b3": "Dimitar A.",
-        "b4": "Nevena D.",
-        "b5": "Kaloyan P."
       }
     }
   },

@@ -1804,7 +1804,99 @@
       "contactsTitle": "Контакти",
       "contactsDesc": "Хора и организации"
     },
-    "yourAgency": "Вашата агенция"
+    "yourAgency": "Вашата агенция",
+    "report": {
+      "titleAgency": "Показатели на агенцията",
+      "titleMine": "Моите показатели",
+      "period": {
+        "label": "Период",
+        "week": "Седмица",
+        "month": "Месец",
+        "quarter": "Тримесечие",
+        "year": "Година"
+      },
+      "broker": {
+        "label": "Брокер",
+        "all": "Всички брокери"
+      },
+      "subtitle": {
+        "week": "{from} – {to}",
+        "month": "{month} {year}",
+        "quarter": "{quarter}. тримесечие {year}",
+        "to": "към {date}",
+        "against": "спрямо {label}"
+      },
+      "compare": {
+        "week": "предишната седмица",
+        "quarter": "предишното тримесечие",
+        "year": "предишната година"
+      },
+      "tiles": {
+        "won": "Спечелени сделки",
+        "wonValue": "Стойност на спечелените",
+        "newInquiries": "Нови запитвания",
+        "viewings": "Огледи",
+        "speed": "Скорост на първи контакт"
+      },
+      "withoutValue": "{count} без стойност",
+      "uncontacted": "{count} без контакт",
+      "noData": "—",
+      "delta": {
+        "change": "{value} спрямо {label}",
+        "flat": "без промяна спрямо {label}",
+        "none": "— спрямо {label}",
+        "up": "Повече: ",
+        "down": "По-малко: "
+      },
+      "duration": {
+        "seconds": "{count} сек",
+        "minutes": "{count} мин",
+        "hours": "{hours} ч",
+        "hoursMinutes": "{hours} ч {minutes} мин",
+        "days": "{days} д",
+        "daysHours": "{days} д {hours} ч"
+      },
+      "wonByMonth": {
+        "title": "Спечелени по месеци",
+        "summary": "{month} {year} · {value} · {count, plural, one {# сделка} other {# сделки}}",
+        "item": "{count, plural, one {# сделка} other {# сделки}}, {value}",
+        "empty": "Няма спечелени сделки през последните 12 месеца."
+      },
+      "funnel": {
+        "title": "Фуния на сделките",
+        "cohort": "нови сделки в периода",
+        "steps": {
+          "created": "Нови сделки",
+          "viewing": "Огледи",
+          "offer": "Оферти",
+          "deposit": "Капаро",
+          "won": "Спечелени"
+        },
+        "overall": "От нова сделка до спечелена",
+        "note": "Сделките от последните периоди още напредват по фунията."
+      },
+      "sources": {
+        "title": "Източници на запитвания",
+        "none": "Без източник",
+        "deals": "→ {count, plural, one {# сделка} other {# сделки}}",
+        "empty": "Няма нови запитвания в този период."
+      },
+      "months": {
+        "1": "яну",
+        "2": "фев",
+        "3": "мар",
+        "4": "апр",
+        "5": "май",
+        "6": "юни",
+        "7": "юли",
+        "8": "авг",
+        "9": "сеп",
+        "10": "окт",
+        "11": "ное",
+        "12": "дек"
+      },
+      "shortDate": "{day} {month}"
+    }
   },
   "ExceptionsPage": {
     "title": "Табло с изключения",
@@ -2859,74 +2951,6 @@
       },
       "olx": {
         "name": "OLX.bg"
-      }
-    }
-  },
-  "DashboardSoon": {
-    "title": "Числа за агенцията",
-    "commissions": {
-      "title": "Комисиони по месеци",
-      "note": "последните 12 месеца · примерни числа"
-    },
-    "funnel": {
-      "title": "Фуния на сделките",
-      "steps": {
-        "inquiries": "Запитвания",
-        "viewings": "Огледи",
-        "offers": "Оферти",
-        "deposit": "Капаро",
-        "deals": "Сделки"
-      },
-      "conversion": "От запитване до сделка"
-    },
-    "sources": {
-      "title": "Източници на запитвания",
-      "items": {
-        "imot": "Imot.bg",
-        "homes": "Homes.bg",
-        "site": "Сайт",
-        "referrals": "Препоръки",
-        "facebook": "Facebook",
-        "phone": "Телефон"
-      }
-    },
-    "health": {
-      "title": "Здраве на портфолиото",
-      "items": {
-        "stale": {
-          "title": "Остарели обяви",
-          "note": "цена или снимки не са синхронизирани"
-        },
-        "noPhotos": {
-          "title": "Без снимки",
-          "note": "не могат да се публикуват"
-        },
-        "slow": {
-          "title": "Над 60 дни на пазара",
-          "note": "време за разговор за цената"
-        },
-        "noOwner": {
-          "title": "Без отговорник",
-          "note": "3 имота · 14 контакта"
-        }
-      }
-    },
-    "team": {
-      "title": "Екипът днес",
-      "free": "{count} свободни",
-      "tasks": "{count, plural, one {# задача} other {# задачи}}",
-      "until": "до {time}",
-      "status": {
-        "free": "Свободен",
-        "viewing": "На оглед",
-        "busy": "Зает"
-      },
-      "members": {
-        "b1": "Мартин С.",
-        "b2": "Елица Г.",
-        "b3": "Димитър А.",
-        "b4": "Невена Д.",
-        "b5": "Калоян П."
       }
     }
   },

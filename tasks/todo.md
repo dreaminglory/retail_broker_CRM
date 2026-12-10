@@ -104,13 +104,13 @@ the `DashboardSoon` keys; add `Dashboard.*` keys in both locales. The health and
 empty until Phase 5 (no placeholder).
 
 **Acceptance criteria:**
-- [ ] Табло shows real tiles, chart, funnel and sources for each period; the broker select filters them
-- [ ] A broker sees their own figures and no select
-- [ ] No "Скоро" banner on Табло; matches `dashboard.png` minus the decided changes
+- [x] Табло shows real tiles, chart, funnel and sources for each period; the broker select filters them
+- [x] A broker sees their own figures and no select
+- [x] No "Скоро" banner on Табло; matches `dashboard.png` minus the decided changes
 
 **Verification:**
-- [ ] `npm run typecheck` · `npm run lint` · `npx vitest run "src/app/(dashboard)/dashboard" src/components/domain/reports`
-- [ ] Browser: owner and broker, bg and en, 1280 and 390 px
+- [x] `npm run typecheck` · `npm run lint` · `npx vitest run "src/app/(dashboard)/dashboard" src/components/domain/reports`
+- [x] Browser: owner and broker, bg and en, 1280 and 390 px
 
 **Dependencies:** Task 4
 **Files likely touched:** `src/app/(dashboard)/dashboard/page.tsx`, `src/components/domain/reports/{period-switch,kpi-tile,won-by-month,funnel,sources}.tsx`, `messages/{bg,en}.json`
