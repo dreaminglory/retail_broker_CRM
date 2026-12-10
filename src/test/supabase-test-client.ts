@@ -114,3 +114,61 @@ export function createRowCleanup() {
 export function adminClient(): SupabaseClient {
   return newClient(env('SUPABASE_TEST_SERVICE_ROLE_KEY'));
 }
+
+export type ScratchMember = TestSession & { email: string };
+
+/**
+ * An agency of the suite's own, for a test that counts every row of an agency (a tab count, a
+ * health figure, everyone a digest run reaches). The suites run in parallel against one database
+ * and write Alpha and Beta all the time, so such a count in a seeded agency moves under the test.
+ * `remove()` deletes the agency (its rows cascade) and then the members it made.
+ */
+export async function createScratchAgency(label: string) {
+  const admin = adminClient();
+  const tag = `${label}-${crypto.randomUUID().slice(0, 8)}`;
+  const { data, error } = await admin
+    .from('agencies')
+    .insert({ name: `Scratch ${tag}`, slug: `scratch-${tag}`, settings: { timezone: 'Europe/Sofia' } })
+    .select('id')
+    .single();
+  if (error) throw new Error(`Could not create a scratch agency: ${error.message}`);
+  const agencyId: string = data.id;
+  const userIds: string[] = [];
+
+  return {
+    agencyId,
+
+    /** A member made with the seeded password, signed in. */
+    async addMember(role: 'owner' | 'manager' | 'broker'): Promise<ScratchMember> {
+      const email = `${tag}-${role}-${userIds.length}@scratch.test`;
+      const created = await admin.auth.admin.createUser({ email, password: SEEDED_PASSWORD, email_confirm: true });
+      if (created.error) throw new Error(`Could not create ${email}: ${created.error.message}`);
+      userIds.push(created.data.user.id);
+      const { error: membershipError } = await admin
+        .from('agency_memberships')
+        .insert({ agency_id: agencyId, user_id: created.data.user.id, role, status: 'active' });
+      if (membershipError) throw new Error(`Could not add ${email}: ${membershipError.message}`);
+      return { ...(await signInAs(email)), email };
+    },
+
+    /** One open pipeline stage: a new agency has none. */
+    async addOpenStage(): Promise<string> {
+      const { data: stage, error: stageError } = await admin
+        .from('stages')
+        .insert({ agency_id: agencyId, name: 'Open', sort_order: 1 })
+        .select('id')
+        .single();
+      if (stageError) throw new Error(`Could not add a stage: ${stageError.message}`);
+      return stage.id;
+    },
+
+    async remove(): Promise<void> {
+      const { error: agencyError } = await admin.from('agencies').delete().eq('id', agencyId);
+      if (agencyError) throw new Error(`Cleanup of scratch agency ${agencyId} failed: ${agencyError.message}`);
+      for (const id of userIds.splice(0)) {
+        const { error: userError } = await admin.auth.admin.deleteUser(id);
+        if (userError) throw new Error(`Cleanup of scratch user ${id} failed: ${userError.message}`);
+      }
+    },
+  };
+}
