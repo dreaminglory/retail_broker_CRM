@@ -1,6 +1,6 @@
 import { beforeAll, expect, it } from 'vitest';
 import { describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
-import { agencyDateKey } from '@/lib/time/agency-day';
+import { addDaysToKey, agencyDateKey } from '@/lib/time/agency-day';
 import { ReportService } from './service';
 
 const TZ = 'Europe/Sofia';
@@ -8,11 +8,13 @@ const TZ = 'Europe/Sofia';
 /**
  * ReportService.dashboard against the local stack (manager-insight, AD-083): the owner sees the
  * agency and may narrow to a broker; a broker is forced to their own figures whatever id they
- * pass. Other suites write Alpha's rows meanwhile, so checks compare figures of the same load
- * (internal consistency) rather than fixed numbers.
+ * pass. Other suites write Alpha's rows meanwhile, always dated now, so every load reads a span
+ * that ends yesterday-or-earlier (the last day of last month) and compares figures between loads
+ * rather than fixed numbers.
  */
 describeServices('ReportService.dashboard against the local stack', () => {
-  const today = agencyDateKey(TZ);
+  // The last day of last month: no suite writes into it while these run.
+  const today = addDaysToKey(`${agencyDateKey(TZ).slice(0, 7)}-01`, -1);
   let owner: TestSession;
   let broker: TestSession;
   let broker2: TestSession;

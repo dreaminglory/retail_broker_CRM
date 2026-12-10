@@ -117,7 +117,7 @@ empty until Phase 5 (no placeholder).
 **Estimated scope:** M
 
 ### Checkpoint: Phase 2
-- [ ] typecheck, lint, test, db reset, test:db, test:services green
+- [x] typecheck, lint, test, db reset, test:db, test:services green
 - [ ] `/review` of Phases 1–2; founder look at Табло
 
 ## Phase 3: Deal board
