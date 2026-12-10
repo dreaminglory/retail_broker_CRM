@@ -966,7 +966,9 @@ settings page (Task 11) will write it.
   function).
 - `report_scope(p_broker uuid)` returns `auth.uid()` when `current_user_role() = 'broker'`,
   otherwise `p_broker` (NULL = all). Every function applies it, so a broker passing another id gets
-  their own figures.
+  their own figures. The `private.*_for` bodies (AD-087) apply it too, so a direct call to one
+  doesn't widen a broker's scope (`20261211000008`, test 127); the service role has no user and
+  keeps the whole agency.
 - No stored figures except exception snapshots (AD-086), as AD-069.
 - Inquiry figures (new inquiries, speed to first contact, sources) place an inquiry by
   `received_at` and leave out imported ones, as the inquiry desk does (AD-069). This replaces
@@ -1031,11 +1033,18 @@ loops agencies at local time.
   week's Monday), so a rerun sends once.
 - Figures: the report functions' bodies take the agency explicitly (`private.*_for`), and
   `weekly_report_data(p_agency, …)`, granted to `service_role` only, reads them for the cron.
-  Exceptions come from the page's own code (`getDashboardData` + `buildExceptionsView`) under the
-  agency's rules and snoozes, so the counts match the page. A failed report never stops a digest.
+  Exceptions come from `loadExceptionCounts` in `src/domain/exceptions/state.ts`, the page's own
+  code (`getDashboardData` + `buildExceptionsView`) under the agency's rules and snoozes, so the
+  counts match the page and snoozes stay inside that domain (AD-071). A failed report never stops
+  a digest.
+- **No retry after Monday** (review, 2026-12-10, founder's call): a report that fails is left
+  `failed` and is not sent later, because the next 08:xx run is Tuesday and only Monday sends.
+  The daily digest has the same limit for its day. The failure is in the route's log and its
+  `weekly.failed` / `weekly.agenciesFailed` counts.
 - **Rules out:** a second cron, a separate run table, and sending to brokers.
 **Why:** the digest route already has the hour check, the locale and the idempotency key.
-**Revisit if:** owners ask for another day or a broker version.
+**Revisit if:** owners ask for another day or a broker version, or report that one went missing
+(then retry `failed` rows until Wednesday).
 
 ---
 

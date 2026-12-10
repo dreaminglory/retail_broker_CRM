@@ -201,8 +201,8 @@ whole branch was not run (founder's call). It is merged to `main` (PR #21). `app
 `docs/archive/app-polish-plan.md`), merged to `main` (PR #22, 2026-12-08); its migrations run
 through `20261208000009` and are not in prod yet (`/ship` deferred). `manager-insight` is built on `feat/manager-insight`
 (`spec/manager-insight.md`, approved 2026-12-10; Tasks 1–19 done, migrations `20261211000001` to
-`20261211000007`, scale check in `tasks/plan.md`); it waits for the `/review` of the whole branch
-and the founder's look before it is closed. Not merged, not in prod.
+`20261211000008`, scale check in `tasks/plan.md`); the `/review` of the whole branch is done
+(2026-12-10, its fixes committed); it waits for the founder's look before it is closed. Not merged, not in prod.
 
 ## 6. Pilot evidence
 

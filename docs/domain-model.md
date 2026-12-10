@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 119th migration
-(`20261211000007_report_ctx_materialized.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 120th migration
+(`20261211000008_report_private_scope.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -1408,7 +1408,10 @@ two weeks' `report_kpis` figures and each active member's won, viewings and over
 is granted to `service_role` only, as the cron has no user, and stays inside the agency it is given.
 Each body reads its context (agency, scope, the timezone's day bounds) in `WITH ctx AS MATERIALIZED`,
 so `report_scope()` and `mandate_agency_timezone()` run once a call, not once a row (AC-14;
-`126-report-ctx-materialized.sql`).
+`126-report-ctx-materialized.sql`). The `private.*_for` bodies apply the broker scope themselves
+(`report_scope()`, and the broker table keeps a broker's own row and the total), so a direct call
+never widens it; the service role has no user and keeps the whole agency
+(`127-report-private-scope.sql`).
 
 Inquiry figures place an inquiry by `received_at`, not `created_at`, and leave out imported ones
 (`import_job_id IS NULL`), as the inquiry desk does (AD-069). The spec's "created_at" was changed
