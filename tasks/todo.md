@@ -191,7 +191,7 @@ founder.
 **Estimated scope:** L (split card/column from drag if it grows)
 
 ### Checkpoint: Phase 3
-- [ ] All checks green; `/review` of Phase 3; founder look at the board
+- [x] All checks green; `/review` of Phase 3; founder look at the board
 
 ## Phase 4: Отчети
 
