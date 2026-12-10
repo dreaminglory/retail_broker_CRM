@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { adminClient, createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
+import { adminClient, createScratchAgency, describeServices, type ScratchMember } from '@/test/supabase-test-client';
 import { ContactService } from '@/domain/contacts/service';
 import { ListingService } from '@/domain/listings/service';
 import { PropertyService } from '@/domain/properties/service';
@@ -11,20 +11,21 @@ const TZ = 'Europe/Sofia';
 
 /**
  * AC-7 against the local stack: each Табло health count equals the list its link opens, and the
- * workload rows equal Today's counts. The tests make their own rows, on both sides of the 60-day
- * line; other suites write Alpha's data in parallel, so a count is compared with its list in one
- * quick read and the pair is read again (a few times) if a write landed between the two.
+ * workload rows equal Today's counts. The figures cover a whole agency, and the other suites
+ * write Alpha's data in parallel, so this suite works in an agency of its own: an owner, a broker
+ * and the rows made here, on both sides of the 60-day line. Every figure is then exact.
  */
 describeServices('Табло health and workload against the local stack', () => {
-  const cleanup = createRowCleanup();
-  let owner: TestSession;
-  let broker: TestSession;
+  let scratch: Awaited<ReturnType<typeof createScratchAgency>> | undefined;
+  let owner: ScratchMember;
+  let broker: ScratchMember;
   let properties: PropertyService;
-  const ids = { old: '', young: '', unowned: '' };
+  const ids = { old: '', young: '', unowned: '', unownedContact: '' };
 
   beforeAll(async () => {
-    owner = await signInAs('owner@alpha.bg');
-    broker = await signInAs('broker@alpha.bg');
+    scratch = await createScratchAgency('health');
+    owner = await scratch.addMember('owner');
+    broker = await scratch.addMember('broker');
     properties = new PropertyService(owner.db);
     const listings = new ListingService(owner.db);
     const admin = adminClient();
@@ -32,13 +33,11 @@ describeServices('Табло health and workload against the local stack', () =>
 
     // The cutoff is the first instant of "59 days ago": a listing before it was listed 60+ days ago.
     const cutoff = new Date(getStaleThreshold(TZ, 59)).getTime();
-    async function make(key: keyof typeof ids, listedAt: number | null, assignedTo: string | null) {
+    async function make(key: 'old' | 'young' | 'unowned', listedAt: number | null, assignedTo: string | null) {
       const property = await properties.create(owner.agencyId, owner.userId, { type: 'apartment', rooms: 2, area_m2: 60, settlement_id: sofia.id });
-      cleanup.track('properties', property.id);
       ids[key] = property.id;
       if (listedAt !== null) {
         const listing = await listings.create(owner.agencyId, owner.userId, { property_id: property.id, offer_type: 'sale', price: 100000 });
-        cleanup.track('listings', listing.id);
         await admin.from('listings').update({ listed_at: new Date(listedAt).toISOString() }).eq('id', listing.id);
       }
       if (assignedTo !== owner.userId) await admin.from('properties').update({ assigned_to: assignedTo }).eq('id', property.id);
@@ -47,67 +46,69 @@ describeServices('Табло health and workload against the local stack', () =>
     await make('old', cutoff - 60_000, broker.userId);
     await make('young', cutoff + 60_000, broker.userId);
     await make('unowned', null, null);
+
+    // A buyer whose open deal nobody is on: the one contact "без отговорник".
+    const stageId = await scratch.addOpenStage();
+    const contact = await new ContactService(owner.db).create(owner.agencyId, owner.userId, { type: 'person', first_name: 'Health' });
+    ids.unownedContact = contact.id;
+    const { error } = await owner.db.from('opportunities').insert({
+      agency_id: owner.agencyId,
+      title: 'Health',
+      stage_id: stageId,
+      primary_contact_id: contact.id,
+      type: 'buyer',
+      assigned_to: null,
+    });
+    if (error) throw new Error(error.message);
   });
 
-  afterAll(() => cleanup.run());
+  // The agency's rows go with it.
+  afterAll(() => scratch?.remove());
 
   const today = () => agencyDateKey(TZ);
   const idsOf = async (filters: Parameters<PropertyService['listPage']>[1]) => {
     const page = await properties.listPage(owner.agencyId, filters, 'bg', { limit: 200, offset: 0, timezone: TZ });
-    return { total: page.total, ids: new Set(page.rows.map((row) => row.id)) };
+    return { total: page.total, ids: page.rows.map((row) => row.id) };
   };
 
-  /** Reads the count and its list together, again when a parallel suite changed the data between. */
-  async function settled<T>(read: () => Promise<{ count: number | null; listed: number; extra: T }>) {
-    let last = await read();
-    for (let attempt = 0; attempt < 4 && last.count !== last.listed; attempt++) last = await read();
-    return last;
-  }
-
   it('Над 60 дни на пазара equals the list ?market=60 opens, to the minute at the line', async () => {
-    const result = await settled(async () => {
-      const [health, list] = await Promise.all([new ReportService(owner.db).portfolioHealth(today()), idsOf({ status: 'active', marketDays: 60 })]);
-      return { count: health.onMarket60, listed: list.total, extra: list.ids };
-    });
-    expect(result.listed).toBe(result.count);
-    expect(result.extra.has(ids.old)).toBe(true);
-    expect(result.extra.has(ids.young)).toBe(false);
+    const health = await new ReportService(owner.db).portfolioHealth(today());
+    const list = await idsOf({ status: 'active', marketDays: 60 });
+    expect(health.onMarket60).toBe(1);
+    expect(list.total).toBe(health.onMarket60);
+    expect(list.ids).toEqual([ids.old]);
   });
 
   it('Без отговорник equals the lists ?broker=none opens, for properties and contacts', async () => {
-    const result = await settled(async () => {
-      const contacts = new ContactService(owner.db);
-      const [health, list, contactList] = await Promise.all([
-        new ReportService(owner.db).portfolioHealth(today()),
-        idsOf({ status: 'active', unowned: true }),
-        contacts.listPage(owner.agencyId, { status: 'active', responsible: 'none', limit: 1 }),
-      ]);
-      return { count: health.unownedProperties, listed: list.total, extra: { contacts: [health.unownedContacts, contactList.total], ids: list.ids } };
-    });
-    expect(result.listed).toBe(result.count);
-    expect(result.extra.ids.has(ids.unowned)).toBe(true);
-    expect(result.extra.contacts[1]).toBe(result.extra.contacts[0]);
+    const health = await new ReportService(owner.db).portfolioHealth(today());
+    const list = await idsOf({ status: 'active', unowned: true });
+    const contactList = await new ContactService(owner.db).listPage(owner.agencyId, { status: 'active', responsible: 'none' });
+    expect(health.unownedProperties).toBe(1);
+    expect(list.total).toBe(health.unownedProperties);
+    expect(list.ids).toEqual([ids.unowned]);
+    expect(health.unownedContacts).toBe(1);
+    expect(contactList.total).toBe(health.unownedContacts);
+    expect(contactList.rows.map((row) => row.id)).toEqual([ids.unownedContact]);
   });
 
   it("a broker's health is their own 60+ count, and the list with their id shows the same", async () => {
-    const ownHealth = () => new ReportService(broker.db).portfolioHealth(today());
-    const brokerProperties = new PropertyService(broker.db);
-    const result = await settled(async () => {
-      const [health, page] = await Promise.all([
-        ownHealth(),
-        brokerProperties.listPage(broker.agencyId, { status: 'active', marketDays: 60, assignedTo: broker.userId }, 'bg', { limit: 200, offset: 0, timezone: TZ }),
-      ]);
-      return { count: health.onMarket60, listed: page.total, extra: { health, ids: new Set(page.rows.map((row) => row.id)) } };
-    });
-    expect(result.listed).toBe(result.count);
-    expect(result.extra.ids.has(ids.old)).toBe(true);
-    expect(result.extra.health.unownedProperties).toBeNull();
-    expect(result.extra.health.unownedContacts).toBeNull();
+    const health = await new ReportService(broker.db).portfolioHealth(today());
+    const page = await new PropertyService(broker.db).listPage(
+      broker.agencyId,
+      { status: 'active', marketDays: 60, assignedTo: broker.userId },
+      'bg',
+      { limit: 200, offset: 0, timezone: TZ }
+    );
+    expect(health.onMarket60).toBe(1);
+    expect(page.total).toBe(health.onMarket60);
+    expect(page.rows.map((row) => row.id)).toEqual([ids.old]);
+    expect(health.unownedProperties).toBeNull();
+    expect(health.unownedContacts).toBeNull();
   });
 
   it('the workload has one row per active member for an owner, and only their own for a broker', async () => {
     const all = await new ReportService(owner.db).workloadToday();
-    expect(all.map((row) => row.memberId)).toEqual(expect.arrayContaining([owner.userId, broker.userId]));
+    expect(all.map((row) => row.memberId).sort()).toEqual([owner.userId, broker.userId].sort());
     for (const row of all) expect([row.dueToday, row.overdue, row.noNextAction].every((n) => Number.isInteger(n) && n >= 0)).toBe(true);
     const own = await new ReportService(broker.db).workloadToday();
     expect(own.map((row) => row.memberId)).toEqual([broker.userId]);
