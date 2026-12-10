@@ -383,10 +383,10 @@ drop one on Загубена with a reason; Табло period switch; broker see
 open a seller report. bg and en, 1280 and 390 px, as the existing projects.
 
 **Acceptance criteria:**
-- [ ] The spec passes in all four projects (AC-13)
+- [x] The spec passes in all four projects (AC-13)
 
 **Verification:**
-- [ ] `npm run test:e2e`
+- [x] `npm run test:e2e`
 
 **Dependencies:** Tasks 8, 10, 17
 **Files likely touched:** `e2e/manager-insight.spec.ts`, `e2e/helpers/*`
