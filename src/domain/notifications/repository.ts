@@ -2,6 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { agencySettingsSchema } from '@/domain/agencies/settings';
 import type { MemberRole } from '@/domain/members/types';
 import { DomainError } from '@/lib/errors';
+import { ExceptionsRepository } from '@/domain/exceptions/repository';
+import { ExceptionRulesRepository } from '@/domain/exceptions/rules-repository';
+import { ExceptionSnoozeService } from '@/domain/exceptions/snooze-service';
+import { buildExceptionsView } from '@/domain/exceptions/view';
+import { topExceptionRules, type ExceptionSummary, type ReportedWeek, type WeeklyReportData } from './weekly-report';
 import type {
   DeliveryStatus,
   DigestInquiryInput,
@@ -55,26 +60,68 @@ export class NotificationRepository {
 
   /** Active members whose daily digest is on. */
   async getDigestRecipients(agencyId: string): Promise<DigestRecipient[]> {
-    const { data: memberships, error } = await this.db
+    return this.recipientsWith(agencyId, 'digest_enabled');
+  }
+
+  /** Active owners and managers whose weekly report is on (AD-087); never brokers. */
+  async getWeeklyReportRecipients(agencyId: string): Promise<DigestRecipient[]> {
+    return this.recipientsWith(agencyId, 'weekly_report_enabled', ['owner', 'manager']);
+  }
+
+  /** One week's figures and the week before, for this agency only (`weekly_report_data`, service role). */
+  async getWeeklyReportData(agencyId: string, week: ReportedWeek): Promise<WeeklyReportData> {
+    const { data, error } = await this.db.rpc('weekly_report_data', {
+      p_agency: agencyId,
+      p_from: week.from,
+      p_to: week.to,
+      p_prev_from: week.prevFrom,
+      p_prev_to: week.prevTo,
+    });
+    if (error) throw new DomainError('errors.loadFailed', `Failed to load the weekly report: ${error.message}`);
+    return data as WeeklyReportData;
+  }
+
+  /**
+   * The Exceptions page's open count now and its three fullest rules, under the agency's rules
+   * and snoozes, as an owner sees the page with no filter. Every query filters by the agency.
+   */
+  async getExceptionSummary(agencyId: string, timezone: string, now: Date): Promise<ExceptionSummary> {
+    const [rules, snoozes] = await Promise.all([
+      new ExceptionRulesRepository(this.db).resolve(agencyId),
+      new ExceptionSnoozeService(this.db).listActive(agencyId, now),
+    ]);
+    const data = await new ExceptionsRepository(this.db).getDashboardData(agencyId, timezone, rules, now);
+    const view = buildExceptionsView(data, rules, snoozes, now);
+    return { open: view.tiles.open, topRules: topExceptionRules(view.sections) };
+  }
+
+  private async recipientsWith(
+    agencyId: string,
+    flag: 'digest_enabled' | 'weekly_report_enabled',
+    roles?: readonly MemberRole[],
+  ): Promise<DigestRecipient[]> {
+    let query = this.db
       .from('agency_memberships')
       .select('user_id, role')
       .eq('agency_id', agencyId)
       .eq('status', 'active')
       .not('user_id', 'is', null);
+    if (roles) query = query.in('role', [...roles]);
+    const { data: memberships, error } = await query;
     if (error) throw new DomainError('errors.loadFailed', `Failed to load members: ${error.message}`);
     if (!memberships || memberships.length === 0) return [];
 
-    const roles = new Map<string, MemberRole>(memberships.map((m) => [m.user_id as string, m.role as MemberRole]));
+    const roleOf = new Map<string, MemberRole>(memberships.map((m) => [m.user_id as string, m.role as MemberRole]));
     const { data: profiles, error: profileError } = await this.db
       .from('profiles')
-      .select('id, email, display_name, locale, digest_enabled')
-      .in('id', [...roles.keys()])
-      .eq('digest_enabled', true);
+      .select('id, email, display_name, locale')
+      .in('id', [...roleOf.keys()])
+      .eq(flag, true);
     if (profileError) throw new DomainError('errors.loadFailed', `Failed to load profiles: ${profileError.message}`);
 
     return (profiles ?? [])
       .filter((profile) => profile.email)
-      .map((profile) => toRecipient(profile, roles.get(profile.id as string)!))
+      .map((profile) => toRecipient(profile, roleOf.get(profile.id as string)!))
       .sort((a, b) => a.email.localeCompare(b.email));
   }
 

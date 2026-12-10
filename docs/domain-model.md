@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 116th migration
-(`20261211000004_report_health_workload.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 117th migration
+(`20261211000005_weekly_report.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -130,6 +130,7 @@ erDiagram
     text display_name
     text locale "bg | en"
     boolean digest_enabled "default true; daily digest on/off"
+    boolean weekly_report_enabled "default true; Monday owner report on/off (AD-087)"
     jsonb notification_prefs "default {}; kind -> false turns a bell kind off"
   }
 ```
@@ -426,7 +427,7 @@ erDiagram
   notification_deliveries {
     uuid agency_id FK
     uuid user_id FK "recipient"
-    text kind "daily_digest | inquiry_assigned"
+    text kind "daily_digest | inquiry_assigned | weekly_report"
     text period_key "UK with user_id and kind (AD-051)"
     uuid entity_id "inquiry, when the email is about one"
     text status "pending | sent | failed | skipped"
@@ -1378,6 +1379,13 @@ belongs to the record's current `assigned_to`.
 | `report_workload_today` | per active member, as Today counts them: pending tasks overdue (`due_at < now`) and due today (before the agency's next midnight), and `active` deals with no `next_action_at` (O4). A broker gets their own row |
 | `report_broker_table` | one row per **active** member (won, value, without value, lost, new deals, completed `call` tasks, done viewings, median speed, win rate = won ÷ (won + lost), `NULL` when none closed) plus a total row (`is_total`, `member_id` NULL) over the same records: its counts equal the member sum (AC-9), its median and win rate are over the records. Work on a deactivated member or on no one is in no row (Табло's agency figures include it). A broker gets the total and their own row only |
 
+`report_kpis`, `report_broker_table` and `report_workload_today` are thin wrappers over
+`private.report_kpis_for`, `private.report_broker_table_for` and `private.report_workload_for`,
+which take the agency explicitly; the wrappers pass `current_agency_id()` and `report_scope()`.
+`weekly_report_data(p_agency, …)` reads the same bodies for the weekly owner report (AD-087):
+two weeks' `report_kpis` figures and each active member's won, viewings and overdue tasks now. It
+is granted to `service_role` only, as the cron has no user, and stays inside the agency it is given.
+
 Inquiry figures place an inquiry by `received_at`, not `created_at`, and leave out imported ones
 (`import_job_id IS NULL`), as the inquiry desk does (AD-069). The spec's "created_at" was changed
 for this: an import or a backdated entry has an insert time that isn't when the inquiry came in.
@@ -1490,6 +1498,7 @@ The "Enforced by" column tells you which layer to change and test.
 | RP1 | A broker's report figures are only their own, whichever broker id they pass; no member sees another agency's figures; `anon` can't call a report function (AD-083) | `report_scope()` in every `report_*` function, `current_agency_id()` filters + RLS, grants + `120-reports-core.sql` |
 | RP2 | A won deal's value is its latest accepted offer, else its expected value, else none (AD-085) | `deal_value()` + `120-reports-core.sql` |
 | RP3 | Отчети's total row covers active members' records only, so its counts equal the sum of the member rows; a broker calling `report_broker_table` gets the total and their own row (AD-083) | `report_broker_table` + `122-report-broker-table.sql` |
+| RP4 | The weekly report goes only to active owners and managers with `weekly_report_enabled`, once per user and reported week (`notification_deliveries` kind `weekly_report`, `period_key` = that week's Monday), on the agency's Monday 08:xx (AD-087) | `NotificationRepository.getWeeklyReportRecipients` + unique `(user_id, kind, period_key)` + `service.integration.test.ts` |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |

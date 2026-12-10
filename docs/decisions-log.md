@@ -1026,6 +1026,10 @@ loops agencies at local time.
   managers with `profiles.weekly_report_enabled`, in the recipient's locale.
 - One `notification_deliveries` row per user and week (kind `weekly_report`, `period_key` = the
   week's Monday), so a rerun sends once.
+- Figures: the report functions' bodies take the agency explicitly (`private.*_for`), and
+  `weekly_report_data(p_agency, …)`, granted to `service_role` only, reads them for the cron.
+  Exceptions come from the page's own code (`getDashboardData` + `buildExceptionsView`) under the
+  agency's rules and snoozes, so the counts match the page. A failed report never stops a digest.
 - **Rules out:** a second cron, a separate run table, and sending to brokers.
 **Why:** the digest route already has the hour check, the locale and the idempotency key.
 **Revisit if:** owners ask for another day or a broker version.

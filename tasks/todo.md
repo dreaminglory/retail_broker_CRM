@@ -288,11 +288,11 @@ week. pgTAP `124-weekly-report.sql` (column default, kind, wrapper not callable 
 `authenticated`).
 
 **Acceptance criteria:**
-- [ ] Monday 08:05 run sends one email per owner/manager (Mailpit); none to brokers, none on rerun, none on Tuesday (AC-11)
-- [ ] Bodies in bg and en with the spec's content
+- [x] Monday 08:05 run sends one email per owner/manager (Mailpit); none to brokers, none on rerun, none on Tuesday (AC-11)
+- [x] Bodies in bg and en with the spec's content
 
 **Verification:**
-- [ ] `npx supabase db reset` · `npm run test:db` · `npm run test:services` (notifications) · Mailpit check
+- [ ] `npx supabase db reset` · `npm run test:db` · `npm run test:services` (notifications) · Mailpit check (all but the full reset run: Phase 4 checkpoint)
 
 **Dependencies:** Tasks 3, 9
 **Files likely touched:** `supabase/migrations/20261211000005_weekly_report.sql`, `supabase/tests/database/124-weekly-report.sql`, `src/domain/notifications/{weekly-report,weekly-report.test,service,repository}.ts`, `messages/{bg,en}.json`

@@ -14,7 +14,10 @@ vi.mock('@/domain/notifications/service', () => ({
 
 import { GET } from './route';
 
-const RESULT = { agencies: 2, due: 2, agenciesFailed: 0, sent: 3, failed: 0, skipped: 1, alreadyDone: 0 };
+const RESULT = {
+  agencies: 2, due: 2, agenciesFailed: 0, sent: 3, failed: 0, skipped: 1, alreadyDone: 0,
+  weekly: { sent: 0, failed: 0, skipped: 0, alreadyDone: 0, agenciesFailed: 0 },
+};
 const URL_BASE = 'http://localhost:3000/api/cron/daily-digest';
 
 function call(query = '', headers: Record<string, string> = { authorization: 'Bearer s3cret' }) {

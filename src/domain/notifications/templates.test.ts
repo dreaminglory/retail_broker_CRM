@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { renderDailyDigest, renderImportSummary, renderInquiryAssigned } from './templates';
+import { renderDailyDigest, renderImportSummary, renderInquiryAssigned, renderWeeklyReport } from './templates';
+import { buildWeeklyReport, reportedWeek, type WeeklyKpis } from './weekly-report';
 import type { Digest } from './types';
 
 const digest: Digest = {
@@ -256,5 +257,57 @@ describe('renderDailyDigest header (app-polish FR-SET-07)', () => {
 
   it('has no header without a brand', () => {
     expect(renderDailyDigest({ ...base, locale: 'en' }).html).not.toContain('data-brand');
+  });
+});
+
+describe('renderWeeklyReport', () => {
+  const kpis = (over: Partial<WeeklyKpis> = {}): WeeklyKpis => ({
+    won_count: 0, won_value: 0, won_without_value: 0, new_inquiries: 0, viewings_done: 0, median_speed_seconds: null, uncontacted: 0, ...over,
+  });
+  const week = reportedWeek('2026-11-30');
+  const report = buildWeeklyReport(
+    {
+      current: kpis({ won_count: 3, won_value: 250000, won_without_value: 1, new_inquiries: 20, viewings_done: 7, median_speed_seconds: 1500 }),
+      previous: kpis({ won_count: 1, won_value: 100000, new_inquiries: 25, viewings_done: 7, median_speed_seconds: 1500 }),
+      members: [
+        { member_id: 'a', display_name: '<Ana>', won_count: 2, won_value: 200000, viewings_done: 5, overdue: 1 },
+        { member_id: 'b', display_name: null, won_count: 1, won_value: 50000, viewings_done: 2, overdue: 0 },
+      ],
+    },
+    { open: 12, topRules: [{ rule: 'unassigned_inquiry', count: 9 }, { rule: 'deal_stale', count: 3 }] },
+  );
+  const base = { report, week, recipientName: 'Georgi', appUrl: 'https://crm.example.bg/' };
+
+  it('renders last week against the week before, in Bulgarian', () => {
+    const { subject, html, text } = renderWeeklyReport({ ...base, locale: 'bg' });
+    expect(subject).toBe('Седмичен отчет · 23.11 – 29.11');
+    expect(html).toContain('Добро утро, Georgi!');
+    expect(text).toContain('Спечелени сделки: 3 (+2 спрямо предната седмица)');
+    expect(text).toContain('1 без стойност');
+    expect(text).toContain('Нови запитвания: 20 (-20% спрямо предната седмица)');
+    expect(text).toContain('Скорост на първи контакт: 25 мин');
+    expect(text).toContain('Отворени изключения сега: 12');
+    expect(text).toContain('- Непоето запитване: 9');
+    expect(text).toContain('Без име: спечелени 1, огледи 2, просрочени сега 0');
+    expect(text).toContain('https://crm.example.bg/dashboard');
+    // A name is escaped in the HTML.
+    expect(html).toContain('&lt;Ana&gt;');
+    expect(html).not.toContain('<Ana>');
+  });
+
+  it('renders in English', () => {
+    const { subject, text } = renderWeeklyReport({ ...base, locale: 'en' });
+    expect(subject).toBe('Weekly report · Nov 23 – Nov 29');
+    expect(text).toContain('Won deals: 3 (+2 vs the week before)');
+    expect(text).toContain('<Ana>: won 2, viewings 5, overdue now 1');
+  });
+
+  it('renders an empty week with zeros and nothing open', () => {
+    const empty = buildWeeklyReport({ current: kpis(), previous: kpis(), members: [] }, { open: 0, topRules: [] });
+    const { text } = renderWeeklyReport({ ...base, report: empty, locale: 'en' });
+    expect(text).toContain('Won deals: 0 (no comparison)');
+    expect(text).toContain('Speed to first contact: — (no comparison)');
+    expect(text).toContain('Nothing is open on Exceptions.');
+    expect(text).not.toContain('The team last week');
   });
 });

@@ -2,8 +2,9 @@ import { agencyDateKey, getTodayWindows, isDigestTime } from '@/lib/time/agency-
 import { buildDigest } from './digest-builder';
 import type { MailResult, Mailer } from './mailer';
 import type { NotificationRepository } from './repository';
-import { renderDailyDigest, renderImportSummary, renderInquiryAssigned, type RenderedEmail } from './templates';
-import type { DigestBrand, DigestInquiryInput, DigestRecipient, DigestTaskInput } from './types';
+import { renderDailyDigest, renderImportSummary, renderInquiryAssigned, renderWeeklyReport, type RenderedEmail } from './templates';
+import type { DigestBrand, DigestInquiryInput, DigestRecipient, DigestTaskInput, NotificationKind } from './types';
+import { buildWeeklyReport, isWeeklyReportTime, reportedWeek } from './weekly-report';
 import { agencyLogoUrl } from '@/lib/agency-logo';
 
 /** What one agency's run did, per recipient. `alreadyDone` held a `sent` or `pending` row. */
@@ -20,8 +21,16 @@ export function addRunResults(a: DigestRunResult, b: DigestRunResult): DigestRun
   };
 }
 
-/** What a cron call did: the agencies it looked at, the ones whose 08:xx it was, and the sends. */
-export type CronRunResult = DigestRunResult & { agencies: number; due: number; agenciesFailed: number };
+/**
+ * What a cron call did: the agencies it looked at, the ones whose 08:xx it was, and the digest's
+ * sends; `weekly` is the Monday owner report's (AD-087), counted apart.
+ */
+export type CronRunResult = DigestRunResult & {
+  agencies: number;
+  due: number;
+  agenciesFailed: number;
+  weekly: DigestRunResult & { agenciesFailed: number };
+};
 
 type RunDigestInput = { agencyId: string; timezone: string; now: Date; brand?: DigestBrand };
 
@@ -83,24 +92,64 @@ export class NotificationService {
     return result;
   }
 
-  /** Runs the digest for every agency whose local time is 08:xx on a weekday. One agency failing doesn't stop the rest. */
+  /**
+   * Runs the digest for every agency whose local time is 08:xx on a weekday, and on Monday the
+   * weekly owner report after it. One agency failing doesn't stop the rest, and a failed report
+   * never stops a digest.
+   */
   async runDueAgencies(now: Date): Promise<CronRunResult> {
     const agencies = await this.repo.listAgencies();
     let total = emptyRunResult();
+    let weekly = emptyRunResult();
     let due = 0;
     let agenciesFailed = 0;
+    let weeklyFailed = 0;
     for (const agency of agencies) {
       if (!isDigestTime(agency.timezone, now)) continue;
       due++;
+      const brand = agency.name ? { name: agency.name, logoUrl: agencyLogoUrl(agency.logoPath ?? null) } : undefined;
+      const input = { agencyId: agency.id, timezone: agency.timezone, now, brand };
       try {
-        const brand = agency.name ? { name: agency.name, logoUrl: agencyLogoUrl(agency.logoPath ?? null) } : undefined;
-        total = addRunResults(total, await this.runDailyDigest({ agencyId: agency.id, timezone: agency.timezone, now, brand }));
+        total = addRunResults(total, await this.runDailyDigest(input));
       } catch (error) {
         agenciesFailed++;
         console.error(`Daily digest failed for agency ${agency.id}:`, error);
       }
+      if (!isWeeklyReportTime(agency.timezone, now)) continue;
+      try {
+        weekly = addRunResults(weekly, await this.runWeeklyReport(input));
+      } catch (error) {
+        weeklyFailed++;
+        console.error(`Weekly report failed for agency ${agency.id}:`, error);
+      }
     }
-    return { ...total, agencies: agencies.length, due, agenciesFailed };
+    return { ...total, agencies: agencies.length, due, agenciesFailed, weekly: { ...weekly, agenciesFailed: weeklyFailed } };
+  }
+
+  /**
+   * Sends last week's report to the agency's active owners and managers with it on (AD-087): one
+   * per user and week, keyed by the reported Monday, so a rerun sends nothing. An empty week is
+   * still sent (spec A5).
+   */
+  async runWeeklyReport({ agencyId, timezone, now, brand }: RunDigestInput): Promise<DigestRunResult> {
+    const result = emptyRunResult();
+    const recipients = await this.repo.getWeeklyReportRecipients(agencyId);
+    if (recipients.length === 0) return result;
+
+    const week = reportedWeek(agencyDateKey(timezone, now));
+    const [data, exceptions] = await Promise.all([
+      this.repo.getWeeklyReportData(agencyId, week),
+      this.repo.getExceptionSummary(agencyId, timezone, now),
+    ]);
+    const report = buildWeeklyReport(data, exceptions);
+
+    for (const recipient of recipients) {
+      const outcome = await this.deliver(recipient, agencyId, { kind: 'weekly_report', periodKey: week.periodKey }, () =>
+        renderWeeklyReport({ report, week, recipientName: recipient.name, locale: recipient.locale, appUrl: this.appUrl, brand }),
+      );
+      result[outcome]++;
+    }
+    return result;
   }
 
   /** Emails the assignee of an inquiry (rule 4). `notifyAfterResponse` catches anything that throws here. */
@@ -186,26 +235,36 @@ export class NotificationService {
     },
   ): Promise<keyof DigestRunResult> {
     const { agencyId, timezone, now, periodKey, tasks, inquiries, brand } = context;
+    return this.deliver(recipient, agencyId, { kind: 'daily_digest', periodKey }, () => {
+      const digest = buildDigest({ userId: recipient.userId, role: recipient.role, tasks, inquiries, timezone, now });
+      return digest
+        ? renderDailyDigest({ digest, recipientName: recipient.name, locale: recipient.locale, timezone, appUrl: this.appUrl, brand })
+        : null;
+    });
+  }
+
+  /**
+   * Claims the recipient's key, renders and sends, and records the result (AD-051). `render`
+   * returning null records a skip and sends nothing.
+   */
+  private async deliver(
+    recipient: DigestRecipient,
+    agencyId: string,
+    claim: { kind: NotificationKind; periodKey: string },
+    render: () => RenderedEmail | null,
+  ): Promise<keyof DigestRunResult> {
     let deliveryId: string | null = null;
     let emailSent = false;
     try {
-      deliveryId = await this.repo.claim(agencyId, recipient.userId, { kind: 'daily_digest', periodKey });
+      deliveryId = await this.repo.claim(agencyId, recipient.userId, claim);
       if (!deliveryId) return 'alreadyDone';
 
-      const digest = buildDigest({ userId: recipient.userId, role: recipient.role, tasks, inquiries, timezone, now });
-      if (!digest) {
+      const email = render();
+      if (!email) {
         await this.repo.settle(agencyId, deliveryId, { status: 'skipped' });
         return 'skipped';
       }
 
-      const email = renderDailyDigest({
-        digest,
-        recipientName: recipient.name,
-        locale: recipient.locale,
-        timezone,
-        appUrl: this.appUrl,
-        brand,
-      });
       const sent = await this.mailer.send({ to: recipient.email, ...email });
       if (sent.ok) {
         emailSent = true;
@@ -217,7 +276,7 @@ export class NotificationService {
     } catch (error) {
       // One recipient's problem never stops the others. The row, if we hold one, goes to
       // 'failed' so the next run retries it; the log carries ids, never addresses.
-      console.error(`Daily digest failed for user ${recipient.userId} in agency ${agencyId}:`, error);
+      console.error(`${claim.kind} failed for user ${recipient.userId} in agency ${agencyId}:`, error);
       // If the email already went out, the row stays 'pending'. That blocks a repeat, so the
       // user gets no second copy.
       if (emailSent) return 'sent';

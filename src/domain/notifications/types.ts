@@ -6,7 +6,7 @@
 
 import type { MemberRole } from '@/domain/members/types';
 
-export type NotificationKind = 'daily_digest' | 'inquiry_assigned';
+export type NotificationKind = 'daily_digest' | 'inquiry_assigned' | 'weekly_report';
 
 export type DeliveryStatus = 'pending' | 'sent' | 'failed' | 'skipped';
 
