@@ -7,7 +7,7 @@ import { resolveRules } from '@/domain/exceptions/rules';
 // "Unassigned inquiry" threshold (its default is 15, spec work-views decision 2).
 const EVERY_UNASSIGNED_INQUIRY = resolveRules([{ rule_key: 'unassigned_inquiry', enabled: true, threshold: 0, severity: 'critical', updated_by: null, updated_at: null }]);
 import { ProfileRepository } from '@/domain/profiles/repository';
-import { adminClient, createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
+import { adminClient, createRowCleanup, createScratchAgency, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
 import type { MailMessage, MailResult, Mailer } from './mailer';
 import { NotificationRepository } from './repository';
 import { NotificationService } from './service';
@@ -38,7 +38,6 @@ describeServices('NotificationService daily digest against the local stack', () 
   let admin: SupabaseClient;
   let repo: NotificationRepository;
   let broker: TestSession;
-  let manager: TestSession;
   let betaBroker: TestSession;
 
   async function clearDeliveries() {
@@ -50,7 +49,6 @@ describeServices('NotificationService daily digest against the local stack', () 
     admin = adminClient();
     repo = new NotificationRepository(admin);
     broker = await signInAs('broker@alpha.bg');
-    manager = await signInAs('manager@alpha.bg');
     betaBroker = await signInAs('broker@beta.bg');
   });
 
@@ -164,24 +162,33 @@ describeServices('NotificationService daily digest against the local stack', () 
   });
 
   it('records a failed send, carries on with the others, and retries it next run', async () => {
-    await createOverdueTask(broker.userId, broker.agencyId, 'Digest task for the broker');
-    await createOverdueTask(manager.userId, manager.agencyId, 'Digest task for the manager');
-    const brokerEmail = await emailFor(broker.userId);
+    // The run totals cover every member of the agency, and the other suites give Alpha members
+    // and overdue tasks in parallel, so a digest due between the two runs changed "sent". This
+    // runs in an agency of its own, where the broker and the manager are its only members.
+    const scratch = await createScratchAgency('digest-retry');
+    try {
+      const failer = await scratch.addMember('broker');
+      const other = await scratch.addMember('manager');
+      await createOverdueTask(failer.userId, scratch.agencyId, 'Digest task for the broker');
+      await createOverdueTask(other.userId, scratch.agencyId, 'Digest task for the manager');
 
-    const failing = fakeMailer(brokerEmail);
-    const first = await run(failing.mailer);
+      const failing = fakeMailer(failer.email);
+      const first = await run(failing.mailer, scratch.agencyId);
 
-    expect(first.failed).toBe(1);
-    expect(failing.sent.map((m) => m.to)).toContain(await emailFor(manager.userId));
-    expect(failing.sent.map((m) => m.to)).not.toContain(brokerEmail);
-    expect(await deliveryFor(broker.userId)).toEqual({ status: 'failed', error: 'Mailbox unavailable' });
+      expect(first.failed).toBe(1);
+      expect(first.sent).toBe(1);
+      expect(failing.sent.map((m) => m.to)).toEqual([other.email]);
+      expect(await deliveryFor(failer.userId)).toEqual({ status: 'failed', error: 'Mailbox unavailable' });
 
-    const working = fakeMailer();
-    const second = await run(working.mailer);
+      const working = fakeMailer();
+      const second = await run(working.mailer, scratch.agencyId);
 
-    expect(second.sent).toBe(1);
-    expect(working.sent.map((m) => m.to)).toEqual([brokerEmail]);
-    expect(await deliveryFor(broker.userId)).toEqual({ status: 'sent', error: null });
+      expect(second.sent).toBe(1);
+      expect(working.sent.map((m) => m.to)).toEqual([failer.email]);
+      expect(await deliveryFor(failer.userId)).toEqual({ status: 'sent', error: null });
+    } finally {
+      await scratch.remove();
+    }
   });
 
   it("writes the recipient's own language and links to Today", async () => {
