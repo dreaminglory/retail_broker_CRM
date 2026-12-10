@@ -36,12 +36,12 @@ period's end; `delta(current, previous, { lowerIsBetter })` → arrow, % or diff
 Today from `agency-day.ts`.
 
 **Acceptance criteria:**
-- [ ] 31 Dec in a month period compares with 1–30 Nov (clamped); a Monday's week is one day vs one day
-- [ ] Quarter and year edges, a DST Sunday and 29 Feb have tests
-- [ ] `delta` with a previous 0 returns "—"; speed's arrow tone inverts
+- [x] 31 Dec in a month period compares with 1–30 Nov (clamped); a Monday's week is one day vs one day
+- [x] Quarter and year edges, a DST Sunday and 29 Feb have tests
+- [x] `delta` with a previous 0 returns "—"; speed's arrow tone inverts
 
 **Verification:**
-- [ ] `npx vitest run src/domain/reports`
+- [x] `npx vitest run src/domain/reports`
 
 **Dependencies:** None
 **Files likely touched:** `src/domain/reports/{periods,periods.test,validation,validation.test}.ts`
