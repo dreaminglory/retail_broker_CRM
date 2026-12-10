@@ -1093,7 +1093,8 @@ END $$;
 --     so "Спечелени по месеци" has twelve bars;
 --   * this month's inquiries from Imot.bg, OLX and Agency Website, contacted 10 min to 3 h
 --     after they came in, one not yet contacted, one converted.
--- The offers sit on an MI garage whose listing is closed, so no list or match changes.
+-- broker2 gets only closed (won) MI deals: their open work is counted by the data-history
+-- handover suites. The offers sit on an MI garage whose listing is closed, so no list or match changes.
 -- Accepted offers, done viewings and contacted inquiries are written directly, so the offer and
 -- viewing write guards and trg_inquiry_contacted_at are off for that part (as work-views does).
 -- ==============================================================================
@@ -1168,7 +1169,7 @@ BEGIN
     VALUES (v_a.agency_id, v_deal, v_property, v_task, v_now_m - interval '1 hour', v_a.broker_id, 'done', 'medium', v_now_m - interval '1 hour');
 
     INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, expected_value, created_at)
-    VALUES (v_a.agency_id, 'MI Funnel offer', 'buyer', v_open, v_olx, v_a.broker2_id, 'active', 140000, v_now_m - interval '3 hours')
+    VALUES (v_a.agency_id, 'MI Funnel offer', 'buyer', v_open, v_olx, v_a.broker_id, 'active', 140000, v_now_m - interval '3 hours')
     RETURNING id INTO v_deal;
     INSERT INTO public.offers (agency_id, opportunity_id, property_id, listing_id, side, amount, status)
     VALUES (v_a.agency_id, v_deal, v_property, v_listing, 'client', 130000, 'pending');
@@ -1180,7 +1181,7 @@ BEGIN
     VALUES (v_a.agency_id, v_deal, v_property, v_listing, 'client', 155000, 'accepted', v_now_m - interval '2 hours', 5000, (v_now_m - interval '1 hour')::date);
 
     INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, created_at)
-    VALUES (v_a.agency_id, 'MI Funnel new', 'buyer', v_open, v_portal, v_a.broker2_id, 'active', v_now_m - interval '3 hours');
+    VALUES (v_a.agency_id, 'MI Funnel new', 'buyer', v_open, v_portal, v_a.broker_id, 'active', v_now_m - interval '3 hours');
 
     -- Last month: won with an accepted offer.
     INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, expected_value, created_at, closed_at)
@@ -1206,9 +1207,9 @@ BEGIN
            '{"message": "MI"}'::jsonb
     FROM (VALUES
       ('MI Portal 10 min',  v_portal,  v_a.broker_id,  'contacted', '+359888930001', interval '6 hours', interval '10 minutes'),
-      ('MI Portal 45 min',  v_portal,  v_a.broker2_id, 'contacted', '+359888930002', interval '5 hours', interval '45 minutes'),
+      ('MI Portal 45 min',  v_portal,  v_a.broker_id,  'contacted', '+359888930002', interval '5 hours', interval '45 minutes'),
       ('MI Portal waiting', v_portal,  v_a.broker_id,  'new',       '+359888930003', interval '4 hours', NULL),
-      ('MI OLX 2 h',        v_olx,     v_a.broker2_id, 'contacted', '+359888930004', interval '7 hours', interval '2 hours'),
+      ('MI OLX 2 h',        v_olx,     v_a.broker_id,  'contacted', '+359888930004', interval '7 hours', interval '2 hours'),
       ('MI Website 3 h',    v_website, v_a.broker_id,  'contacted', '+359888930005', interval '8 hours', interval '3 hours')
     ) AS t(caller, source, broker, status, phone, ago, delay);
 
