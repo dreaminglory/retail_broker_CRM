@@ -261,6 +261,10 @@
 /* Отчети prints as a plain table (manager-insight, FR-RPT-07): no sidebar, header or period
    switch, and the scrolling shell becomes one page-flow so nothing is cut off. */
 @media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
   aside,
   header,
   [data-print-hide] {
@@ -280,6 +284,9 @@
     min-width: 0 !important;
     width: 100%;
     font-size: 11px;
+  }
+  [data-print-area] section {
+    break-inside: avoid;
   }
   [data-print-area] tr,
   [data-print-area] th,

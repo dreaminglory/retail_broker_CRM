@@ -1411,6 +1411,22 @@ Inquiry figures place an inquiry by `received_at`, not `created_at`, and leave o
 (`import_job_id IS NULL`), as the inquiry desk does (AD-069). The spec's "created_at" was changed
 for this: an import or a backdated entry has an insert time that isn't when the inquiry came in.
 
+**Seller report** (`/properties/[id]/report?from=&to=&feedback=1`, manager-insight, FR-PRP-16): a
+print-first page per property for its owner, built by `SellerReportService`
+(`src/domain/properties/seller-report.ts`) with the caller's client (RLS) and an explicit
+`agency_id` filter. Agency-local dates; the range defaults to the earliest open listing's start (or
+30 days ago) to today, `from` never passes `to`. Every figure is a read of existing data, nothing
+is stored or audited:
+
+| Block | Definition |
+|---|---|
+| Days on market | whole agency-local days from the earliest open (`active`/`reserved`) listing's `listed_at` to today; none without an open listing |
+| Price changes | `audit_log` rows `entity_type = 'listing'`, `field_name = 'price'`, `metadata.property_id` = the property, `performed_at` in the range, with both prices |
+| Buyers matching now | `match_counts` for the property (0 when it returns none), as the property list shows it; not range-bound |
+| Viewings | `done` viewings with `scheduled_at` in the range, counted by interest (high, medium, low; a migrated viewing with no interest counts as none). Feedback text is listed only with `feedback=1` |
+| Offers | offers with `created_at` in the range: date, amount, status |
+| Broker | the property's `assigned_to`: name and email. Members have no phone stored, so none is shown |
+
 ---
 
 ## 5. Invariants
@@ -1521,6 +1537,7 @@ The "Enforced by" column tells you which layer to change and test.
 | RP2 | A won deal's value is its latest accepted offer, else its expected value, else none (AD-085) | `deal_value()` + `120-reports-core.sql` |
 | RP3 | Отчети's total row covers active members' records only, so its counts equal the sum of the member rows; a broker calling `report_broker_table` gets the total and their own row (AD-083) | `report_broker_table` + `122-report-broker-table.sql` |
 | RP4 | The weekly report goes only to active owners and managers with `weekly_report_enabled`, once per user and reported week (`notification_deliveries` kind `weekly_report`, `period_key` = that week's Monday), on the agency's Monday 08:xx (AD-087) | `NotificationRepository.getWeeklyReportRecipients` + unique `(user_id, kind, period_key)` + `service.integration.test.ts` |
+| RP5 | The seller report never shows a buyer's name, phone or email (nor attendees, deal titles or ids): the queries select columns only, and the pure mapper `mapReportRows` copies just dates, amounts, statuses, interest and, when ticked, feedback text, so a field a query adds later cannot reach the page. Feedback text is the broker's own words and is shown without who said it | `mapReportRows` + `seller-report.test.ts` (feeds rows full of names, phones and emails and asserts none survive) and `seller-report.integration.test.ts` (no seeded contact name or method on the seeded property's report) |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |

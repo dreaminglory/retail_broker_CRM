@@ -365,11 +365,11 @@ print-first (A4, agency name and logo, broker contact), "Отчет за соб�
 property page. `SellerReport.*` keys.
 
 **Acceptance criteria:**
-- [ ] The seeded property shows its viewings, offers and price changes in range; no buyer data; feedback hidden until ticked (AC-12)
+- [x] The seeded property shows its viewings, offers and price changes in range; no buyer data; feedback hidden until ticked (AC-12)
 - [ ] Prints on A4 without cut-off (browser print preview)
 
 **Verification:**
-- [ ] `npx vitest run src/domain/properties` · `npm run test:services` · browser bg and en, print preview
+- [ ] `npx vitest run src/domain/properties` · `npm run test:services` · browser bg and en, print preview (done except a real print preview)
 
 **Dependencies:** Task 1
 **Files likely touched:** `src/domain/properties/{seller-report,seller-report.test}.ts`, `src/app/(dashboard)/properties/[id]/report/page.tsx`, the property page header, `messages/{bg,en}.json`
