@@ -345,10 +345,10 @@ open items with the critical share, following "Само моите" and `?broker
 data shows "Графиката се попълва от {date}". Seed: 14 days of snapshots per agency.
 
 **Acceptance criteria:**
-- [ ] The bars equal the seeded averages; filters change them (AC-10)
+- [x] The bars equal the seeded averages; filters change them (AC-10)
 
 **Verification:**
-- [ ] `npx vitest run src/components/domain/exceptions src/domain/exceptions` · browser bg and en, 1280 and 390 px
+- [x] `npx vitest run src/components/domain/exceptions src/domain/exceptions` · browser bg and en, 1280 and 390 px
 
 **Dependencies:** Task 15
 **Files likely touched:** `src/components/domain/exceptions/trend-chart.tsx`, `src/app/(dashboard)/exceptions/page.tsx`, `src/domain/exceptions/snapshots.ts`, `supabase/seed.sql`, `messages/{bg,en}.json`

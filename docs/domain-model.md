@@ -1349,6 +1349,8 @@ URL: `?mine=1` keeps my rows (no unassigned inquiries) and narrows everything, t
 `?broker=<id>|none` narrows the sections, tiles and chips (an id not in the panel shows all);
 `?kind=` narrows the sections only.
 
+**Trend** ("Последни 12 седмици", `buildTrend`, AD-086): per Mon–Sun agency week (the 12 ending with the current one), the average of the day totals of `open_count` (critical part: `critical_count`) over that week's snapshot days, so a day with nothing open counts as 0 and a week with no snapshot day has no bar; it follows `?mine=1` and `?broker=` by member rows only, always dividing by every snapshot day. Fewer than 7 distinct snapshot days shows "Графиката се попълва от {first day + 7}" instead of bars.
+
 | Section (rule) | Definition |
 |---|---|
 | Unassigned inquiries (`unassigned_inquiry`) | `status = 'new'`, `assigned_to` null and `received_at` older than the threshold (default 15 min; 0 = every one) |

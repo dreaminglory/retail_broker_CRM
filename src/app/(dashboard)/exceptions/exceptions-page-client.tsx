@@ -37,6 +37,8 @@ import { reassignDealAction, reassignPropertyAction, reassignTaskAction } from "
 import { SnoozeButton, SnoozedList } from "@/components/domain/exceptions/snooze-dialog";
 import { FilterChips, type KindFilter } from "@/components/domain/exceptions/filter-chips";
 import { KpiTiles } from "@/components/domain/exceptions/kpi-tiles";
+import { TrendChart } from "@/components/domain/exceptions/trend-chart";
+import type { Trend } from "@/domain/exceptions/trend";
 import { ByBrokerPanel, HowItWorks } from "@/components/domain/exceptions/by-broker-panel";
 
 type LinkKind = NonNullable<OwnerDeactivatedTaskLink>["kind"];
@@ -99,6 +101,8 @@ interface ExceptionsPageClientProps {
   brokers: ActiveBroker[];
   kind: KindFilter;
   mine: boolean;
+  /** "Последни 12 седмици": from the daily snapshots, under the same filters. */
+  trend: Trend;
 }
 
 function AssignInquirySelect({ inquiryId, brokers }: { inquiryId: string; brokers: ActiveBroker[] }) {
@@ -150,7 +154,7 @@ function useRuleLine() {
   };
 }
 
-export function ExceptionsPageClient({ view, today, brokers, kind, mine }: ExceptionsPageClientProps) {
+export function ExceptionsPageClient({ view, today, brokers, kind, mine, trend }: ExceptionsPageClientProps) {
   const t = useTranslations("ExceptionsPage");
   const data = view.data;
   const formatLoc = useFormatter();
@@ -402,6 +406,7 @@ export function ExceptionsPageClient({ view, today, brokers, kind, mine }: Excep
       </div>
 
       <KpiTiles tiles={view.tiles} />
+      <TrendChart trend={trend} />
       <FilterChips chips={view.chips} kind={kind} mine={mine} broker={view.broker} />
 
       {/* exceptions.png: the rule cards, with the by-broker panel on the right (below at 390 px). */}

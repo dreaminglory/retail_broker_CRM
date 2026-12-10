@@ -1245,3 +1245,43 @@ BEGIN
     VALUES (v_a.agency_id, 'garage', (SELECT id FROM public.settlements WHERE ekatte = '68134'), 'active', NULL, 'MI no owner');
   END LOOP;
 END $$;
+
+-- ==============================================================================
+-- manager-insight (Task 16, AD-086). Per agency, 14 days of exception snapshots ending yesterday
+-- (agency-local), so "Последни 12 седмици" shows two weeks of bars. Every day has a no-owner row
+-- for each of the seven rules (zero when empty), as the cron writes it; broker and broker2 hold
+-- stale deals, overdue tasks and (broker) expiring mandates. Critical: no-next-action deals (the
+-- no-owner row) and expiring mandates in the last week. Counts per day d (1 = yesterday):
+--   no owner: unassigned inquiry d % 3, no-next-action 1 (1 critical); broker: stale 2 + d % 2,
+--   overdue tasks 3 + d % 3, mandates 1 (critical when d <= 7); broker2: stale 1, overdue tasks 2.
+-- ==============================================================================
+INSERT INTO public.exception_snapshots (agency_id, day, rule, broker_id, open_count, critical_count)
+SELECT a.agency_id, ((now() AT TIME ZONE 'Europe/Sofia')::date - d), r.rule,
+       CASE r.who WHEN 'broker' THEN a.broker_id WHEN 'broker2' THEN a.broker2_id END,
+       CASE r.rule || '/' || r.who
+         WHEN 'unassigned_inquiry/none' THEN d % 3
+         WHEN 'deal_no_next_action/none' THEN 1
+         WHEN 'deal_stale/broker' THEN 2 + d % 2
+         WHEN 'overdue_tasks/broker' THEN 3 + d % 3
+         WHEN 'mandate_expiring/broker' THEN 1
+         WHEN 'deal_stale/broker2' THEN 1
+         WHEN 'overdue_tasks/broker2' THEN 2
+         ELSE 0
+       END,
+       CASE
+         WHEN r.rule = 'deal_no_next_action' AND r.who = 'none' THEN 1
+         WHEN r.rule = 'mandate_expiring' AND r.who = 'broker' AND d <= 7 THEN 1
+         ELSE 0
+       END
+  FROM (VALUES
+         ('11111111-1111-1111-1111-111111111111'::uuid, '11111111-4444-4444-4444-444444444444'::uuid, '11111111-4444-4444-4444-444444444445'::uuid),
+         ('22222222-1111-1111-1111-111111111111'::uuid, '22222222-4444-4444-4444-444444444444'::uuid, '22222222-4444-4444-4444-444444444445'::uuid)
+       ) AS a(agency_id, broker_id, broker2_id)
+ CROSS JOIN generate_series(1, 14) AS d
+ CROSS JOIN (VALUES
+         ('unassigned_inquiry', 'none'), ('deal_no_next_action', 'none'), ('deal_stale', 'none'),
+         ('overdue_tasks', 'none'), ('owner_deactivated', 'none'), ('mandate_expiring', 'none'),
+         ('deposit_no_contract', 'none'),
+         ('deal_stale', 'broker'), ('overdue_tasks', 'broker'), ('mandate_expiring', 'broker'),
+         ('deal_stale', 'broker2'), ('overdue_tasks', 'broker2')
+       ) AS r(rule, who);

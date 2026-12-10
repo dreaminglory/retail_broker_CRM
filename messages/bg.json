@@ -2130,6 +2130,15 @@
       "none": "Няма"
     }
   },
+  "ExceptionsTrend": {
+    "title": "Последни 12 седмици",
+    "legendOpen": "Отворени",
+    "legendCritical": "От тях критични",
+    "fillsFrom": "Графиката се попълва от {date}",
+    "noData": "няма данни",
+    "item": "средно {average} отворени, от тях {critical} критични, за {days, plural, one {# ден} other {# дни}}",
+    "note": "Средно отворени случая на ден, по седмици (пон–нд)."
+  },
   "ListPager": {
     "label": "Странициране",
     "range": "{from}–{to} от {total}",

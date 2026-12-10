@@ -2130,6 +2130,15 @@
       "none": "None"
     }
   },
+  "ExceptionsTrend": {
+    "title": "Last 12 weeks",
+    "legendOpen": "Open",
+    "legendCritical": "Of which critical",
+    "fillsFrom": "The chart fills in from {date}",
+    "noData": "no data",
+    "item": "average {average} open, {critical} of them critical, over {days, plural, one {# day} other {# days}}",
+    "note": "Average open items per day, by week (Mon–Sun)."
+  },
   "ListPager": {
     "label": "Pagination",
     "range": "{from}–{to} of {total}",
