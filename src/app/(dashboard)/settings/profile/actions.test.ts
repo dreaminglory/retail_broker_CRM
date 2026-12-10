@@ -12,7 +12,7 @@ vi.mock('next-intl/server', () => ({
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ set: () => {} }) }));
 
-const { updateDigestEnabledAction, updateNotificationPrefAction } = await import('./actions');
+const { updateDigestEnabledAction, updateNotificationPrefAction, updateWeeklyReportEnabledAction } = await import('./actions');
 
 describe('updateDigestEnabledAction', () => {
   beforeEach(() => {
@@ -87,5 +87,51 @@ describe('updateNotificationPrefAction (FR-NTF-06)', () => {
     const result = await updateNotificationPrefAction('task_assigned', false);
     expect(result).toEqual({ success: false, error: 'errors.unauthorized' });
     expect(fake.touchedTables).not.toContain('profiles');
+  });
+});
+
+describe('updateWeeklyReportEnabledAction (manager-insight weekly owner report)', () => {
+  it.each(['owner', 'manager'])('lets a %s turn the report off, on their own profile only', async (role) => {
+    fake = createFakeSupabase({ role, userId: 'user-me', tables: { profiles: { id: 'user-me' } } });
+
+    const result = await updateWeeklyReportEnabledAction(false);
+
+    expect(result).toEqual({ success: true, data: undefined });
+    expect(fake.writes).toEqual([{ table: 'profiles', op: 'update', values: { weekly_report_enabled: false } }]);
+    expect(fake.filters).toContainEqual({ table: 'profiles', column: 'id', value: 'user-me' });
+  });
+
+  it('refuses a broker without touching profiles', async () => {
+    fake = createFakeSupabase({ role: 'broker', userId: 'user-me', tables: { profiles: { id: 'user-me' } } });
+
+    const result = await updateWeeklyReportEnabledAction(false);
+
+    expect(result).toEqual({ success: false, error: 'errors.forbidden' });
+    expect(fake.touchedTables).not.toContain('profiles');
+    expect(fake.writes).toEqual([]);
+  });
+
+  it('refuses a caller with no session, without touching profiles', async () => {
+    fake = createFakeSupabase({ role: 'owner', signedOut: true });
+
+    const result = await updateWeeklyReportEnabledAction(false);
+
+    expect(result.success).toBe(false);
+    expect(fake.touchedTables).not.toContain('profiles');
+  });
+
+  it('refuses a value that is not a boolean, without touching profiles', async () => {
+    fake = createFakeSupabase({ role: 'owner', userId: 'user-me' });
+
+    const result = await updateWeeklyReportEnabledAction('false' as unknown as boolean);
+
+    expect(result.success).toBe(false);
+    expect(fake.touchedTables).not.toContain('profiles');
+  });
+
+  it('returns an error instead of throwing when the save fails', async () => {
+    fake = createFakeSupabase({ role: 'owner', failingTables: ['profiles'] });
+
+    expect(await updateWeeklyReportEnabledAction(true)).toEqual({ success: false, error: 'errors.saveFailed' });
   });
 });

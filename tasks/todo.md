@@ -303,10 +303,10 @@ week. pgTAP `124-weekly-report.sql` (column default, kind, wrapper not callable 
 manager only, saved through the existing preferences action (Zod extended).
 
 **Acceptance criteria:**
-- [ ] Turning it off stops the next Monday email; brokers don't see it
+- [x] Turning it off stops the next Monday email; brokers don't see it
 
 **Verification:**
-- [ ] `npx vitest run "src/app/(dashboard)/settings/profile"` · browser bg and en
+- [x] `npx vitest run "src/app/(dashboard)/settings/profile"` · browser bg and en
 
 **Dependencies:** Task 13
 **Files likely touched:** `src/app/(dashboard)/settings/profile/{actions.ts,actions.test.ts}`, the Известия section component, `messages/{bg,en}.json`

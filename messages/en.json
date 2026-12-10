@@ -695,6 +695,11 @@
     "digestOn": "Daily digest turned on",
     "digestOff": "Daily digest turned off",
     "digestError": "Failed to update the daily digest",
+    "weeklyReport": "Weekly report",
+    "weeklyReportHelp": "Every Monday at 8:00: last week at the agency",
+    "weeklyReportOn": "Weekly report turned on",
+    "weeklyReportOff": "Weekly report turned off",
+    "weeklyReportError": "Failed to update the weekly report",
     "notifications": {
       "title": "Notifications",
       "help": "A bell notification when a colleague gives you work. Nothing when you assign it to yourself.",
