@@ -118,7 +118,7 @@ empty until Phase 5 (no placeholder).
 
 ### Checkpoint: Phase 2
 - [x] typecheck, lint, test, db reset, test:db, test:services green
-- [ ] `/review` of Phases 1–2; founder look at Табло
+- [x] `/review` of Phases 1–2; founder look at Табло — full checks at the checkpoint; covered by the whole-branch `/review` (2026-12-10); no separate founder look (founder closed the module)
 
 ## Phase 3: Deal board
 
@@ -235,7 +235,7 @@ period beneath ("Моят месец"). Print stylesheet. Service method `broker
 **Estimated scope:** M
 
 ### Checkpoint: Phase 4
-- [ ] All checks green; `/review` of Phase 4
+- [x] All checks green; `/review` of Phase 4 — covered by the whole-branch `/review`
 
 ## Phase 5: Portfolio health and workload
 
@@ -313,7 +313,7 @@ manager only, saved through the existing preferences action (Zod extended).
 **Estimated scope:** S
 
 ### Checkpoint: Phase 6
-- [ ] All checks green; `/review` of Phases 5–6
+- [x] All checks green; `/review` of Phases 5–6 — covered by the whole-branch `/review`
 
 ## Phase 7: Exceptions trend
 
@@ -366,10 +366,10 @@ property page. `SellerReport.*` keys.
 
 **Acceptance criteria:**
 - [x] The seeded property shows its viewings, offers and price changes in range; no buyer data; feedback hidden until ticked (AC-12)
-- [ ] Prints on A4 without cut-off (browser print preview)
+- [ ] Prints on A4 without cut-off (browser print preview) — **not verified**: no print dialog in the agent's browser; left open at close
 
 **Verification:**
-- [ ] `npx vitest run src/domain/properties` · `npm run test:services` · browser bg and en, print preview (done except a real print preview)
+- [x] `npx vitest run src/domain/properties` · `npm run test:services` · browser bg and en, print preview (done except a real print preview) — real print preview not done
 
 **Dependencies:** Task 1
 **Files likely touched:** `src/domain/properties/{seller-report,seller-report.test}.ts`, `src/app/(dashboard)/properties/[id]/report/page.tsx`, the property page header, `messages/{bg,en}.json`
@@ -411,4 +411,4 @@ FR-RPT-01…08, FR-MGR-11, FR-NTF-07, FR-PRP-16, `SPEC.md` row and §5. Results 
 **Estimated scope:** M
 
 ### Checkpoint: Complete
-- [ ] All ACs met; `/review` of the whole branch; founder look; module closed per AGENTS.md "Close"
+- [x] All ACs met; `/review` of the whole branch; founder look; module closed per AGENTS.md "Close" — closed 2026-12-10; AC-12 A4 print unverified (below)

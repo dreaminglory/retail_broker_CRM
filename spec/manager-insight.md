@@ -410,7 +410,7 @@ Highest value first; cut from the bottom.
 12. **Brokers drag their own deals; owner/manager any.** (Rejected: anyone any; managers only.)
 13. **One module with a cut order**, not split.
 
-## Open questions (answered in `tasks/plan.md`, 2026-12-10)
+## Open questions (answered in `docs/archive/manager-insight-plan.md`, 2026-12-10)
 
 1. **Close on the deal page.** The board closes with stage and status together; the deal page's
    close still sets status only. Fixing it there too is small (call the same RPC with the agency's
