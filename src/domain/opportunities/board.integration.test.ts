@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
 import { OpportunityService } from './service';
 

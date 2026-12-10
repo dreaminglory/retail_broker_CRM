@@ -22,6 +22,7 @@ mkdirSync(HTML, { recursive: true });
 const screens = {
   'contact-detail': A.contactDetail,
   'deals': A.deals,
+  'deals-board': A.dealsBoard,
   'property-detail': A.propertyDetail,
   'property-form': A.propertyForm,
   'lists': B.lists,

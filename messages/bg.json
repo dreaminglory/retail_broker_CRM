@@ -1457,6 +1457,36 @@
     "closingBtn": "Затваряне...",
     "submitBtn": "Затвори сделката"
   },
+  "Board": {
+    "view": {
+      "label": "Изглед",
+      "list": "Списък",
+      "board": "Табло"
+    },
+    "boardLabel": "Табло със сделки",
+    "count": "{count, plural, one {# активна сделка} other {# активни сделки}}",
+    "columnCount": "{count, plural, one {# сделка} other {# сделки}}",
+    "sumLabel": "Обща стойност",
+    "withoutValue": "{count} без стойност",
+    "empty": "Няма сделки",
+    "showMore": "Покажи още ({count})",
+    "closedHeading": "Затворени през последните 30 дни",
+    "closedEmpty": "Няма затворени",
+    "closedOn": "Затворена на {date}",
+    "dropToClose": "Пуснете, за да затворите",
+    "noNextAction": "Няма следващо действие",
+    "overdueDays": "{days, plural, =0 {просрочено днес} one {просрочено # ден} other {просрочено # дни}}",
+    "todayAt": "днес {time}",
+    "later": "{date}",
+    "noContact": "Без контакт",
+    "noValue": "Без стойност",
+    "owner": "Отговорник {name}",
+    "unassigned": "Без отговорник",
+    "dragHandle": "Плъзнете „{title}“ към друг етап",
+    "moveTo": "Премести в…",
+    "moveToLabel": "Преместване на „{title}“ в друг етап",
+    "moveFailed": "Сделката не можа да бъде преместена."
+  },
   "OpportunityForm": {
     "titleLabel": "Заглавие",
     "titlePlaceholder": "напр. Купувач търси 3-стаен в Лозенец",

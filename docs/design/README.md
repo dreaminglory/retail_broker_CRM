@@ -59,6 +59,7 @@ Change them in `src/`, not by hand. Approved 2026-11-25.
 |---|---|---|
 | `screens/contact-detail.png` | Контакт (opened contact) | `/contacts/[id]` |
 | `screens/deals.png` | Сделки, list | `/opportunities` |
+| `screens/deals-board.png` | Сделки, board (manager-insight, FR-OPP-18) | `/opportunities?view=board` |
 | `screens/property-detail.png` | Имот (opened property) | `/properties/[id]` |
 | `screens/property-form.png` | Нов имот / редакция | `/properties/new`, `/properties/[id]/edit` |
 | `screens/lists.png` | Списъци | `/lists` |

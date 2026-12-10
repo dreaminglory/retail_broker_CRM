@@ -8,11 +8,13 @@ import { StageRepository } from "@/domain/stages/repository";
 import { LeadSourceRepository } from "@/domain/lead-sources/repository";
 import { MemberRepository } from "@/domain/members/repository";
 import { OpportunitiesPageClient } from "./opportunities-page-client";
-import type { OpportunityType } from "@/domain/opportunities/types";
+import type { Opportunity, OpportunityType } from "@/domain/opportunities/types";
 import { PAGE_SIZE, loadPage, parsePage } from "@/lib/pagination";
 import { parseOpportunityListFilters } from "@/domain/opportunities/validation";
 import { SmartListService } from "@/domain/smart-lists/service";
 import { CONFIG_ROLES, hasRole } from "@/lib/roles";
+import { getAgencySettings } from "@/domain/agencies/settings";
+import { pageInfo as buildPageInfo } from "@/lib/pagination";
 
 export async function generateMetadata() {
   const t = await getTranslations("Metadata");
@@ -34,6 +36,8 @@ interface SearchParams {
   viewings?: string;
   offers?: string;
   page?: string;
+  /** `board` shows the deal board instead of the list. */
+  view?: string;
   /** A saved list being edited ("Edit filters"): the page shows "Update list". */
   list?: string;
 }
@@ -49,6 +53,7 @@ export default async function OpportunitiesPage({
   const stage = params.stage ?? "all";
   const type = params.type ?? "all";
   const page = parsePage(params.page);
+  const view = params.view === "board" ? "board" : "list";
   const { assignedTo, temperature, sourceId, nextAction, noTouchDays, hasNewMatches, viewingFeedbackDue, offerPending } =
     parseOpportunityListFilters(params);
 
@@ -80,20 +85,30 @@ export default async function OpportunitiesPage({
   }
 
   const locale = (await getLocale()) as Locale;
-  const pagedPromise = loadPage(page, PAGE_SIZE, (offset, limit) =>
+  const filterOptions = {
+    search: search || undefined,
+    stageId: stage === "all" ? undefined : stage,
+    type: type === "all" ? ("all" as const) : type,
+    assignedTo,
+    temperature,
+    sourceId,
+    nextAction,
+    noTouchDays,
+    hasNewMatches,
+    viewingFeedbackDue,
+    offerPending,
+  };
+  // The board shows active deals only (status filter hidden), so it never reads the list page.
+  const settings = view === "board" ? await getAgencySettings(agencyId) : null;
+  const boardPromise = settings
+    ? new OpportunityService(supabase).boardPage(agencyId, filterOptions, settings.timezone)
+    : null;
+  const pagedPromise = boardPromise
+    ? Promise.resolve({ rows: [] as Opportunity[], total: 0, info: buildPageInfo(1, PAGE_SIZE, 0) })
+    : loadPage(page, PAGE_SIZE, (offset, limit) =>
     new OpportunityService(supabase).listPage(agencyId, {
-      search: search || undefined,
+      ...filterOptions,
       status: status === "all" ? "all" : status,
-      stageId: stage === "all" ? undefined : stage,
-      type: type === "all" ? "all" : type,
-      assignedTo,
-      temperature,
-      sourceId,
-      nextAction,
-      noTouchDays,
-      hasNewMatches,
-      viewingFeedbackDue,
-      offerPending,
       limit,
       offset,
     })
@@ -101,10 +116,11 @@ export default async function OpportunitiesPage({
 
   // Fetch all required data in parallel; the rows' summary lines (FR-REQ-05) as soon as the page is in.
   const viewer = { userId: user.id, agencyId, role: membership?.role ?? "" };
-  const [paged, requirementSummaries, stages, leadSources, brokers, editingList] = await Promise.all([
+  const [board, paged, requirementSummaries, stages, leadSources, brokers, editingList] = await Promise.all([
+    boardPromise,
     pagedPromise,
     pagedPromise.then((paged) => new RequirementService(supabase).getSummaries(paged.rows, agencyId, locale)),
-    new StageRepository(supabase).findActive(agencyId),
+    new StageRepository(supabase).findAll(agencyId),
     new LeadSourceRepository(supabase).findActive(agencyId),
     new MemberRepository(supabase).getActiveBrokers(agencyId),
     params.list ? new SmartListService(supabase).findEditable(viewer, params.list, "opportunity") : null,
@@ -112,16 +128,25 @@ export default async function OpportunitiesPage({
   // Owners deactivated since still show on their deals, labelled (spec data-history rule 13).
   const deactivatedOwners = await new MemberRepository(supabase).getDeactivatedNames(
     agencyId,
-    paged.rows.map((row) => row.assigned_to),
+    board
+      ? board.columns.flatMap((column) => column.cards.map((card) => card.assignedTo))
+      : paged.rows.map((row) => row.assigned_to),
   );
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className={view === "board" ? "mx-auto max-w-7xl" : "mx-auto max-w-5xl"}>
       <OpportunitiesPageClient
         opportunities={paged.rows}
         requirementSummaries={requirementSummaries}
         pageInfo={paged.info}
-        stages={stages}
+        stages={stages.filter((s) => !s.is_terminal)}
+        allStages={stages}
+        board={board}
+        boardNow={new Date().toISOString()}
+        boardTimeZone={settings?.timezone ?? ""}
+        boardCurrency={settings?.default_currency ?? "EUR"}
+        viewer={{ userId: user.id, role: membership?.role ?? "" }}
+        initialView={view}
         leadSources={leadSources}
         brokers={brokers}
         deactivatedOwners={deactivatedOwners}

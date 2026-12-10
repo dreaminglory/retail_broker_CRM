@@ -178,13 +178,13 @@ cancel returns the card. "Премести в…" menu on every card; at 390 px 
 founder.
 
 **Acceptance criteria:**
-- [ ] Drag to the next stage moves the deal; drop on Загубена opens the dialog and needs a reason (AC-2, AC-3)
-- [ ] "Премести в…" works at 390 px and by keyboard at 1280 px (AC-4)
-- [ ] A broker sees no handle on another broker's card
+- [x] Drag to the next stage moves the deal; drop on Загубена opens the dialog and needs a reason (AC-2, AC-3)
+- [x] "Премести в…" works at 390 px and by keyboard at 1280 px (AC-4)
+- [x] A broker sees no handle on another broker's card
 
 **Verification:**
-- [ ] `npm run typecheck` · `npm run lint` · `npx vitest run src/components/domain/opportunities`
-- [ ] Browser: broker and manager, bg and en, 1280 and 390 px
+- [x] `npm run typecheck` · `npm run lint` · `npx vitest run src/components/domain/opportunities`
+- [x] Browser: broker and manager, bg and en, 1280 and 390 px
 
 **Dependencies:** Task 7
 **Files likely touched:** `src/components/domain/opportunities/{deal-board,board-column,board-card,view-switch}.tsx`, `src/app/(dashboard)/opportunities/{page.tsx,opportunities-page-client.tsx}`, `messages/{bg,en}.json`

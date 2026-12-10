@@ -1457,6 +1457,36 @@
     "closingBtn": "Closing...",
     "submitBtn": "Close Opportunity"
   },
+  "Board": {
+    "view": {
+      "label": "View",
+      "list": "List",
+      "board": "Board"
+    },
+    "boardLabel": "Deal board",
+    "count": "{count, plural, one {# active deal} other {# active deals}}",
+    "columnCount": "{count, plural, one {# deal} other {# deals}}",
+    "sumLabel": "Total value",
+    "withoutValue": "{count} without a value",
+    "empty": "No deals",
+    "showMore": "Show more ({count})",
+    "closedHeading": "Closed in the last 30 days",
+    "closedEmpty": "None closed",
+    "closedOn": "Closed {date}",
+    "dropToClose": "Drop to close",
+    "noNextAction": "No next action",
+    "overdueDays": "{days, plural, =0 {overdue today} one {overdue # day} other {overdue # days}}",
+    "todayAt": "today {time}",
+    "later": "{date}",
+    "noContact": "No contact",
+    "noValue": "No value",
+    "owner": "Owner {name}",
+    "unassigned": "Unassigned",
+    "dragHandle": "Drag {title} to another stage",
+    "moveTo": "Move to…",
+    "moveToLabel": "Move {title} to another stage",
+    "moveFailed": "The deal could not be moved."
+  },
   "OpportunityForm": {
     "titleLabel": "Title",
     "titlePlaceholder": "e.g. Buyer looking for 2-bed in Lozenets",

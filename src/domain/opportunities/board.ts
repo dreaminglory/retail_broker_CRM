@@ -101,3 +101,33 @@ export function buildStageColumn(stageId: string, cards: readonly BoardCard[]): 
 export function canMoveDeal(viewer: { userId: string; role: string }, assignedTo: string | null): boolean {
   return viewer.role === 'owner' || viewer.role === 'manager' || assignedTo === viewer.userId;
 }
+
+/** Whole days a next action is overdue (0 within the first 24 hours), for "просрочено 2 дни". */
+export function overdueDays(nextActionAt: string, now: Date): number {
+  return Math.max(0, Math.floor((now.getTime() - new Date(nextActionAt).getTime()) / 86_400_000));
+}
+
+/**
+ * Where a card lands when moved optimistically: every card of the open columns and the terminal
+ * drop targets with `moves` (card id → stage id) applied, regrouped by stage. Pure, so the board
+ * and its tests share one rule.
+ */
+export function applyMoves(data: BoardData, moves: Readonly<Record<string, string>>): BoardData {
+  if (Object.keys(moves).length === 0) return data;
+  const all = [...data.columns.flatMap((c) => c.cards), ...data.terminals.flatMap((t) => t.cards)];
+  const byId = new Map(all.map((card) => [card.id, card]));
+  const columns = data.columns.map((column) => {
+    const staying = column.cards.filter((card) => !(card.id in moves) || moves[card.id] === column.stageId);
+    const arriving = Object.entries(moves)
+      .filter(([id, stageId]) => stageId === column.stageId && byId.has(id) && byId.get(id)!.stageId !== column.stageId)
+      .map(([id]) => ({ ...byId.get(id)!, stageId: column.stageId }));
+    return buildStageColumn(column.stageId, [...staying, ...arriving]);
+  });
+  const terminals = data.terminals.map((terminal) => {
+    const arriving = Object.entries(moves)
+      .filter(([id, stageId]) => stageId === terminal.stageId && byId.has(id) && !terminal.cards.some((c) => c.id === id))
+      .map(([id]) => ({ ...byId.get(id)!, stageId: terminal.stageId }));
+    return { ...terminal, cards: [...arriving, ...terminal.cards], count: terminal.count + arriving.length };
+  });
+  return { columns, terminals };
+}

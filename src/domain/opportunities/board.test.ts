@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildStageColumn,
+  applyMoves,
   canMoveDeal,
   nextActionState,
+  overdueDays,
   sortBoardCards,
   sumValues,
   type BoardCard,
@@ -78,5 +80,40 @@ describe('canMoveDeal', () => {
     expect(canMoveDeal({ userId: 'u1', role: 'broker' }, 'u1')).toBe(true);
     expect(canMoveDeal({ userId: 'u1', role: 'broker' }, 'u2')).toBe(false);
     expect(canMoveDeal({ userId: 'u1', role: 'broker' }, null)).toBe(false);
+  });
+});
+
+describe('overdueDays', () => {
+  it('counts whole days, 0 inside the first day', () => {
+    expect(overdueDays('2026-12-10T09:00:00Z', NOW)).toBe(0);
+    expect(overdueDays('2026-12-08T09:59:00Z', NOW)).toBe(2);
+  });
+});
+
+describe('applyMoves', () => {
+  const data = {
+    columns: [
+      buildStageColumn('s1', [card('a', 'none', null, 100), card('b', 'later', '2026-12-20T08:00:00Z', 50)]),
+      buildStageColumn('s2', [card('c', 'none', null, 10)]),
+    ],
+    terminals: [{ stageId: 't1', terminalType: 'won' as const, cards: [], count: 0 }],
+  };
+
+  it('returns the data untouched without moves', () => {
+    expect(applyMoves(data, {})).toBe(data);
+  });
+
+  it('moves a card between open columns and recounts both', () => {
+    const next = applyMoves(data, { a: 's2' });
+    expect(next.columns[0]).toMatchObject({ count: 1, sum: 50 });
+    expect(next.columns[1]).toMatchObject({ count: 2, sum: 110 });
+    expect(next.columns[1].cards.find((c) => c.id === 'a')!.stageId).toBe('s2');
+  });
+
+  it('takes a card out of its column onto a terminal target', () => {
+    const next = applyMoves(data, { b: 't1' });
+    expect(next.columns[0].cards.map((c) => c.id)).toEqual(['a']);
+    expect(next.terminals[0]).toMatchObject({ count: 1 });
+    expect(next.terminals[0].cards.map((c) => c.id)).toEqual(['b']);
   });
 });

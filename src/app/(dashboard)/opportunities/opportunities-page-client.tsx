@@ -33,6 +33,9 @@ import type { ActiveBroker } from "@/domain/members/types";
 import { Search, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
+import { DealBoard } from "@/components/domain/opportunities/deal-board";
+import { ViewSwitch, type DealView } from "@/components/domain/opportunities/view-switch";
+import type { BoardData } from "@/domain/opportunities/board";
 import { SaveListDialog, UpdateListBar } from "@/components/domain/smart-lists/save-list-dialog";
 
 const STATUS_FILTER_KEYS = ["allStatuses", "active", "won", "lost", "nurture", "archived"];
@@ -57,7 +60,17 @@ interface OpportunitiesPageClientProps {
   /** The requirement summary lines of this page's buyer and tenant deals, by opportunity id. */
   requirementSummaries: Record<string, string>;
   pageInfo: PageInfo;
+  /** The open stages (filters, the form, bulk moves). */
   stages: Stage[];
+  /** Every stage, terminal ones too: the board's columns and drop targets. */
+  allStages: Stage[];
+  /** The deal board's data; null in the list view. */
+  board: BoardData | null;
+  boardNow: string;
+  boardTimeZone: string;
+  boardCurrency: string;
+  viewer: { userId: string; role: string };
+  initialView: DealView;
   leadSources: LeadSource[];
   brokers: ActiveBroker[];
   initialSearch: string;
@@ -87,6 +100,13 @@ export function OpportunitiesPageClient({
   requirementSummaries,
   pageInfo,
   stages,
+  allStages,
+  board,
+  boardNow,
+  boardTimeZone,
+  boardCurrency,
+  viewer,
+  initialView,
   leadSources,
   brokers,
   initialSearch,
@@ -111,6 +131,7 @@ export function OpportunitiesPageClient({
       ? UNTOUCHED_DAY_OPTIONS
       : [...UNTOUCHED_DAY_OPTIONS, initialUntouched];
   const t = useTranslations("OpportunitiesPage");
+  const tBoard = useTranslations("Board");
   const getStageName = useStageTranslation();
   const router = useRouter();
   const pathname = usePathname();
@@ -152,6 +173,8 @@ export function OpportunitiesPageClient({
   }
 
   const brokerNames = new Map(brokers.map((b) => [b.id, b.display_name]));
+  const ownerNames = { ...deactivatedOwners, ...Object.fromEntries(brokerNames) };
+  const boardTotal = board ? board.columns.reduce((sum, column) => sum + column.count, 0) : 0;
 
   // Only rows shown on this page count as selected, so a bulk change never touches a deal off-screen.
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
@@ -183,7 +206,7 @@ export function OpportunitiesPageClient({
         <div>
           <h1 className="text-title text-ink">{t("title")}</h1>
           <p className="mt-1 text-body text-muted-foreground">
-            {t("count", { count: pageInfo.total })}
+            {board ? tBoard("count", { count: boardTotal }) : t("count", { count: pageInfo.total })}
           </p>
         </div>
 
@@ -265,6 +288,7 @@ export function OpportunitiesPageClient({
           <Button type="submit" variant="secondary">{t("searchBtn")}</Button>
         </form>
 
+        {initialView !== "board" && (
         <Select value={initialStatus} onValueChange={(v) => updateParams({ status: (v as string) || "all", page: "" })}>
           <SelectTrigger className={pill(initialStatus, "active")}>
             <SelectValue>
@@ -279,6 +303,7 @@ export function OpportunitiesPageClient({
             ))}
           </SelectContent>
         </Select>
+        )}
 
         <Select value={initialType} onValueChange={(v) => updateParams({ type: (v as string) || "all", page: "" })}>
           <SelectTrigger className={pill(initialType)}>
@@ -440,9 +465,23 @@ export function OpportunitiesPageClient({
             <SelectItem value="pending">{t("filters.offersPending")}</SelectItem>
           </SelectContent>
         </Select>
+
+        <ViewSwitch view={initialView} onChange={(view) => updateParams({ view: view === "board" ? "board" : "", page: "" })} />
       </div>
 
-      {/* ── List ────────────────────────────────────────────────────────────── */}
+      {board ? (
+        <div className={cn(isPending && "pointer-events-none opacity-60")}>
+          <DealBoard
+            data={board}
+            stages={allStages}
+            viewer={viewer}
+            ownerNames={ownerNames}
+            now={boardNow}
+            timeZone={boardTimeZone}
+            currency={boardCurrency}
+          />
+        </div>
+      ) : (
       <div className={cn(isPending && "opacity-60 pointer-events-none", selectedIds.length > 0 && "pb-20 sm:pb-0")}>
         {canBulkEdit && (
           <BulkActionBar selectedIds={selectedIds} brokers={brokers} stages={stages} onClear={() => setChecked(new Set())} />
@@ -452,6 +491,7 @@ export function OpportunitiesPageClient({
           <ListPager page={pageInfo.page} pageSize={pageInfo.pageSize} total={pageInfo.total} />
         </div>
       </div>
+      )}
       </div>
     </>
   );
