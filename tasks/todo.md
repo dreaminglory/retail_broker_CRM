@@ -156,12 +156,12 @@ in the last 30 days. `OpportunityService.moveStage` and `moveOpportunityStageAct
 with the agency's first terminal stage of the outcome (plan answer 1).
 
 **Acceptance criteria:**
-- [ ] Board columns equal the list's active deals for the same filters, with counts and sums (AC-1)
-- [ ] Closing from the deal page puts the deal in the matching terminal stage; reactivate still works
-- [ ] The action refuses another broker's deal with the RPC's key
+- [x] Board columns equal the list's active deals for the same filters, with counts and sums (AC-1)
+- [x] Closing from the deal page puts the deal in the matching terminal stage; reactivate still works
+- [x] The action refuses another broker's deal with the RPC's key
 
 **Verification:**
-- [ ] `npx vitest run src/domain/opportunities "src/app/(dashboard)/opportunities"` · `npm run test:services`
+- [x] `npx vitest run src/domain/opportunities "src/app/(dashboard)/opportunities"` · `npm run test:services`
 
 **Dependencies:** Task 6
 **Files likely touched:** `src/domain/opportunities/{board,board.test,repository,service}.ts`, `src/app/(dashboard)/opportunities/{actions,actions.test}.ts`

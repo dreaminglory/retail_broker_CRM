@@ -100,6 +100,8 @@ interface OpportunityDetailClientProps {
   subjectOffers?: OfferOnProperty[];
   /** Owners and managers correct a deposit field already set (AD-074). */
   canCorrectDeposit?: boolean;
+  /** Close is the deal's owner's or an owner/manager's (O7, AD-084); other brokers don't see it. */
+  canClose?: boolean;
 }
 
 export function OpportunityDetailClient({
@@ -122,6 +124,7 @@ export function OpportunityDetailClient({
   offers = [],
   subjectOffers = [],
   canCorrectDeposit = false,
+  canClose = true,
 }: OpportunityDetailClientProps) {
   const t = useTranslations("OpportunityDetail");
   const getStageName = useStageTranslation();
@@ -258,7 +261,7 @@ export function OpportunityDetailClient({
                 </div>
               )}
 
-              {opportunity.status === "active" && (
+              {opportunity.status === "active" && canClose && (
                 <Button
                   variant="secondary"
                   size="sm"

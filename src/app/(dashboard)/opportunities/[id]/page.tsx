@@ -188,6 +188,7 @@ export default async function OpportunityDetailPage({
           offers={offers}
           subjectOffers={subjectOffers}
           canCorrectDeposit={hasRole(membership?.role, CONFIG_ROLES)}
+          canClose={hasRole(membership?.role, CONFIG_ROLES) || opportunity.assigned_to === user.id}
           requirement={requirement}
           initialTab={parseChoice(query.tab, DEAL_TABS, "path")}
           matchesSection={

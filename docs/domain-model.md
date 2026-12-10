@@ -1508,7 +1508,8 @@ module that fixes it is named where there is one. Remove a row when the fix land
    does not change `status`. An opportunity can sit in stage "Won" with status `active`.
    A bulk move (`bulk_update_opportunities`) refuses terminal stages, so it can't add to this (O6).
    `move_opportunity_stage` (O7) sets stage and status together; the board uses it, and the deal
-   page's close moves to it with the board (manager-insight Task 7). The stage select and
+   page's close uses it too (built in manager-insight Task 7: a close lands in the first terminal
+   stage of its outcome). The stage select and
    `completeWithNext` still move a deal into a terminal stage without closing it.
 2. *Fixed in `data-history`:* inquiries are audited (`trg_audit_inquiry_changes`, AD-067). The
    number is kept so the later gaps, cited from code, keep theirs.

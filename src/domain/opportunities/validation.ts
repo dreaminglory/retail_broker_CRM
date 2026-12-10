@@ -88,6 +88,34 @@ export const closeOpportunitySchema = z
     }
   });
 
+/**
+ * A board move (AD-084): to an open stage with no `close`, or to a terminal stage with the close
+ * the stage's type asks for. move_opportunity_stage re-checks the outcome against the stage.
+ */
+export const moveOpportunityStageSchema = z
+  .object({
+    opportunity_id: z.string().uuid(),
+    stage_id: z.string().uuid(),
+    close: z
+      .object({
+        outcome: z.enum(['won', 'lost', 'nurture']),
+        lost_reason: z.string().max(1000).nullable().optional(),
+      })
+      .nullable()
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.close?.outcome === 'lost' && !data.close.lost_reason?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'validation.lost_reason_required',
+        path: [],
+      });
+    }
+  });
+
+export type MoveOpportunityStageInput = z.infer<typeof moveOpportunityStageSchema>;
+
 // ── Participant schemas ────────────────────────────────────────────────────
 
 export const addParticipantSchema = z

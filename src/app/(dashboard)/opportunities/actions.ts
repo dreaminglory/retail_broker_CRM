@@ -6,11 +6,21 @@ import {
   createOpportunitySchema,
   updateOpportunitySchema,
   closeOpportunitySchema,
+  moveOpportunityStageSchema,
   addParticipantSchema,
   bulkUpdateSchema,
   type BulkUpdateResult,
 } from '@/domain/opportunities/validation';
-import { CONFIG_ROLES, getAuthContext, requireRole, toActionError, type ActionResult } from '@/lib/actions';
+import {
+  CONFIG_ROLES,
+  getAuthContext,
+  requireRole,
+  toActionError,
+  type ActionResult,
+  type AuthContext,
+} from '@/lib/actions';
+import { DomainError } from '@/lib/errors';
+import { hasRole } from '@/lib/roles';
 import { getAgencySettings } from '@/domain/agencies/settings';
 
 export type { ActionResult };
@@ -102,13 +112,52 @@ export async function changeOpportunityStageAction(
   } catch (error) { return toActionError(error); }
 }
 
+/**
+ * The board's rights rule, also the deal page's Close (O7, founder 2026-12-10): the deal's owner or
+ * an owner/manager. move_opportunity_stage checks it again; this refuses before any write.
+ */
+async function requireCanMove(ctx: AuthContext, opportunityId: string): Promise<void> {
+  if (hasRole(ctx.role, CONFIG_ROLES)) return;
+  const deal = await new OpportunityService(ctx.supabase).getById(opportunityId, ctx.agencyId);
+  if (!deal) throw new DomainError('errors.not_found');
+  if (deal.assigned_to !== ctx.userId) throw new DomainError('errors.board.not_owner');
+}
+
+/**
+ * Moves a deal to another stage on the board. A terminal stage needs `close` with the outcome of
+ * the stage's type (and a reason for lost); the deal then closes in the same step (AD-084).
+ */
+export async function moveOpportunityStageAction(
+  input: unknown
+): Promise<ActionResult<{ id: string; stage_id: string; status: string }>> {
+  try {
+    const ctx = await getAuthContext();
+    const parsed = moveOpportunityStageSchema.safeParse(input);
+    if (!parsed.success) return toActionError(parsed.error);
+    const { opportunity_id, stage_id, close } = parsed.data;
+
+    await requireCanMove(ctx, opportunity_id);
+    const moved = await new OpportunityService(ctx.supabase).moveStage(
+      opportunity_id,
+      ctx.agencyId,
+      stage_id,
+      close ?? null
+    );
+
+    revalidatePath('/opportunities');
+    revalidatePath(`/opportunities/${opportunity_id}`);
+    return { success: true, data: { id: moved.id, stage_id: moved.stage_id, status: moved.status } };
+  } catch (error) { return toActionError(error); }
+}
+
 export async function closeOpportunityAction(
   id: string,
   _prevState: ActionResult,
   formData: FormData
 ): Promise<ActionResult> {
   try {
-    const { supabase, agencyId } = await getAuthContext();
+    const ctx = await getAuthContext();
+    const { supabase, agencyId } = ctx;
 
     const raw = {
       outcome: formData.get('outcome'),
@@ -118,6 +167,7 @@ export async function closeOpportunityAction(
     const parsed = closeOpportunitySchema.safeParse(raw);
     if (!parsed.success) return toActionError(parsed.error);
 
+    await requireCanMove(ctx, id);
     const service = new OpportunityService(supabase);
     await service.close(id, agencyId, parsed.data);
 

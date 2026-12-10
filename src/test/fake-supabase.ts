@@ -34,6 +34,8 @@ export function createFakeSupabase(member: {
   failingTables?: string[];
   /** RPCs that fail with this error, for a refusal raised on purpose. */
   rpcErrors?: Record<string, { code?: string; message: string }>;
+  /** What an RPC returns on success, by function name (default null). */
+  rpcData?: Record<string, unknown>;
   /** No session: auth.getUser returns no user. */
   signedOut?: boolean;
   /** Tables whose guarded writes match no row (another user changed it first). */
@@ -104,7 +106,7 @@ export function createFakeSupabase(member: {
       if (member.failingTables?.includes(`rpc:${fn}`)) {
         return chain({ data: null, error: { message: 'connection reset' } });
       }
-      return chain({ data: null, error: member.rpcErrors?.[fn] ?? null });
+      return chain({ data: member.rpcData?.[fn] ?? null, error: member.rpcErrors?.[fn] ?? null });
     },
   };
 

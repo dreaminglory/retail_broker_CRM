@@ -29,6 +29,14 @@
       "stage_invalid": "This stage is not in your agency's pipeline.",
       "stage_terminal": "Close deals one at a time to put them in a final stage."
     },
+    "board": {
+      "not_owner": "Only the deal's owner, a manager or an owner can move or close it.",
+      "closed": "This deal is already closed. Reopen it first.",
+      "stage_agency": "This stage is not in your agency's pipeline.",
+      "close_mismatch": "This final stage needs a different outcome.",
+      "reason_required": "Enter a reason for losing this deal.",
+      "no_terminal_stage": "Your pipeline has no final stage for this outcome. Add one in Settings, Stages."
+    },
     "members": {
       "already_member": "This person is already a member of your agency.",
       "deactivate_self": "You can't deactivate your own account.",
