@@ -148,16 +148,28 @@ export class SellerReportService {
     return (data?.[0]?.listed_at as string | undefined) ?? null;
   }
 
+  /**
+   * `listedAt` is the listing start when the caller already has it (the page reads it for the
+   * default range); left out, it is read here.
+   */
   async build(
     propertyId: string,
     agencyId: string,
-    options: { from: string; to: string; feedback: boolean; timezone: string; today: string; assignedTo: string | null },
+    options: {
+      from: string;
+      to: string;
+      feedback: boolean;
+      timezone: string;
+      today: string;
+      assignedTo: string | null;
+      listedAt?: string | null;
+    },
   ): Promise<SellerReport> {
     const { timezone } = options;
     const range = { from: agencyDayRange(options.from, timezone).from, before: agencyDayRange(options.to, timezone).before };
 
     const [listedAt, viewings, offers, audits, matches, agency, broker] = await Promise.all([
-      this.listingStart(propertyId, agencyId),
+      options.listedAt !== undefined ? options.listedAt : this.listingStart(propertyId, agencyId),
       // Columns only: no attendees, so no buyer name is ever read.
       this.db
         .from('viewings')

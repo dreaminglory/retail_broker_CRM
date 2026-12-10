@@ -58,6 +58,7 @@ export default async function SellerReportPage({ params, searchParams }: Props) 
     timezone,
     today,
     assignedTo: property.assigned_to,
+    listedAt,
   });
 
   const t = await getTranslations("SellerReport");
