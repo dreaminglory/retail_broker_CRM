@@ -101,6 +101,19 @@ export class ProfileRepository {
     return data as Profile;
   }
 
+  /** Turn a user's Monday weekly report on or off. Same RLS rule as the digest: own row only. */
+  async updateWeeklyReportEnabled(userId: string, enabled: boolean): Promise<Profile> {
+    const { data, error } = await this.db
+      .from('profiles')
+      .update({ weekly_report_enabled: enabled })
+      .eq('id', userId)
+      .select()
+      .single();
+
+    if (error) throw new DomainError('errors.saveFailed', `Failed to update weekly report setting: ${error.message}`);
+    return data as Profile;
+  }
+
   /**
    * Turns one in-app notification kind on or off for the signed-in user, in one statement
    * (`set_notification_pref`), so two quick toggles can't overwrite each other.

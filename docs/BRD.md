@@ -1,6 +1,6 @@
 # Business Requirements Document — BrokerCRM
 
-> **Last updated:** 2026-11-06 (`matching` built; planned rows come from `spec/`)
+> **Last updated:** 2026-12-10 (`manager-insight` done; planned rows come from `spec/`)
 > **Purpose:** what the product must do, with stable IDs that plans, code and migrations
 > reference. Product context is in `research/business-description.md`. Entities, states and rules
 > are in `domain-model.md`. Reasons behind decisions are in `decisions-log.md`.
@@ -114,6 +114,9 @@ active opportunity has an owner, a next action and a complete history.
 | FR-OPP-16 | ✅ The opportunity list is paginated, and contact pickers search the whole agency (module `trustworthy-loop`) |
 | FR-OPP-15 | Optional expected value and currency |
 | FR-OPP-17 | ✅ Owners and managers select deals on the list (up to 200, at most a page) and change their owner, move their stage or add a task to each; closed deals are skipped and counted; no email (module `data-history`, AD-068) |
+| FR-OPP-18 | ✅ A deal board by stage (`?view=board`): a column per open stage with count and sum, cards coloured by next-action state, closed deals of the last 30 days in the terminal columns (module `manager-insight`) |
+| FR-OPP-19 | ✅ Dragging a card (or "Премести в…" on a phone) changes its stage; only the deal's owner or an owner/manager may (AD-084) (module `manager-insight`) |
+| FR-OPP-20 | ✅ A drop on a terminal stage closes the deal: won, or lost with a reason; the deal page's close uses the same rule (AD-084) (module `manager-insight`) |
 
 ### FR-STG: Pipeline stages (Sprints 1–2)
 
@@ -161,6 +164,7 @@ active opportunity has an owner, a next action and a complete history.
 | FR-MGR-08 | ✅ A deal item can be snoozed until a date up to 31 days ahead with a reason; it stays on the broker's Today, shows under "Отложени" and returns by itself or with "Върни сега" (module `work-views`, AD-071) |
 | FR-MGR-09 | ✅ Exceptions shows open exclusive mandates expiring within N days (default 14, 1–60, attention), on the property's broker; not snoozable (module `property-deals`). `property-deal-rules.test.ts`, `property-deal-rules.integration.test.ts`, `view.test.ts` |
 | FR-MGR-10 | ✅ Exceptions shows deposits paid N or more days ago with no preliminary contract (default 7, 1–60, critical), on the deal's owner; not snoozable (module `property-deals`). `property-deal-rules.test.ts`, `property-deal-rules.integration.test.ts`, E2E `property-deals.spec.ts` |
+| FR-MGR-11 | ✅ Exceptions shows "Последни 12 седмици": the weekly average of open items, critical shaded, from daily snapshots; follows "Само моите" and the broker filter (AD-086) (module `manager-insight`) |
 
 ### FR-ACT: Notes and timeline (Sprint 3)
 
@@ -276,6 +280,20 @@ active opportunity has an owner, a next action and a complete history.
 | FR-NTF-04 | ✅ An in-app notification when someone else assigns you an inquiry, deal, task or property; none for your own action, imports or system writes (AD-076, module `app-polish`) |
 | FR-NTF-05 | ✅ A bell with the unread count (9+), the newest lines (grouped by actor and kind within a minute), mark read and mark all read (module `app-polish`) |
 | FR-NTF-06 | ✅ Each user turns each notification kind on or off; read notifications older than 90 days are purged (module `app-polish`) |
+| FR-NTF-07 | ✅ A weekly report email on Monday at about 08:00 to owners and managers: last week against the week before, open exceptions with the top 3 rules, a row per member; each can turn it off (AD-087) (module `manager-insight`) |
+
+### FR-RPT: Reports (module `manager-insight`)
+
+| ID | Requirement |
+|----|-------------|
+| FR-RPT-01 | ✅ Табло KPI tiles (won deals and value, new inquiries, viewings, speed to first contact) for a week, month, quarter or year, against the period before (module `manager-insight`) |
+| FR-RPT-02 | ✅ Won deals by month for 12 months, with their value (AD-085) (module `manager-insight`) |
+| FR-RPT-03 | ✅ A cohort deal funnel: deals created in the period and how many reached a viewing, an offer, a deposit and won; steps never rise (module `manager-insight`) |
+| FR-RPT-04 | ✅ Inquiry sources: the period's inquiries by source and how many became a deal (module `manager-insight`) |
+| FR-RPT-05 | ✅ Portfolio health (60+ days on the market, no responsible broker) and workload today per member, each linking to its list (module `manager-insight`) |
+| FR-RPT-06 | ✅ A broker sees only their own figures, enforced in the database (AD-083) (module `manager-insight`) |
+| FR-RPT-07 | ✅ Отчети: a per-broker table with a total row, sortable, against the period before, no ranks (module `manager-insight`) |
+| FR-RPT-08 | ✅ No commission figures anywhere (module `manager-insight`) |
 
 ### FR-SHL: App shell (module `app-polish`)
 
@@ -304,6 +322,7 @@ active opportunity has an owner, a next action and a complete history.
 | FR-PRP-13 | ✅ A price-change chip from the audit: the latest change of the shown listing in the last 30 days (module `app-polish`) |
 | FR-PRP-14 | ✅ A buyer count per property from matching: open deals that fit and aren't linked yet, streamed in (AD-081, module `app-polish`) |
 | FR-PRP-15 | ✅ A grid view of the same list (`?view=grid`): cards with art by type, status, price, €/m², owner and buyer count (module `app-polish`) |
+| FR-PRP-16 | ✅ A printable seller activity report per property and range: days on market, price changes, matching buyers, done viewings by interest, offers; feedback only when ticked; never a buyer's name, phone or email (module `manager-insight`) |
 
 ### FR-REQ: Requirements (module `requirements`)
 

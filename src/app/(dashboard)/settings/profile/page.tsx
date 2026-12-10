@@ -1,8 +1,11 @@
 import { createSupabaseServer } from '@/lib/supabase/server';
+import { getAuthContext } from '@/lib/actions';
+import { hasRole, MANAGER_ROLES } from '@/lib/roles';
 import { ProfileRepository } from '@/domain/profiles/repository';
 import { ProfileForm } from './profile-form';
 import { LanguageSwitcher } from './language-switcher';
 import { DigestToggle } from './digest-toggle';
+import { WeeklyReportToggle } from './weekly-report-toggle';
 import { NotificationPrefs } from './notification-prefs';
 
 import { getTranslations } from "next-intl/server";
@@ -25,6 +28,7 @@ export default async function ProfileSettingsPage() {
 
   const repo = new ProfileRepository(supabase);
   const profile = await repo.getProfile(user.id);
+  const { role } = await getAuthContext();
     const t = await getTranslations("SettingsProfile");
 
   return (
@@ -63,6 +67,9 @@ export default async function ProfileSettingsPage() {
         <DigestToggle
           currentEnabled={profile?.digest_enabled ?? true}
         />
+        {hasRole(role, MANAGER_ROLES) && (
+          <WeeklyReportToggle currentEnabled={profile?.weekly_report_enabled ?? true} />
+        )}
       </section>
     </div>
   );

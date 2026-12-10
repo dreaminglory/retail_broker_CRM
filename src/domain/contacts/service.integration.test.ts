@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { adminClient, createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
+import {
+  adminClient,
+  createRowCleanup,
+  createScratchAgency,
+  describeServices,
+  signInAs,
+  type ScratchMember,
+  type TestSession,
+} from '@/test/supabase-test-client';
 import { ContactService } from './service';
 
 describeServices('ContactService lists against the local stack', () => {
@@ -265,15 +273,42 @@ describeServices('ContactService list tabs against the local stack (app-polish)'
     expect(all.rows.map((row) => row.id).sort()).toEqual([buyer.id, seller.id, loose.id].sort());
   });
 
-  it('counts the tabs for the agency and moves with a new buyer (AC-1, AC-3)', async () => {
-    const before = await contacts.listCounts();
-    await contactWithDeal(`Count${crypto.randomUUID().slice(0, 8)}`, { type: 'buyer', temperature: 'warm', assigned_to: null });
+});
 
-    // Other suites add contacts in this agency in parallel, so "at least one more"; the exact
-    // counts against the tab rows are in pgTAP (115).
-    const after = await contacts.listCounts();
-    expect(after.all).toBeGreaterThanOrEqual(before.all + 1);
-    expect(after.buyer).toBeGreaterThanOrEqual(before.buyer + 1);
-    expect(after.noResponsible).toBeGreaterThanOrEqual(before.noResponsible + 1);
+describeServices('ContactService tab counts against the local stack (app-polish)', () => {
+  // The counts cover the whole agency, and the other suites add and delete Alpha's contacts in
+  // parallel (their cleanups too), so this suite counts in an agency of its own, exactly.
+  let scratch: Awaited<ReturnType<typeof createScratchAgency>> | undefined;
+  let broker: ScratchMember;
+  let contacts: ContactService;
+  let stageId: string;
+
+  beforeAll(async () => {
+    scratch = await createScratchAgency('contact-counts');
+    broker = await scratch.addMember('broker');
+    stageId = await scratch.addOpenStage();
+    contacts = new ContactService(broker.db);
+  });
+
+  afterAll(() => scratch?.remove());
+
+  it('counts the tabs for the agency and moves with a new buyer (AC-1, AC-3)', async () => {
+    const none = { all: 0, buyer: 0, owner: 0, tenant: 0, noResponsible: 0 };
+    expect(await contacts.listCounts()).toEqual(none);
+
+    const name = `Count${crypto.randomUUID().slice(0, 8)}`;
+    const contact = await contacts.create(broker.agencyId, broker.userId, { type: 'person', first_name: name });
+    const { error } = await broker.db.from('opportunities').insert({
+      agency_id: broker.agencyId,
+      title: name,
+      stage_id: stageId,
+      primary_contact_id: contact.id,
+      type: 'buyer',
+      temperature: 'warm',
+      assigned_to: null,
+    });
+    if (error) throw new Error(error.message);
+
+    expect(await contacts.listCounts()).toEqual({ ...none, all: 1, buyer: 1, noResponsible: 1 });
   });
 });

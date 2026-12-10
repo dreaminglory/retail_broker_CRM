@@ -2,7 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/errors';
 import { OPEN_LISTING_STATUSES } from '@/domain/listings/validation';
 import { escapeLikePattern } from '@/domain/contacts/validation';
-import { hasListingFilter, type PropertyListFilters } from './list-filters';
+import { DEFAULT_AGENCY_TIMEZONE, getStaleThreshold } from '@/lib/time/agency-day';
+import { hasListingFilter, widensActiveTab, type PropertyListFilters } from './list-filters';
 import type { Property, PropertyListCounts, PropertyWithOpenListings } from './types';
 import type { PropertyFormValues } from './validation';
 
@@ -63,7 +64,7 @@ export class PropertyRepository {
   async findPage(
     agencyId: string,
     filters: PropertyListFilters,
-    { limit, offset }: { limit: number; offset: number },
+    { limit, offset, timezone = DEFAULT_AGENCY_TIMEZONE }: { limit: number; offset: number; timezone?: string },
   ): Promise<{ rows: PropertyWithOpenListings[]; total: number }> {
     const listingFilter = hasListingFilter(filters);
     const select = [
@@ -78,16 +79,21 @@ export class PropertyRepository {
       .from('property_list_v')
       .select(select, { count: 'exact' })
       .eq('agency_id', agencyId)
-      .eq('tab', filters.status)
       .in('open_listings.status', OPEN_LISTING_STATUSES)
       .eq('owners.role', 'owner')
       .is('owners.ended_at', null);
 
+    query = widensActiveTab(filters) ? query.eq('status', 'active') : query.eq('tab', filters.status);
     if (filters.type) query = query.eq('type', filters.type);
     if (filters.settlementId) query = query.eq('settlement_id', filters.settlementId);
     if (filters.areaId) query = query.eq('area_id', filters.areaId);
     if (filters.rooms) query = query.eq('rooms', filters.rooms);
     if (filters.assignedTo) query = query.eq('assigned_to', filters.assignedTo);
+    if (filters.unowned) {
+      // No responsible broker, or one who is no longer an active member (Табло health).
+      const active = await this.activeMemberIds(agencyId);
+      query = query.or(`assigned_to.is.null,assigned_to.not.in.(${active.join(',')})`);
+    }
 
     if (listingFilter) {
       // Price and offer type match open listings unless a listing status is chosen.
@@ -95,6 +101,12 @@ export class PropertyRepository {
       if (filters.offerType) query = query.eq('matching.offer_type', filters.offerType);
       if (filters.priceMin !== undefined) query = query.gte('matching.price', filters.priceMin);
       if (filters.priceMax !== undefined) query = query.lte('matching.price', filters.priceMax);
+      if (filters.marketDays !== undefined) {
+        // Listed on or before agency today minus the days = before the start of the day after that.
+        query = query
+          .eq('matching.status', 'active')
+          .lt('matching.listed_at', getStaleThreshold(timezone, filters.marketDays - 1));
+      }
     }
 
     const { data, error, count } = await query
@@ -116,6 +128,16 @@ export class PropertyRepository {
       };
     });
     return { rows, total: count ?? 0 };
+  }
+
+  private async activeMemberIds(agencyId: string): Promise<string[]> {
+    const { data, error } = await this.db
+      .from('agency_memberships')
+      .select('user_id')
+      .eq('agency_id', agencyId)
+      .eq('status', 'active');
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch members: ${error.message}`);
+    return (data ?? []).map((row) => row.user_id as string);
   }
 
   /** The tab counts over the caller's agency (RLS), in one call. */

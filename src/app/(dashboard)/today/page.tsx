@@ -17,9 +17,9 @@ export async function generateMetadata() {
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ scope?: string; type?: string; day?: string }>;
+  searchParams: Promise<{ scope?: string; type?: string; day?: string; broker?: string }>;
 }) {
-  const { scope, type, day } = await searchParams;
+  const { scope, type, day, broker } = await searchParams;
 
   // Only a missing session or membership means "sign in"; any other failure
   // reaches the error boundary.
@@ -32,7 +32,7 @@ export default async function TodayPage({
 
   const { supabase, agencyId, role } = ctx;
   const [data, stages, brokers] = await Promise.all([
-    loadTodayScreenData(ctx, scope, day),
+    loadTodayScreenData(ctx, scope, day, broker),
     new StageRepository(supabase).findAll(agencyId),
     new MemberRepository(supabase).getActiveBrokers(agencyId),
   ]);

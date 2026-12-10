@@ -7,7 +7,7 @@ import { resolveRules } from '@/domain/exceptions/rules';
 // "Unassigned inquiry" threshold (its default is 15, spec work-views decision 2).
 const EVERY_UNASSIGNED_INQUIRY = resolveRules([{ rule_key: 'unassigned_inquiry', enabled: true, threshold: 0, severity: 'critical', updated_by: null, updated_at: null }]);
 import { ProfileRepository } from '@/domain/profiles/repository';
-import { adminClient, createRowCleanup, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
+import { adminClient, createRowCleanup, createScratchAgency, describeServices, signInAs, type TestSession } from '@/test/supabase-test-client';
 import type { MailMessage, MailResult, Mailer } from './mailer';
 import { NotificationRepository } from './repository';
 import { NotificationService } from './service';
@@ -38,18 +38,17 @@ describeServices('NotificationService daily digest against the local stack', () 
   let admin: SupabaseClient;
   let repo: NotificationRepository;
   let broker: TestSession;
-  let manager: TestSession;
   let betaBroker: TestSession;
 
   async function clearDeliveries() {
-    await admin.from('notification_deliveries').delete().eq('period_key', PERIOD_KEY);
+    // The Monday runs also send the weekly report, keyed by the reported Monday.
+    await admin.from('notification_deliveries').delete().in('period_key', [PERIOD_KEY, '2031-03-03']);
   }
 
   beforeAll(async () => {
     admin = adminClient();
     repo = new NotificationRepository(admin);
     broker = await signInAs('broker@alpha.bg');
-    manager = await signInAs('manager@alpha.bg');
     betaBroker = await signInAs('broker@beta.bg');
   });
 
@@ -163,24 +162,33 @@ describeServices('NotificationService daily digest against the local stack', () 
   });
 
   it('records a failed send, carries on with the others, and retries it next run', async () => {
-    await createOverdueTask(broker.userId, broker.agencyId, 'Digest task for the broker');
-    await createOverdueTask(manager.userId, manager.agencyId, 'Digest task for the manager');
-    const brokerEmail = await emailFor(broker.userId);
+    // The run totals cover every member of the agency, and the other suites give Alpha members
+    // and overdue tasks in parallel, so a digest due between the two runs changed "sent". This
+    // runs in an agency of its own, where the broker and the manager are its only members.
+    const scratch = await createScratchAgency('digest-retry');
+    try {
+      const failer = await scratch.addMember('broker');
+      const other = await scratch.addMember('manager');
+      await createOverdueTask(failer.userId, scratch.agencyId, 'Digest task for the broker');
+      await createOverdueTask(other.userId, scratch.agencyId, 'Digest task for the manager');
 
-    const failing = fakeMailer(brokerEmail);
-    const first = await run(failing.mailer);
+      const failing = fakeMailer(failer.email);
+      const first = await run(failing.mailer, scratch.agencyId);
 
-    expect(first.failed).toBe(1);
-    expect(failing.sent.map((m) => m.to)).toContain(await emailFor(manager.userId));
-    expect(failing.sent.map((m) => m.to)).not.toContain(brokerEmail);
-    expect(await deliveryFor(broker.userId)).toEqual({ status: 'failed', error: 'Mailbox unavailable' });
+      expect(first.failed).toBe(1);
+      expect(first.sent).toBe(1);
+      expect(failing.sent.map((m) => m.to)).toEqual([other.email]);
+      expect(await deliveryFor(failer.userId)).toEqual({ status: 'failed', error: 'Mailbox unavailable' });
 
-    const working = fakeMailer();
-    const second = await run(working.mailer);
+      const working = fakeMailer();
+      const second = await run(working.mailer, scratch.agencyId);
 
-    expect(second.sent).toBe(1);
-    expect(working.sent.map((m) => m.to)).toEqual([brokerEmail]);
-    expect(await deliveryFor(broker.userId)).toEqual({ status: 'sent', error: null });
+      expect(second.sent).toBe(1);
+      expect(working.sent.map((m) => m.to)).toEqual([failer.email]);
+      expect(await deliveryFor(failer.userId)).toEqual({ status: 'sent', error: null });
+    } finally {
+      await scratch.remove();
+    }
   });
 
   it("writes the recipient's own language and links to Today", async () => {
@@ -337,6 +345,115 @@ describeServices('NotificationService daily digest against the local stack', () 
       expect(brokerMail.html).toContain('One');
       expect(brokerMail.text).not.toContain('Невъзложени запитвания');
       expect(brokerMail.html).not.toContain('/exceptions');
+    });
+  });
+
+  describe('weekly report (AD-087)', () => {
+    // NOW is Monday 2031-03-10, so the report covers 2031-03-03..09 and is keyed by its Monday.
+    const WEEK_KEY = '2031-03-03';
+    let agencyId: string;
+    let owner: { userId: string; email: string };
+    let manager: { userId: string; email: string };
+    let member: { userId: string; email: string };
+
+    async function weeklyDeliveries(userIds: string[]) {
+      const { data } = await admin
+        .from('notification_deliveries')
+        .select('user_id, status')
+        .eq('kind', 'weekly_report')
+        .eq('period_key', WEEK_KEY)
+        .in('user_id', userIds);
+      return data ?? [];
+    }
+
+    /** An agency of its own, so its figures are exactly the rows made here. */
+    beforeAll(async () => {
+      const stamp = Date.now();
+      const { data, error } = await admin
+        .from('agencies')
+        .insert({ name: 'Weekly report agency', slug: `weekly-report-${stamp}` })
+        .select('id')
+        .single();
+      if (error) throw new Error(error.message);
+      agencyId = data.id;
+
+      const addMember = async (role: 'owner' | 'manager' | 'broker', locale: 'bg' | 'en' = 'bg') => {
+        const email = `weekly-${role}-${stamp}@weekly.bg`;
+        const created = await admin.auth.admin.createUser({ email, password: 'password123', email_confirm: true });
+        if (created.error) throw new Error(created.error.message);
+        tempUserIds.push(created.data.user.id);
+        const added = await admin
+          .from('agency_memberships')
+          .insert({ agency_id: agencyId, user_id: created.data.user.id, role, status: 'active' });
+        if (added.error) throw new Error(added.error.message);
+        await admin.from('profiles').update({ locale, display_name: `Weekly ${role}` }).eq('id', created.data.user.id);
+        return { userId: created.data.user.id, email };
+      };
+      owner = await addMember('owner');
+      manager = await addMember('manager', 'en');
+      member = await addMember('broker');
+
+      const stage = await admin.from('stages').insert({ agency_id: agencyId, name: 'Won', sort_order: 1 }).select('id').single();
+      if (stage.error) throw new Error(stage.error.message);
+      // The broker wins 150k last week and 50k the week before.
+      const deals = await admin.from('opportunities').insert([
+        { agency_id: agencyId, title: 'Weekly won', type: 'buyer', stage_id: stage.data.id, assigned_to: member.userId,
+          status: 'won', expected_value: 150000, closed_at: '2031-03-05T10:00:00Z' },
+        { agency_id: agencyId, title: 'Weekly won before', type: 'buyer', stage_id: stage.data.id, assigned_to: member.userId,
+          status: 'won', expected_value: 50000, closed_at: '2031-02-26T10:00:00Z' },
+      ]);
+      if (deals.error) throw new Error(deals.error.message);
+    });
+
+    beforeEach(async () => {
+      await admin.from('notification_deliveries').delete().eq('kind', 'weekly_report').eq('period_key', WEEK_KEY);
+      await admin.from('profiles').update({ weekly_report_enabled: true }).in('id', [owner.userId, manager.userId]);
+    });
+
+    afterAll(async () => {
+      if (!agencyId) return;
+      await admin.from('notification_deliveries').delete().eq('kind', 'weekly_report').eq('period_key', WEEK_KEY);
+      await admin.from('agencies').delete().eq('id', agencyId);
+    });
+
+    const runWeekly = (mailer: Mailer) => service(mailer).runWeeklyReport({ agencyId, timezone: TIMEZONE, now: NOW });
+
+    it('sends last week to owners and managers in their language, never to a broker, once a week', async () => {
+      const { mailer, sent } = fakeMailer();
+      const first = await runWeekly(mailer);
+      expect(first).toEqual({ sent: 2, failed: 0, skipped: 0, alreadyDone: 0 });
+      expect(sent.map((m) => m.to).sort()).toEqual([manager.email, owner.email].sort());
+
+      const ownerMail = sent.find((m) => m.to === owner.email)!;
+      expect(ownerMail.subject).toContain('Седмичен отчет');
+      expect(ownerMail.text).toContain('Спечелени сделки: 1 (0 спрямо предната седмица)');
+      expect(ownerMail.text).toMatch(/Стойност на спечелените: 150\s000\s€ \(\+200% спрямо предната седмица\)/);
+      expect(ownerMail.text).toContain('Weekly broker: спечелени 1, огледи 0, просрочени сега 0');
+      expect(ownerMail.html).toContain(`href="${APP_URL}/dashboard"`);
+      expect(sent.find((m) => m.to === manager.email)!.subject).toContain('Weekly report');
+
+      const again = fakeMailer();
+      expect(await runWeekly(again.mailer)).toEqual({ sent: 0, failed: 0, skipped: 0, alreadyDone: 2 });
+      expect(again.sent).toEqual([]);
+      expect(await weeklyDeliveries([owner.userId, manager.userId, member.userId])).toHaveLength(2);
+    });
+
+    it('sends nothing to a member who turned it off, whatever their digest setting', async () => {
+      await admin.from('profiles').update({ weekly_report_enabled: false }).eq('id', owner.userId);
+      const { mailer, sent } = fakeMailer();
+      await runWeekly(mailer);
+      expect(sent.map((m) => m.to)).toEqual([manager.email]);
+    });
+
+    it('goes out with the Monday digest run only', async () => {
+      const ids = [owner.userId, manager.userId];
+      const tuesday = await service(fakeMailer().mailer).runDueAgencies(new Date('2031-03-11T06:10:00Z'));
+      expect(tuesday.weekly).toEqual({ sent: 0, failed: 0, skipped: 0, alreadyDone: 0, agenciesFailed: 0 });
+      expect(await weeklyDeliveries(ids)).toEqual([]);
+
+      const monday = await service(fakeMailer().mailer).runDueAgencies(NOW);
+      expect(monday.weekly.agenciesFailed).toBe(0);
+      expect(await weeklyDeliveries(ids)).toHaveLength(2);
     });
   });
 

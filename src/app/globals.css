@@ -257,3 +257,44 @@
     @apply font-sans;
   }
 }
+
+/* Отчети prints as a plain table (manager-insight, FR-RPT-07): no sidebar, header or period
+   switch, and the scrolling shell becomes one page-flow so nothing is cut off. */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  aside,
+  header,
+  [data-print-hide] {
+    display: none !important;
+  }
+  :is(div, main):has([data-print-area]) {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+  [data-print-area] {
+    color: #000;
+    background: #fff;
+  }
+  [data-print-area] table {
+    min-width: 0 !important;
+    width: 100%;
+    font-size: 11px;
+  }
+  [data-print-area] section {
+    break-inside: avoid;
+  }
+  [data-print-area] tr,
+  [data-print-area] th,
+  [data-print-area] td {
+    break-inside: avoid;
+    background: transparent !important;
+  }
+  [data-print-area] th a {
+    text-decoration: none;
+  }
+}

@@ -294,8 +294,8 @@ describeServices('OpportunityService against the local stack', () => {
     const outsider = await signInAs('broker@beta.bg');
 
     await expect(
-      new OpportunityService(outsider.db).close(id, broker.agencyId, { outcome: 'won' })
-    ).rejects.toMatchObject({ code: 'errors.saveFailed' });
+      new OpportunityService(outsider.db).close(id, outsider.agencyId, { outcome: 'won' })
+    ).rejects.toMatchObject({ code: 'errors.not_found' });
     expect((await opportunities.getById(id, broker.agencyId))!.status).toBe('active');
   });
   describe('bulkUpdate (FR-OPP-17, AC-12)', () => {

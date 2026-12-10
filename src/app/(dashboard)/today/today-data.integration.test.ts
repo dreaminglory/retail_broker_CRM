@@ -63,6 +63,25 @@ describeServices('loadTodayScreenData against the local stack (work-views)', () 
     expect(data.mostImportant).toBeNull();
   });
 
+  it("narrows Agency scope to one member with ?broker=, and the counts equal Табло's workload row (AC-7)", async () => {
+    const { ReportService } = await import('@/domain/reports/service');
+    const rows = await new ReportService(manager.db).workloadToday();
+    const data = await loadTodayScreenData(ctx(manager, 'manager'), 'agency', undefined, broker.userId);
+    const row = rows.find((r) => r.memberId === broker.userId)!;
+
+    expect(data.broker).toBe(broker.userId);
+    expect(data.overdue.length).toBe(row.overdue);
+    expect(data.dueToday.length).toBe(row.dueToday);
+    expect(data.atRisk.length).toBe(row.noNextAction);
+    for (const task of [...data.overdue, ...data.dueToday]) expect(task.assigned_to).toBe(broker.userId);
+  });
+
+  it('ignores ?broker= outside Agency scope and a malformed one inside it', async () => {
+    expect((await loadTodayScreenData(ctx(manager, 'manager'), undefined, undefined, broker.userId)).broker).toBeNull();
+    expect((await loadTodayScreenData(ctx(broker, 'broker'), 'agency', undefined, manager.userId)).broker).toBeNull();
+    expect((await loadTodayScreenData(ctx(manager, 'manager'), 'agency', undefined, 'not-an-id')).broker).toBeNull();
+  });
+
   it("keeps a broker who asks for Agency scope on their own work, card included", async () => {
     const data = await loadTodayScreenData(ctx(broker, 'broker'), 'agency');
 

@@ -8,6 +8,7 @@ import { buildExceptionsView, type ExceptionFilters, type ExceptionsView } from 
 import { ExceptionSnoozeService } from "@/domain/exceptions/snooze-service";
 import { snoozeDateError, snoozeSchema } from "@/domain/exceptions/validation";
 import { agencyDateKey } from "@/lib/time/agency-day";
+import { buildTrend, ExceptionTrendRepository, trendStart, type Trend } from "@/domain/exceptions/trend";
 import { DomainError } from "@/lib/errors";
 
 import { getAgencySettings } from "@/domain/agencies/settings";
@@ -24,7 +25,7 @@ import { TaskService } from "@/domain/tasks/service";
  */
 export async function getExceptionDataAction(
   filters: Pick<ExceptionFilters, "kind" | "mine" | "broker"> = {},
-): Promise<{ data: ExceptionData; view: ExceptionsView; today: string } | null> {
+): Promise<{ data: ExceptionData; view: ExceptionsView; today: string; trend: Trend } | null> {
   const supabase = await createSupabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
@@ -50,7 +51,11 @@ export async function getExceptionDataAction(
   ]);
   const data = await new ExceptionsRepository(supabase).getDashboardData(membership.agency_id, settings.timezone, rules, now);
   const view = buildExceptionsView(data, rules, snoozes, now, { ...filters, userId: user.id });
-  return { data, view, today: agencyDateKey(settings.timezone, now) };
+  // The trend follows "Само моите" and the panel row the view accepted; read with the caller's own client.
+  const today = agencyDateKey(settings.timezone, now);
+  const snapshotRows = await new ExceptionTrendRepository(supabase).rowsSince(membership.agency_id, trendStart(today));
+  const trend = buildTrend(snapshotRows, today, { broker: filters.mine ? user.id : view.broker });
+  return { data, view, today, trend };
 }
 
 const reassignSchema = z.object({ id: z.string().uuid(), assignedTo: z.string().uuid() });

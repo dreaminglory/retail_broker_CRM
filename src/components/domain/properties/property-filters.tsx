@@ -16,6 +16,7 @@ import { PROPERTY_TYPES } from "@/domain/properties/validation";
 import type { Settlement } from "@/domain/settlements/types";
 
 const ALL = "all";
+const NONE = "none";
 const ROOMS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 type PropertyFiltersProps = {
@@ -143,8 +144,8 @@ export function PropertyFilters({ filters, brokers, settlement, areas, onChange,
           "filter-broker",
           t("broker"),
           "broker",
-          filters.assignedTo,
-          brokers.map((broker) => ({ value: broker.id, label: broker.display_name })),
+          filters.unowned ? NONE : filters.assignedTo,
+          [{ value: NONE, label: t("noBroker") }, ...brokers.map((broker) => ({ value: broker.id, label: broker.display_name }))],
           t("allBrokers"),
         )}
         {trailing && <div className="ml-auto">{trailing}</div>}
@@ -180,7 +181,7 @@ export function PropertyFilters({ filters, brokers, settlement, areas, onChange,
             onClick={() =>
               onChange({
                 type: null, settlement: null, area: null, rooms: null, offer: null,
-                listing: null, broker: null, min: null, max: null,
+                listing: null, broker: null, min: null, max: null, market: null,
               })
             }
           >
@@ -189,6 +190,15 @@ export function PropertyFilters({ filters, brokers, settlement, areas, onChange,
           </Button>
         )}
       </div>
+      {filters.marketDays !== undefined && (
+        <p className="flex items-center gap-2 text-small text-ink">
+          <span className="rounded-full border border-primary bg-accent px-3 py-1 text-primary">{t("market", { days: filters.marketDays })}</span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ market: null })}>
+            <X className="mr-1 h-4 w-4" />
+            {t("clearMarket")}
+          </Button>
+        </p>
+      )}
       {(filters.offerType || filters.listingStatus || filters.priceMin !== undefined || filters.priceMax !== undefined) && (
         <p className="text-small text-muted-foreground">{t("listingFilterNote")}</p>
       )}

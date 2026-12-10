@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { updateDigestEnabledSchema } from './validation';
+import { updateDigestEnabledSchema, updateWeeklyReportEnabledSchema } from './validation';
 
 describe('updateDigestEnabledSchema', () => {
   it('accepts on and off', () => {
@@ -10,6 +10,18 @@ describe('updateDigestEnabledSchema', () => {
   it('refuses anything that is not a boolean', () => {
     for (const digest_enabled of ['false', 0, null, undefined]) {
       expect(updateDigestEnabledSchema.safeParse({ digest_enabled }).success, String(digest_enabled)).toBe(false);
+    }
+  });
+});
+
+describe('updateWeeklyReportEnabledSchema', () => {
+  it('accepts a boolean', () => {
+    expect(updateWeeklyReportEnabledSchema.parse({ weekly_report_enabled: false })).toEqual({ weekly_report_enabled: false });
+  });
+
+  it('rejects anything that is not a boolean', () => {
+    for (const weekly_report_enabled of ['false', 0, null, undefined]) {
+      expect(updateWeeklyReportEnabledSchema.safeParse({ weekly_report_enabled }).success, String(weekly_report_enabled)).toBe(false);
     }
   });
 });

@@ -1,6 +1,6 @@
 # Spec: BrokerCRM
 
-> Last updated 2026-11-30. The product spec: what we build, in which order, and where it stands.
+> Last updated 2026-12-10. The product spec: what we build, in which order, and where it stands.
 > Module specs: `spec/<module-id>.md`. Active plan: `tasks/plan.md` + `tasks/todo.md`.
 
 ## 1. Objective
@@ -73,7 +73,7 @@ loop, and `manager-insight`, `lead-flow` and `syndication` wait on it, while onl
 | `work-views` | Today: 7-day week strip, "Най-важно сега" card, task-type tabs with counts. Inquiries: KPI tiles (new today, time to first reply from `contacted_at`, waiting > 1 h, conversion), matching properties in the inquiry panel. Exceptions: KPI tiles, filter chips, "Само моите", by-broker panel, snooze with an end date, a rules settings screen (`settings-rules.png`) with thresholds and severity for the rules that exist. No route map. Was `today-plus` + `exceptions-plus` | `phone-loop`, `matching` | Done |
 | `property-deals` | The property-side chain. Mandates on a listing (type, exclusivity, start and expiry, expiry reminder). Viewings (property, deal, attendees, time, status, buyer feedback and interest, a follow-up task when done, existing viewing tasks migrated, the "На оглед" broker state). Offers and counter-offers on a deal–property link with the deposit (капаро) step. New exception rules: exclusive expiring, deposit without contract. Was `mandates` + `viewings` + `offers`. Spec: `spec/property-deals.md` (approved 2026-11-30) | `properties`, `work-views` | Done |
 | `app-polish` | Contacts: role tabs with counts, temperature from the contact's deals, summary line. Properties: grid view, reserved / closed / archived tabs, price-change chips from the audit, buyer counts from matching. Shell: global + Ново, "Последно отворени", agency profile screen (name, timezone, logo), lead-source reorder (FR-SRC-03), in-app notifications with a bell and preferences, dark mode toggle. Was `list-polish` + `shell-plus`. Spec: `spec/app-polish.md` (approved 2026-12-07; agency switcher moved to the backlog) | `ui-bright` | Done |
-| `manager-insight` | Deal board by stage, drag to change stage, cards coloured by next-action state. Reports replacing the Скоро placeholders: Табло KPIs (no commission figures), inquiry sources, funnel, speed to first contact, per-broker activity, portfolio health (60+ days on market, no owner), the Exceptions weekly chart, a weekly owner email, a seller activity report. Was `kanban` + `reports` | `data-history`, `property-deals` | Planned (~15 d) |
+| `manager-insight` | Deal board by stage, drag to change stage, cards coloured by next-action state. Reports replacing the Скоро placeholders: Табло KPIs (no commission figures), inquiry sources, funnel, speed to first contact, per-broker activity, portfolio health (60+ days on market, no owner), the Exceptions weekly chart, a weekly owner email, a seller activity report. Was `kanban` + `reports`. Spec: `spec/manager-insight.md` (approved 2026-12-10; no commission figures or rankings, brokers see only their own figures) | `data-history`, `property-deals` | Done |
 | `pwa` | Installable app, mobile search, then push | `app-polish` | Planned (~6 d) |
 | `lead-flow` | Portal inquiry emails (homes.bg, imot.bg, alo.bg) and a website form → inquiries, parsed fields shown on the inquiry, parser fixtures per portal; then routing: round robin, on-duty broker, escalation, shared pool, broker status (Свободен / На оглед / Зает) and "Екипът днес" on Табло. Was `lead-intake` + `routing` | `property-deals` | Planned (~19 d) |
 | `action-plans` | Reusable task sequences, paused when the client replies or the stage changes; message templates | `work-views` | Planned (~10 d) |
@@ -197,8 +197,14 @@ founder look before Phase 2 are not ticked in its checklist; Phases 3–4 and 5�
 `property-deals` is Done (2026-12-01, `spec/property-deals.md`, plan in
 `docs/archive/property-deals-plan.md`, scale check there); its migrations are `20261130000001`
 to `20261201000003`. Each phase was reviewed and the founder checked the UI; the `/review` of the
-whole branch was not run (founder's call). It is merged to `main` (PR #21). `app-polish` is next (`spec/app-polish.md`, approved
-2026-12-07), built on `feat/app-polish`.
+whole branch was not run (founder's call). It is merged to `main` (PR #21). `app-polish` is Done (`spec/app-polish.md`, plan in
+`docs/archive/app-polish-plan.md`), merged to `main` (PR #22, 2026-12-08); its migrations run
+through `20261208000009` and are not in prod yet (`/ship` deferred). `manager-insight` is Done (`spec/manager-insight.md`, plan and scale check in
+`docs/archive/manager-insight-plan.md`), on `feat/manager-insight` with a PR to `main`; its migrations
+are `20261211000001` to `20261211000008` and are not in prod yet. The `/review` of the whole branch
+was run and its fixes committed; the founder closed it on 2026-12-10 without a separate look at
+Табло, and the seller report's A4 print preview was not checked (no print dialog in the agent's
+browser).
 
 ## 6. Pilot evidence
 

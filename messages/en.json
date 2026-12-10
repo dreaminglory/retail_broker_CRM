@@ -29,6 +29,14 @@
       "stage_invalid": "This stage is not in your agency's pipeline.",
       "stage_terminal": "Close deals one at a time to put them in a final stage."
     },
+    "board": {
+      "not_owner": "Only the deal's owner, a manager or an owner can move or close it.",
+      "closed": "This deal is already closed. Reopen it first.",
+      "stage_agency": "This stage is not in your agency's pipeline.",
+      "close_mismatch": "This final stage needs a different outcome.",
+      "reason_required": "Enter a reason for losing this deal.",
+      "no_terminal_stage": "Your pipeline has no final stage for this outcome. Add one in Settings, Stages."
+    },
     "members": {
       "already_member": "This person is already a member of your agency.",
       "deactivate_self": "You can't deactivate your own account.",
@@ -687,6 +695,11 @@
     "digestOn": "Daily digest turned on",
     "digestOff": "Daily digest turned off",
     "digestError": "Failed to update the daily digest",
+    "weeklyReport": "Weekly report",
+    "weeklyReportHelp": "Every Monday at 8:00: last week at the agency",
+    "weeklyReportOn": "Weekly report turned on",
+    "weeklyReportOff": "Weekly report turned off",
+    "weeklyReportError": "Failed to update the weekly report",
     "notifications": {
       "title": "Notifications",
       "help": "A bell notification when a colleague gives you work. Nothing when you assign it to yourself.",
@@ -833,6 +846,9 @@
     }
   },
   "Today": {
+    "brokerFilter": "Broker: {name}",
+    "brokerUnknown": "unknown",
+    "clearBroker": "Show everyone",
     "title": "Today",
     "hasWorkSubtitle": "You have {count} item(s) that need attention",
     "allCaughtUpSubtitle": "All caught up — no pending work right now!",
@@ -1449,6 +1465,36 @@
     "closingBtn": "Closing...",
     "submitBtn": "Close Opportunity"
   },
+  "Board": {
+    "view": {
+      "label": "View",
+      "list": "List",
+      "board": "Board"
+    },
+    "boardLabel": "Deal board",
+    "count": "{count, plural, one {# active deal} other {# active deals}}",
+    "columnCount": "{count, plural, one {# deal} other {# deals}}",
+    "sumLabel": "Total value",
+    "withoutValue": "{count} without a value",
+    "empty": "No deals",
+    "showMore": "Show more ({count})",
+    "closedHeading": "Closed in the last 30 days",
+    "closedEmpty": "None closed",
+    "closedOn": "Closed {date}",
+    "dropToClose": "Drop to close",
+    "noNextAction": "No next action",
+    "overdueDays": "{days, plural, =0 {overdue today} one {overdue # day} other {overdue # days}}",
+    "todayAt": "today {time}",
+    "later": "{date}",
+    "noContact": "No contact",
+    "noValue": "No value",
+    "owner": "Owner {name}",
+    "unassigned": "Unassigned",
+    "dragHandle": "Drag {title} to another stage",
+    "moveTo": "Move to…",
+    "moveToLabel": "Move {title} to another stage",
+    "moveFailed": "The deal could not be moved."
+  },
   "OpportunityForm": {
     "titleLabel": "Title",
     "titlePlaceholder": "e.g. Buyer looking for 2-bed in Lozenets",
@@ -1804,7 +1850,121 @@
       "contactsTitle": "Contacts",
       "contactsDesc": "People and organizations"
     },
-    "yourAgency": "Your agency"
+    "yourAgency": "Your agency",
+    "report": {
+      "titleAgency": "Agency figures",
+      "titleMine": "My figures",
+      "period": {
+        "label": "Period",
+        "week": "Week",
+        "month": "Month",
+        "quarter": "Quarter",
+        "year": "Year"
+      },
+      "broker": {
+        "label": "Broker",
+        "all": "All brokers"
+      },
+      "subtitle": {
+        "week": "{from} – {to}",
+        "month": "{month} {year}",
+        "quarter": "Q{quarter} {year}",
+        "to": "to {date}",
+        "against": "vs {label}"
+      },
+      "compare": {
+        "week": "last week",
+        "quarter": "last quarter",
+        "year": "last year"
+      },
+      "tiles": {
+        "won": "Won deals",
+        "wonValue": "Value of won deals",
+        "newInquiries": "New inquiries",
+        "viewings": "Viewings",
+        "speed": "Speed to first contact"
+      },
+      "withoutValue": "{count} without a value",
+      "uncontacted": "{count} not contacted",
+      "noData": "—",
+      "delta": {
+        "change": "{value} vs {label}",
+        "flat": "no change vs {label}",
+        "none": "— vs {label}",
+        "up": "Up: ",
+        "down": "Down: "
+      },
+      "duration": {
+        "seconds": "{count} sec",
+        "minutes": "{count} min",
+        "hours": "{hours} h",
+        "hoursMinutes": "{hours} h {minutes} min",
+        "days": "{days} d",
+        "daysHours": "{days} d {hours} h"
+      },
+      "wonByMonth": {
+        "title": "Won by month",
+        "summary": "{month} {year} · {value} · {count, plural, one {# deal} other {# deals}}",
+        "item": "{count, plural, one {# deal} other {# deals}}, {value}",
+        "empty": "No deals won in the last 12 months."
+      },
+      "funnel": {
+        "title": "Deal funnel",
+        "cohort": "new deals in the period",
+        "steps": {
+          "created": "New deals",
+          "viewing": "Viewings",
+          "offer": "Offers",
+          "deposit": "Deposit",
+          "won": "Won"
+        },
+        "overall": "From new deal to won",
+        "note": "Deals from recent periods are still moving down the funnel."
+      },
+      "sources": {
+        "title": "Inquiry sources",
+        "none": "No source",
+        "deals": "→ {count, plural, one {# deal} other {# deals}}",
+        "empty": "No new inquiries in this period."
+      },
+      "months": {
+        "1": "Jan",
+        "2": "Feb",
+        "3": "Mar",
+        "4": "Apr",
+        "5": "May",
+        "6": "Jun",
+        "7": "Jul",
+        "8": "Aug",
+        "9": "Sep",
+        "10": "Oct",
+        "11": "Nov",
+        "12": "Dec"
+      },
+      "shortDate": "{day} {month}",
+      "health": {
+        "title": "Portfolio health",
+        "onMarket": {
+          "title": "Over 60 days on the market",
+          "hint": "active listings, listed 60 or more days ago",
+          "open": "{count, plural, one {# property} other {# properties}} over 60 days on the market"
+        },
+        "unowned": {
+          "title": "No responsible broker",
+          "hint": "properties · contacts",
+          "properties": "{count, plural, one {# property} other {# properties}} with no responsible broker",
+          "contacts": "{count, plural, one {# contact} other {# contacts}} with no responsible broker"
+        }
+      },
+      "workload": {
+        "title": "Workload today",
+        "members": "{count, plural, one {# member} other {# members}}",
+        "empty": "No active members.",
+        "dueToday": "due today",
+        "overdue": "overdue",
+        "noNextAction": "no next step"
+      }
+    }
   },
   "ExceptionsPage": {
     "title": "Exceptions Dashboard",
@@ -1970,6 +2130,15 @@
       "none": "None"
     }
   },
+  "ExceptionsTrend": {
+    "title": "Last 12 weeks",
+    "legendOpen": "Open",
+    "legendCritical": "Of which critical",
+    "fillsFrom": "The chart fills in from {date}",
+    "noData": "no data",
+    "item": "average {average} open, {critical} of them critical, over {days, plural, one {# day} other {# days}}",
+    "note": "Average open items per day, by week (Mon–Sun)."
+  },
   "ListPager": {
     "label": "Pagination",
     "range": "{from}–{to} of {total}",
@@ -2054,6 +2223,34 @@
   },
   "notifications": {
     "unknownCaller": "Unknown caller",
+    "weekly": {
+      "subject": "Weekly report · {range}",
+      "greeting": "Good morning, {name}!",
+      "intro": "Last week, {range}, compared with the week before.",
+      "figuresTitle": "Last week",
+      "won": "Won deals",
+      "wonValue": "Value of won deals",
+      "withoutValue": "{count, plural, one {# without a value} other {# without a value}}",
+      "newInquiries": "New inquiries",
+      "viewings": "Viewings",
+      "speed": "Speed to first contact",
+      "noData": "—",
+      "deltaNone": "no comparison",
+      "deltaPercent": "{value}% vs the week before",
+      "deltaDifference": "{value} vs the week before",
+      "exceptionsTitle": "Open exceptions now: {count}",
+      "exceptionsNone": "Nothing is open on Exceptions.",
+      "exceptionRule": "{rule}: {count}",
+      "teamTitle": "The team last week",
+      "member": "Member",
+      "memberWon": "Won",
+      "memberViewings": "Viewings",
+      "memberOverdue": "Overdue now",
+      "memberLine": "{name}: won {won}, viewings {viewings}, overdue now {overdue}",
+      "noName": "No name",
+      "open": "Open the Dashboard",
+      "footer": "You get this report every Monday. You can turn it off in Settings → Profile."
+    },
     "digest": {
       "subject": "{count, plural, one {# thing needs your attention today} other {# things need your attention today}}",
       "greeting": "Good morning, {name}!",
@@ -2342,7 +2539,10 @@
     "priceTo": "Price to, €",
     "applyPrice": "Apply",
     "clear": "Clear filters",
-    "listingFilterNote": "Only properties with a listing that matches are shown."
+    "listingFilterNote": "Only properties with a listing that matches are shown.",
+    "noBroker": "No responsible broker",
+    "market": "Over {days} days on the market",
+    "clearMarket": "Show all"
   },
   "PropertyActions": {
     "edit": "Edit",
@@ -2722,48 +2922,20 @@
     "banner": "Not live yet — showing sample data"
   },
   "Reports": {
-    "title": "Broker leaderboard",
-    "subtitle": "November 2026 · 5 brokers · sample figures",
-    "periods": {
-      "label": "Period",
-      "month": "November",
-      "quarter": "Q4",
-      "year": "2026"
-    },
-    "export": "Export PDF",
-    "metrics": {
-      "label": "Metric",
-      "commissions": "Commissions",
-      "deals": "Deals",
-      "newClients": "New clients",
-      "calls": "Calls",
-      "viewings": "Viewings",
-      "response": "Response time",
-      "conversion": "Conversion"
-    },
-    "podiumTitle": "Top 3 · Commissions",
-    "podiumNote": "sum of commissions from deals with a signed notarial deed",
-    "goalTitle": "Agency goal",
-    "goalLine": "of the monthly commission target",
-    "tableTitle": "All metrics",
+    "title": "Team figures",
+    "tableTitle": "All figures",
     "tableNote": "Click a column to sort by it",
+    "total": "Agency total",
+    "previous": "Before: {label}",
     "columns": {
-      "rank": "#",
       "broker": "Broker",
-      "commissions": "Commissions",
-      "deals": "Deals",
-      "clients": "Clients",
+      "won": "Won",
+      "value": "Value",
+      "newDeals": "New deals",
       "calls": "Calls",
       "viewings": "Viewings",
-      "response": "Response",
-      "conversion": "Conversion"
-    },
-    "brokers": {
-      "b1": "Maria S.",
-      "b2": "Elitsa G.",
-      "b3": "Dimitar A.",
-      "b4": "Nevena D.",
-      "b5": "Kaloyan P."
+      "speed": "Response",
+      "winRate": "Win rate"
     }
   },
   "SettingsRules": {
@@ -2859,74 +3031,6 @@
       },
       "olx": {
         "name": "OLX.bg"
-      }
-    }
-  },
-  "DashboardSoon": {
-    "title": "Agency numbers",
-    "commissions": {
-      "title": "Commissions by month",
-      "note": "last 12 months · sample figures"
-    },
-    "funnel": {
-      "title": "Deal funnel",
-      "steps": {
-        "inquiries": "Inquiries",
-        "viewings": "Viewings",
-        "offers": "Offers",
-        "deposit": "Deposit",
-        "deals": "Deals"
-      },
-      "conversion": "From inquiry to deal"
-    },
-    "sources": {
-      "title": "Inquiry sources",
-      "items": {
-        "imot": "Imot.bg",
-        "homes": "Homes.bg",
-        "site": "Website",
-        "referrals": "Referrals",
-        "facebook": "Facebook",
-        "phone": "Phone"
-      }
-    },
-    "health": {
-      "title": "Portfolio health",
-      "items": {
-        "stale": {
-          "title": "Stale listings",
-          "note": "price or photos not synced"
-        },
-        "noPhotos": {
-          "title": "Without photos",
-          "note": "cannot be published"
-        },
-        "slow": {
-          "title": "Over 60 days on the market",
-          "note": "time to talk about the price"
-        },
-        "noOwner": {
-          "title": "Without an owner",
-          "note": "3 properties · 14 contacts"
-        }
-      }
-    },
-    "team": {
-      "title": "Team today",
-      "free": "{count} free",
-      "tasks": "{count, plural, one {# task} other {# tasks}}",
-      "until": "until {time}",
-      "status": {
-        "free": "Free",
-        "viewing": "On a viewing",
-        "busy": "Busy"
-      },
-      "members": {
-        "b1": "Maria S.",
-        "b2": "Elitsa G.",
-        "b3": "Dimitar A.",
-        "b4": "Nevena D.",
-        "b5": "Kaloyan P."
       }
     }
   },
@@ -3206,5 +3310,42 @@
     "system": "System",
     "switch": "Theme: {current}. Switch to: {next}",
     "error": "Couldn't change the theme"
+  },
+  "SellerReport": {
+    "button": "Seller report",
+    "title": "Seller report",
+    "metaTitle": "Seller report {code} | BrokerCRM",
+    "backToProperty": "Back to property",
+    "period": "Period: {from} – {to}",
+    "generatedOn": "Prepared on {date}",
+    "responsibleBroker": "Responsible broker",
+    "noBroker": "No broker assigned",
+    "email": "Email",
+    "summary": "Summary",
+    "daysOnMarket": "Days on market",
+    "daysOnMarketValue": "{count, plural, one {# day} other {# days}}",
+    "notListed": "No active listing",
+    "since": "since {date}",
+    "matchingBuyers": "Buyers with a matching search now",
+    "viewings": "Viewings",
+    "viewingsDone": "Viewings held",
+    "interestHeading": "Interest after the viewing",
+    "noViewings": "No viewings held in this period.",
+    "priceChanges": "Price changes",
+    "noPriceChanges": "No price changes in this period.",
+    "priceChange": "{from} → {to}",
+    "offers": "Offers received",
+    "noOffers": "No offers in this period.",
+    "offerDate": "Date",
+    "offerAmount": "Amount",
+    "offerStatus": "Status",
+    "feedback": "Viewing feedback",
+    "noFeedback": "No feedback recorded in this period.",
+    "formFrom": "From",
+    "formTo": "To",
+    "showFeedback": "Show feedback",
+    "apply": "Show",
+    "print": "Print",
+    "privacy": "This report contains no buyer personal data."
   }
 }

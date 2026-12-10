@@ -1,8 +1,8 @@
 # BrokerCRM Domain Model
 
 The single reference for entities, relationships, lifecycles, invariants and vocabulary.
-Built from `supabase/migrations/` and `src/domain/` as of the 112th migration
-(`20261208000009_notification_pref_and_purge_index.sql`). It describes what is **built**;
+Built from `supabase/migrations/` and `src/domain/` as of the 120th migration
+(`20261211000008_report_private_scope.sql`). It describes what is **built**;
 planned modules add their area when their migrations land (`SPEC.md` §3).
 
 **Keep it current:** any migration that adds or changes a table, a status value, a
@@ -66,6 +66,7 @@ flowchart LR
   subgraph X[Exception rules]
     exception_rules
     exception_snoozes
+    exception_snapshots
   end
   opportunities -->|snoozed on Exceptions| exception_snoozes
 
@@ -130,6 +131,7 @@ erDiagram
     text display_name
     text locale "bg | en"
     boolean digest_enabled "default true; daily digest on/off"
+    boolean weekly_report_enabled "default true; Monday owner report on/off (AD-087)"
     jsonb notification_prefs "default {}; kind -> false turns a bell kind off"
   }
 ```
@@ -426,7 +428,7 @@ erDiagram
   notification_deliveries {
     uuid agency_id FK
     uuid user_id FK "recipient"
-    text kind "daily_digest | inquiry_assigned"
+    text kind "daily_digest | inquiry_assigned | weekly_report"
     text period_key "UK with user_id and kind (AD-051)"
     uuid entity_id "inquiry, when the email is about one"
     text status "pending | sent | failed | skipped"
@@ -782,6 +784,14 @@ erDiagram
     timestamptz ended_at "Върни сега or replaced; set once"
     uuid ended_by
   }
+  agencies ||--o{ exception_snapshots : "daily (CASCADE)"
+  exception_snapshots {
+    date day "agency-local; unique with agency, rule, broker"
+    text rule "a rule key"
+    uuid broker_id "responsible member; NULL = no owner; user deleted, CASCADE"
+    int open_count ">= 0"
+    int critical_count "0..open_count"
+  }
 ```
 
 - **A missing row is the rule's default**, defined once in `src/domain/exceptions/rules.ts`
@@ -804,7 +814,16 @@ erDiagram
   ignores a snooze while its section is critical. Owners and managers read and write
   (`SECURITY INVOKER` RPCs over RLS, column grants and triggers that hold for direct writes too);
   no DELETE, rows go with the deal. **Read by Exceptions only**: Today, the deal list, Smart Lists
-  and the digest never read it (`snooze-boundary.test.ts`).
+  and the digest never read it (`snooze-boundary.test.ts`). The weekly report and the snapshot
+  get Exceptions' counts through `src/domain/exceptions/state.ts`, inside this domain.
+- **Snapshots** (`exception_snapshots`, AD-086, `manager-insight`): the cron route, at each
+  agency's 08:xx every day, records the open items per enabled rule and responsible member, dated
+  that agency day (`snapshotRows`: the sections' counts, an overdue-tasks row counting its
+  tasks, snoozed deals left out unless the rule is critical; `critical_count` = `open_count` on a
+  critical rule). Every enabled rule gets a no-owner row, zero when empty, so a quiet day is still
+  a day. `record_exception_snapshot` (service role only) replaces the day's rows and deletes
+  rows older than 400 days in one transaction. Owners and managers read their agency's rows;
+  brokers none; no member writes (no INSERT/UPDATE/DELETE grant). No backfill.
 
 ### 2.12 Property deals
 
@@ -1330,6 +1349,8 @@ URL: `?mine=1` keeps my rows (no unassigned inquiries) and narrows everything, t
 `?broker=<id>|none` narrows the sections, tiles and chips (an id not in the panel shows all);
 `?kind=` narrows the sections only.
 
+**Trend** ("Последни 12 седмици", `buildTrend`, AD-086): per Mon–Sun agency week (the 12 ending with the current one), the average of the day totals of `open_count` (critical part: `critical_count`) over that week's snapshot days, so a day with nothing open counts as 0 and a week with no snapshot day has no bar; it follows `?mine=1` and `?broker=` by member rows only, always dividing by every snapshot day. Fewer than 7 distinct snapshot days shows "Графиката се попълва от {first day + 7}" instead of bars.
+
 | Section (rule) | Definition |
 |---|---|
 | Unassigned inquiries (`unassigned_inquiry`) | `status = 'new'`, `assigned_to` null and `received_at` older than the threshold (default 15 min; 0 = every one) |
@@ -1359,6 +1380,58 @@ it, but a `new` inquiry still appears in the next digest. On conversion the oppo
 gets it, linking to the opportunity, when they differ from the inquiry's assignee and the person
 acting. An inquiry import sends each assignee other than the importer one summary with their
 count of `new` inquiries, the same count as the import preview, once the last batch is in.
+
+**Reports** (manager-insight, AD-083, AD-085): computed when the page loads by `SECURITY INVOKER
+STABLE` SQL functions, one per block, taking agency-local dates (`p_from`, `p_to`, both
+included) that each converts once with the agency's timezone. Every function filters by
+`current_agency_id()` and applies `report_scope(p_broker)`: a broker always gets their own
+figures, whatever id they pass; for owners and managers `NULL` means the whole agency. A figure
+belongs to the record's current `assigned_to`.
+
+| Function | Definition |
+|---|---|
+| `deal_value(opportunities)` | the deal's latest `accepted` offer `amount`, else `expected_value`, else `NULL` (AD-085) |
+| `report_kpis` | won deals (`status = 'won'`, `closed_at` in the span), their value and how many have none; new inquiries (`received_at` in the span); done viewings (`completed_at` in the span); the median of `contacted_at − received_at` in seconds over contacted ones; uncontacted ones that aren't `dismissed` |
+| `report_won_by_month` | 12 months (1–36) ending with the month of `p_today` (the agency's today by default): won count, value, count without value |
+| `report_funnel` | deals created in the span, then how many have reached each step **or a later one**: done viewing → any offer → paid deposit → won. Counts never rise |
+| `report_sources` | the span's new inquiries by `source_id` (`NULL` = no source), most first, and how many have an `opportunity_id`; the rows sum to `report_kpis.new_inquiries` |
+| `report_portfolio_health` | one row: active properties with an `active` listing listed 60+ agency days ago (once each); active properties with no active member as owner; and `contact_list_counts().no_responsible` (AD-080). A broker gets their own properties' 60+ count and `NULL` for both "Без отговорник" |
+| _list links_ | Табло's health counts open lists that show the same set (AC-7): `/properties?market=60` (listings `active` and listed before the start of agency day today−59; widens the Активни tab to every `properties.status = 'active'`), `/properties?broker=none` (no owner, or one who is not an active member), `/contacts?broker=none`; a broker's 60+ link adds `&broker=<id>`. Workload rows open `/today?scope=agency&broker=<id>` (owner/manager only; a malformed id is everyone) |
+| `report_workload_today` | per active member, as Today counts them: pending tasks overdue (`due_at < now`) and due today (before the agency's next midnight), and `active` deals with no `next_action_at` (O4). A broker gets their own row |
+| `report_broker_table` | one row per **active** member (won, value, without value, lost, new deals, completed `call` tasks, done viewings, median speed, win rate = won ÷ (won + lost), `NULL` when none closed) plus a total row (`is_total`, `member_id` NULL) over the same records: its counts equal the member sum (AC-9), its median and win rate are over the records. Work on a deactivated member or on no one is in no row (Табло's agency figures include it). A broker gets the total and their own row only |
+
+`report_kpis`, `report_broker_table` and `report_workload_today` are thin wrappers over
+`private.report_kpis_for`, `private.report_broker_table_for` and `private.report_workload_for`,
+which take the agency explicitly; the wrappers pass `current_agency_id()` and `report_scope()`.
+`weekly_report_data(p_agency, …)` reads the same bodies for the weekly owner report (AD-087):
+two weeks' `report_kpis` figures and each active member's won, viewings and overdue tasks now. It
+is granted to `service_role` only, as the cron has no user, and stays inside the agency it is given.
+Each body reads its context (agency, scope, the timezone's day bounds) in `WITH ctx AS MATERIALIZED`,
+so `report_scope()` and `mandate_agency_timezone()` run once a call, not once a row (AC-14;
+`126-report-ctx-materialized.sql`). The `private.*_for` bodies apply the broker scope themselves
+(`report_scope()`, and the broker table keeps a broker's own row and the total), so a direct call
+never widens it; the service role has no user and keeps the whole agency
+(`127-report-private-scope.sql`).
+
+Inquiry figures place an inquiry by `received_at`, not `created_at`, and leave out imported ones
+(`import_job_id IS NULL`), as the inquiry desk does (AD-069). The spec's "created_at" was changed
+for this: an import or a backdated entry has an insert time that isn't when the inquiry came in.
+
+**Seller report** (`/properties/[id]/report?from=&to=&feedback=1`, manager-insight, FR-PRP-16): a
+print-first page per property for its owner, built by `SellerReportService`
+(`src/domain/properties/seller-report.ts`) with the caller's client (RLS) and an explicit
+`agency_id` filter. Agency-local dates; the range defaults to the earliest open listing's start (or
+30 days ago) to today, `from` never passes `to`. Every figure is a read of existing data, nothing
+is stored or audited:
+
+| Block | Definition |
+|---|---|
+| Days on market | whole agency-local days from the earliest open (`active`/`reserved`) listing's `listed_at` to today; none without an open listing |
+| Price changes | `audit_log` rows `entity_type = 'listing'`, `field_name = 'price'`, `metadata.property_id` = the property, `performed_at` in the range, with both prices |
+| Buyers matching now | `match_counts` for the property (0 when it returns none), as the property list shows it; not range-bound |
+| Viewings | `done` viewings with `scheduled_at` in the range, counted by interest (high, medium, low; a migrated viewing with no interest counts as none). Feedback text is listed only with `feedback=1` |
+| Offers | offers with `created_at` in the range: date, amount, status |
+| Broker | the property's `assigned_to`: name and email. Members have no phone stored, so none is shown |
 
 ---
 
@@ -1397,6 +1470,7 @@ The "Enforced by" column tells you which layer to change and test.
 | O4 | `active` with no `next_action_at` ⇒ at risk | derived view (section 4) |
 | O5 | A deal, inquiry or property reassigned from an owner deactivated in its agency takes that owner's pending tasks on it (`opportunity_id`, `inquiry_id`, `property_id`) to the new owner; an active owner's tasks stay; unassigning moves nothing (AD-068) | trigger `trg_tasks_follow_deactivated_owner` on all three tables + `108-member-handover.sql` sections 4–5 |
 | O6 | A bulk change on the deal list is owner/manager only, 1–200 deals all of the caller's agency or nothing changes, exactly one of a new active owner, an open (non-terminal) stage of the agency or one pending task per deal to its owner (the caller when the deal has no active owner: none, or deactivated); closed deals (`status <> active`) are skipped and counted, deals already so are counted as unchanged; a terminal stage is refused (`errors.bulk.stage_terminal`); the new owner is checked under their member lock, so a concurrent `deactivate_member` can't leave deals on a leaver; each deal gets its own history row; no email (AD-068, FR-OPP-17) | RPC `bulk_update_opportunities` (SECURITY INVOKER) + `requireRole(ctx, CONFIG_ROLES)` and Zod `bulkUpdateSchema` in the action + agency check in `OpportunityService.bulkUpdate` + `109-bulk-update-opportunities.sql` |
+| O7 | `move_opportunity_stage` moves an `active` deal: to an open stage it changes the stage only; to a terminal stage it needs a close whose outcome is that stage's `terminal_type` (`lost` with a reason, trimmed) and sets stage, `status`, `closed_at` and `lost_reason` in one statement under a row lock. Only the deal's owner or an owner/manager may move or close it (founder, 2026-12-10: the board and the deal page's close; the stage select stays open to any member). A product rule, not a security boundary: RLS lets any member update the agency's deals (AD-084) | RPC `move_opportunity_stage` (SECURITY INVOKER; `errors.board.*`, `errors.not_found`) + `121-move-opportunity-stage.sql` |
 | S1 | `terminal_type` set iff `is_terminal` | `CHECK terminal_type_consistency` |
 | S2 | At least one won and one lost stage per agency | `StageService` |
 | K1 | Completing a task requires an outcome | Zod `completeWithNext` in `taskSchemas()` |
@@ -1444,6 +1518,7 @@ The "Enforced by" column tells you which layer to change and test.
 | S3 | A member holds at most 50 smart lists, at most 5 of them opportunity lists with `has_new_matches` | triggers `smart_lists_limit` (`smartLists.errors.limit`) and `smart_lists_match_limit` (`smartLists.errors.matchListLimit`) + `090-smart-lists.sql`, `095-smart-list-review-fixes.sql` |
 | X1 | Exception rules: one row per agency and rule key, read by members, written by owners and managers in their own name, never deleted; thresholds within each rule's range, `owner_deactivated` always enabled; a missing row is the default from `rules.ts`, and an out-of-range or unknown value read back falls back to it (AD-070) | PK, `CHECK`s and RLS on `exception_rules` + `110-work-views.sql` §1; `resolveRules` + `rules.test.ts`, `rules.integration.test.ts` |
 | X2 | A snooze is on a deal item only (`deal_no_next_action` / `deal_stale`), never on a rule saved as critical, runs from after now to day +31 (at most 31 days and 1 hour, for the October clock change), holds a reason of at most 200 characters, is one open per deal, ends once (by the caller, at now), and is written and read by owners and managers of the deal's agency only; it touches Exceptions only (AD-071) | composite FK, `CHECK`s, `uq_exception_snoozes_open`, triggers `exception_snoozes_insert` / `exception_snoozes_end`, RLS and column grants on `exception_snoozes` + `110-work-views.sql` §2; `snoozeSchema` / `snoozeDateError`; `snooze-boundary.test.ts` |
+| X3 | One snapshot row per agency, day, rule and member (no owner included); only the service role writes, through `record_exception_snapshot`, which replaces the day; owners and managers read their agency's rows, brokers none; rows older than 400 days are deleted by the next run (AD-086) | `uq_exception_snapshots_key` (`COALESCE(broker_id, …)`), RLS `manager_select` and grants on `exception_snapshots` + `125-exception-snapshots.sql`; `snapshotRows` + `snapshots.test.ts` |
 | V1 | A viewing has exactly one task, a pending `viewing` task on the same deal and property when it is created; deleting the task deletes the viewing; the task's deal, property, type and due date can't change or be cleared, and a finished viewing task can't reopen (AD-073) | `uq_viewings_task`, composite FK `fk_viewings_task` (`CASCADE`), triggers `trg_guard_viewing_write` (insert) and `trg_sync_viewing_from_task` (`errors.viewing.task_locked`) + `111-viewings.sql` |
 | V2 | A viewing's time and broker are always its task's: moving or reassigning the task moves the viewing, a direct change that differs is refused, and a cancelled task cancels its scheduled viewing | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.move_through_task`) + `111-viewings.sql` |
 | V3 | A scheduled viewing's task is never completed plainly (`errors.viewing.complete_through_viewing`): `complete_viewing` sets the viewing, then the task, and every completion entry in the UI opens the viewing dialog for a viewing task with a deal and a property. A direct write can't change a viewing's outcome either: only the viewing RPCs and the task sync do. A done, no-show or cancelled viewing is read-only; `done` needs an interest | triggers `trg_sync_viewing_from_task`, `trg_guard_viewing_write` (`errors.viewing.closed`; an outcome change without `app.viewing_outcome` → `errors.viewing.complete_through_viewing`), RPCs `complete_viewing` / `cancel_viewing` + `111-viewings.sql`; `TaskCompleteDialog` → `isViewingTask` (on the embedded `Task.viewing`) + `viewing-task.test.ts` |
@@ -1464,6 +1539,11 @@ The "Enforced by" column tells you which layer to change and test.
 | F5 | Any member reads the agency's offers and writes them through the RPCs; only owners and managers delete them, and a deleted offer takes its counters | RLS on `offers`, FK `fk_offers_parent` (`CASCADE`) + `112-offers.sql` |
 | T10 | Only the owner changes the agency's name, timezone and logo, and nothing else on the row; the logo path is in their own agency's folder; only the owner writes that folder (AD-078) | `update_agency_profile` (role, name, `pg_timezone_names`, path checks), no `UPDATE` policy on `agencies`, `CHECK agencies_logo_path_format`, Storage policies `agency_logos_owner_*` + `117-agency-profile.sql`, `040-role-policies.sql` |
 | R1 | A member's recent views are theirs alone, in their active agency; they point only at a record of that agency; at most 20 are kept (AD-077) | RLS on `recent_views` (own rows, no `INSERT`/`UPDATE` grant) + `record_view` (agency check, trim) + `116-recent-views.sql` |
+| RP1 | A broker's report figures are only their own, whichever broker id they pass; no member sees another agency's figures; `anon` can't call a report function (AD-083) | `report_scope()` in every `report_*` function, `current_agency_id()` filters + RLS, grants + `120-reports-core.sql` |
+| RP2 | A won deal's value is its latest accepted offer, else its expected value, else none (AD-085) | `deal_value()` + `120-reports-core.sql` |
+| RP3 | Отчети's total row covers active members' records only, so its counts equal the sum of the member rows; a broker calling `report_broker_table` gets the total and their own row (AD-083) | `report_broker_table` + `122-report-broker-table.sql` |
+| RP4 | The weekly report goes only to active owners and managers with `weekly_report_enabled`, once per user and reported week (`notification_deliveries` kind `weekly_report`, `period_key` = that week's Monday), on the agency's Monday 08:xx (AD-087) | `NotificationRepository.getWeeklyReportRecipients` + unique `(user_id, kind, period_key)` + `service.integration.test.ts` |
+| RP5 | The seller report never shows a buyer's name, phone or email (nor attendees, deal titles or ids): the queries select columns only, and the pure mapper `mapReportRows` copies just dates, amounts, statuses, interest and, when ticked, feedback text, so a field a query adds later cannot reach the page. Feedback text is the broker's own words and is shown without who said it | `mapReportRows` + `seller-report.test.ts` (feeds rows full of names, phones and emails and asserts none survive) and `seller-report.integration.test.ts` (no seeded contact name or method on the seeded property's report) |
 | M1 | Import file ≤ 5 MB, UTF-8 or Windows-1251 | `CHECK` on `import_jobs` |
 | M2 | Import revert: owner/manager, `completed` job, within 7 days, and never deletes a record someone has worked on (a property party counts as work, L18; for a property job, a party only on properties this revert deletes doesn't) | RPC `import_revert` + `063-import-revert.sql`, `074-property-review-fixes.sql`, `102-property-import-revert.sql` |
 | M3 | An import row's assignee resolves by email, or by a name only one active member has. Anything else makes the row invalid rather than guessing | `resolveAssignee` + `value-resolvers.test.ts` |
@@ -1483,6 +1563,10 @@ module that fixes it is named where there is one. Remove a row when the fix land
    terminal stage, and moving it to a terminal stage (including via `completeWithNext`)
    does not change `status`. An opportunity can sit in stage "Won" with status `active`.
    A bulk move (`bulk_update_opportunities`) refuses terminal stages, so it can't add to this (O6).
+   `move_opportunity_stage` (O7) sets stage and status together; the board uses it, and the deal
+   page's close uses it too (built in manager-insight Task 7: a close lands in the first terminal
+   stage of its outcome). The stage select and
+   `completeWithNext` still move a deal into a terminal stage without closing it.
 2. *Fixed in `data-history`:* inquiries are audited (`trg_audit_inquiry_changes`, AD-067). The
    number is kept so the later gaps, cited from code, keep theirs.
 3. **Opportunity status transitions are unchecked.** `close()` and `reactivate()` don't check

@@ -17,7 +17,9 @@ SELECT tables_are(
           -- property deals (AD-073)
           'viewings', 'viewing_attendees', 'offers', 'mandates',
           -- app-polish (AD-077)
-          'recent_views', 'notifications'],
+          'recent_views', 'notifications',
+          -- manager-insight (AD-086)
+          'exception_snapshots'],
     'All expected tables should exist'
 );
 

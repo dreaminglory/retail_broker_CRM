@@ -1082,3 +1082,206 @@ BEGIN
     ORDER BY p.code, p.id LIMIT 1;
   END LOOP;
 END $$;
+
+-- ==============================================================================
+-- manager-insight (Task 3, AD-083, AD-085). Per agency, titles and caller names start with
+-- "MI " so other suites can tell them apart. Dates are relative to the agency month:
+--   * this month: a won deal with an accepted offer (and a paid deposit) above its expected
+--     value, one with only an expected value, one with neither ("без стойност"), a lost deal;
+--     a deal at each funnel step (done viewing, pending offer, paid deposit, nothing);
+--   * last month: a won deal with an accepted offer; the 10 months before: one won deal each,
+--     so "Спечелени по месеци" has twelve bars;
+--   * this month's inquiries from Imot.bg, OLX and Agency Website, contacted 10 min to 3 h
+--     after they came in, one not yet contacted, one converted.
+-- broker2 gets only closed (won) MI deals: their open work is counted by the data-history
+-- handover suites. The offers sit on an MI garage whose listing is closed, so no list or match changes.
+-- Accepted offers, done viewings and contacted inquiries are written directly, so the offer and
+-- viewing write guards and trg_inquiry_contacted_at are off for that part (as work-views does).
+-- ==============================================================================
+DO $$
+DECLARE
+  v_a RECORD;
+  v_tz TEXT := 'Europe/Sofia';
+  v_m0 TIMESTAMPTZ := (date_trunc('month', now() AT TIME ZONE 'Europe/Sofia')) AT TIME ZONE 'Europe/Sofia';
+  -- Halfway between the start of this month and now: always this month, always past.
+  v_now_m TIMESTAMPTZ := v_m0 + (now() - v_m0) / 2;
+  v_open UUID;
+  v_won UUID;
+  v_lost UUID;
+  v_portal UUID;
+  v_olx UUID;
+  v_website UUID;
+  v_property UUID;
+  v_listing UUID;
+  v_deal UUID;
+  v_task UUID;
+  n INT;
+BEGIN
+  FOR v_a IN
+    SELECT * FROM (VALUES
+      ('11111111-1111-1111-1111-111111111111'::uuid, '11111111-4444-4444-4444-444444444444'::uuid, '11111111-4444-4444-4444-444444444445'::uuid),
+      ('22222222-1111-1111-1111-111111111111'::uuid, '22222222-4444-4444-4444-444444444444'::uuid, '22222222-4444-4444-4444-444444444445'::uuid)
+    ) AS t(agency_id, broker_id, broker2_id)
+  LOOP
+    SELECT id INTO v_open FROM public.stages WHERE agency_id = v_a.agency_id AND name = 'Active' LIMIT 1;
+    SELECT id INTO v_won FROM public.stages WHERE agency_id = v_a.agency_id AND terminal_type = 'won' ORDER BY sort_order LIMIT 1;
+    SELECT id INTO v_lost FROM public.stages WHERE agency_id = v_a.agency_id AND terminal_type = 'lost' ORDER BY sort_order LIMIT 1;
+    SELECT id INTO v_portal FROM public.lead_sources WHERE agency_id = v_a.agency_id AND name = 'Imot.bg' LIMIT 1;
+    SELECT id INTO v_olx FROM public.lead_sources WHERE agency_id = v_a.agency_id AND name = 'OLX' LIMIT 1;
+    SELECT id INTO v_website FROM public.lead_sources WHERE agency_id = v_a.agency_id AND name = 'Agency Website' LIMIT 1;
+
+    -- The property and listing go through their triggers (code, audit) as usual.
+    INSERT INTO public.properties (agency_id, type, settlement_id, status, assigned_to)
+    VALUES (v_a.agency_id, 'garage', (SELECT id FROM public.settlements WHERE ekatte = '68134'), 'active', v_a.broker_id)
+    RETURNING id INTO v_property;
+    INSERT INTO public.listings (agency_id, property_id, offer_type, price, status)
+    VALUES (v_a.agency_id, v_property, 'sale', 20000, 'closed')
+    RETURNING id INTO v_listing;
+
+    ALTER TABLE public.offers DISABLE TRIGGER trg_guard_offer_write;
+    ALTER TABLE public.viewings DISABLE TRIGGER trg_guard_viewing_write;
+    ALTER TABLE public.inquiries DISABLE TRIGGER trg_inquiry_contacted_at;
+
+    -- This month: won with an accepted offer above the expected value, and a paid deposit.
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, expected_value, created_at, closed_at)
+    VALUES (v_a.agency_id, 'MI Won with offer', 'buyer', v_won, v_portal, v_a.broker_id, 'won', 180000, v_now_m - interval '25 days', v_now_m)
+    RETURNING id INTO v_deal;
+    INSERT INTO public.offers (agency_id, opportunity_id, property_id, listing_id, side, amount, status, decided_at, deposit_amount, deposit_paid_on)
+    VALUES (v_a.agency_id, v_deal, v_property, v_listing, 'client', 200000, 'accepted', v_now_m - interval '3 days', 10000, (v_now_m - interval '2 days')::date);
+
+    -- This month: won with only an expected value; won with neither.
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, expected_value, created_at, closed_at) VALUES
+      (v_a.agency_id, 'MI Won expected only', 'buyer', v_won, v_olx, v_a.broker2_id, 'won', 95000, v_now_m - interval '40 days', v_now_m),
+      (v_a.agency_id, 'MI Won no value', 'buyer', v_won, v_website, v_a.broker_id, 'won', NULL, v_now_m - interval '1 hour', v_now_m);
+
+    -- This month: lost.
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, lost_reason, created_at, closed_at)
+    VALUES (v_a.agency_id, 'MI Lost', 'buyer', v_lost, v_portal, v_a.broker_id, 'lost', 'price', v_now_m - interval '2 hours', v_now_m);
+
+    -- Funnel: created this month, one at each step.
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, expected_value, created_at)
+    VALUES (v_a.agency_id, 'MI Funnel viewing', 'buyer', v_open, v_portal, v_a.broker_id, 'active', 120000, v_now_m - interval '3 hours')
+    RETURNING id INTO v_deal;
+    INSERT INTO public.tasks (agency_id, opportunity_id, property_id, assigned_to, title, task_type, status, due_at, completed_at)
+    VALUES (v_a.agency_id, v_deal, v_property, v_a.broker_id, 'MI Viewing', 'viewing', 'completed', v_now_m - interval '1 hour', v_now_m - interval '1 hour')
+    RETURNING id INTO v_task;
+    INSERT INTO public.viewings (agency_id, opportunity_id, property_id, task_id, scheduled_at, assigned_to, status, interest, completed_at)
+    VALUES (v_a.agency_id, v_deal, v_property, v_task, v_now_m - interval '1 hour', v_a.broker_id, 'done', 'medium', v_now_m - interval '1 hour');
+
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, expected_value, created_at)
+    VALUES (v_a.agency_id, 'MI Funnel offer', 'buyer', v_open, v_olx, v_a.broker_id, 'active', 140000, v_now_m - interval '3 hours')
+    RETURNING id INTO v_deal;
+    INSERT INTO public.offers (agency_id, opportunity_id, property_id, listing_id, side, amount, status)
+    VALUES (v_a.agency_id, v_deal, v_property, v_listing, 'client', 130000, 'pending');
+
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, expected_value, created_at)
+    VALUES (v_a.agency_id, 'MI Funnel deposit', 'buyer', v_open, v_website, v_a.broker_id, 'active', 160000, v_now_m - interval '3 hours')
+    RETURNING id INTO v_deal;
+    INSERT INTO public.offers (agency_id, opportunity_id, property_id, listing_id, side, amount, status, decided_at, deposit_amount, deposit_paid_on)
+    VALUES (v_a.agency_id, v_deal, v_property, v_listing, 'client', 155000, 'accepted', v_now_m - interval '2 hours', 5000, (v_now_m - interval '1 hour')::date);
+
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, created_at)
+    VALUES (v_a.agency_id, 'MI Funnel new', 'buyer', v_open, v_portal, v_a.broker_id, 'active', v_now_m - interval '3 hours');
+
+    -- Last month: won with an accepted offer.
+    INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, expected_value, created_at, closed_at)
+    VALUES (v_a.agency_id, 'MI Won last month', 'buyer', v_won, v_olx, v_a.broker2_id, 'won', 140000, v_m0 - interval '50 days', v_m0 - interval '10 days')
+    RETURNING id INTO v_deal;
+    INSERT INTO public.offers (agency_id, opportunity_id, property_id, listing_id, side, amount, status, decided_at)
+    VALUES (v_a.agency_id, v_deal, v_property, v_listing, 'client', 150000, 'accepted', v_m0 - interval '12 days');
+
+    -- The ten months before: one won deal each.
+    FOR n IN 2..11 LOOP
+      INSERT INTO public.opportunities (agency_id, title, type, stage_id, source_id, assigned_to, status, expected_value, created_at, closed_at)
+      VALUES (v_a.agency_id, 'MI Won ' || n || ' months ago', 'buyer', v_won, v_portal,
+              CASE WHEN n % 2 = 0 THEN v_a.broker_id ELSE v_a.broker2_id END, 'won', 60000 + n * 15000,
+              (v_m0 - make_interval(months => n)) - interval '20 days',
+              (v_m0 - make_interval(months => n)) + interval '5 days');
+    END LOOP;
+
+    -- This month's inquiries.
+    INSERT INTO public.inquiries (agency_id, source_id, assigned_to, status, caller_name, caller_phone, subject, received_at, created_at, contacted_at, raw_payload)
+    SELECT v_a.agency_id, t.source, t.broker, t.status, t.caller, t.phone, 'MI ' || t.caller,
+           v_now_m - t.ago, v_now_m - t.ago,
+           CASE WHEN t.delay IS NOT NULL THEN v_now_m - t.ago + t.delay END,
+           '{"message": "MI"}'::jsonb
+    FROM (VALUES
+      ('MI Portal 10 min',  v_portal,  v_a.broker_id,  'contacted', '+359888930001', interval '6 hours', interval '10 minutes'),
+      ('MI Portal 45 min',  v_portal,  v_a.broker_id,  'contacted', '+359888930002', interval '5 hours', interval '45 minutes'),
+      ('MI Portal waiting', v_portal,  v_a.broker_id,  'new',       '+359888930003', interval '4 hours', NULL),
+      ('MI OLX 2 h',        v_olx,     v_a.broker_id,  'contacted', '+359888930004', interval '7 hours', interval '2 hours'),
+      ('MI Website 3 h',    v_website, v_a.broker_id,  'contacted', '+359888930005', interval '8 hours', interval '3 hours')
+    ) AS t(caller, source, broker, status, phone, ago, delay);
+
+    ALTER TABLE public.offers ENABLE TRIGGER trg_guard_offer_write;
+    ALTER TABLE public.viewings ENABLE TRIGGER trg_guard_viewing_write;
+    ALTER TABLE public.inquiries ENABLE TRIGGER trg_inquiry_contacted_at;
+  END LOOP;
+END $$;
+
+-- ==============================================================================
+-- manager-insight (Task 11). Per agency, for Табло's "Здраве на портфолиото": an MI garage on the
+-- market for 70 days (the broker's) and an MI garage with no owner. Garages, so no buyer's
+-- matches change.
+-- ==============================================================================
+DO $$
+DECLARE
+  v_a RECORD;
+  v_property UUID;
+BEGIN
+  FOR v_a IN
+    SELECT * FROM (VALUES
+      ('11111111-1111-1111-1111-111111111111'::uuid, '11111111-4444-4444-4444-444444444444'::uuid),
+      ('22222222-1111-1111-1111-111111111111'::uuid, '22222222-4444-4444-4444-444444444444'::uuid)
+    ) AS t(agency_id, broker_id)
+  LOOP
+    INSERT INTO public.properties (agency_id, type, settlement_id, status, assigned_to, location_note)
+    VALUES (v_a.agency_id, 'garage', (SELECT id FROM public.settlements WHERE ekatte = '68134'), 'active', v_a.broker_id, 'MI 70 days on the market')
+    RETURNING id INTO v_property;
+    INSERT INTO public.listings (agency_id, property_id, offer_type, price, status, listed_at)
+    VALUES (v_a.agency_id, v_property, 'sale', 18000, 'active', now() - interval '70 days');
+
+    INSERT INTO public.properties (agency_id, type, settlement_id, status, assigned_to, location_note)
+    VALUES (v_a.agency_id, 'garage', (SELECT id FROM public.settlements WHERE ekatte = '68134'), 'active', NULL, 'MI no owner');
+  END LOOP;
+END $$;
+
+-- ==============================================================================
+-- manager-insight (Task 16, AD-086). Per agency, 14 days of exception snapshots ending yesterday
+-- (agency-local), so "Последни 12 седмици" shows two weeks of bars. Every day has a no-owner row
+-- for each of the seven rules (zero when empty), as the cron writes it; broker and broker2 hold
+-- stale deals, overdue tasks and (broker) expiring mandates. Critical: no-next-action deals (the
+-- no-owner row) and expiring mandates in the last week. Counts per day d (1 = yesterday):
+--   no owner: unassigned inquiry d % 3, no-next-action 1 (1 critical); broker: stale 2 + d % 2,
+--   overdue tasks 3 + d % 3, mandates 1 (critical when d <= 7); broker2: stale 1, overdue tasks 2.
+-- ==============================================================================
+INSERT INTO public.exception_snapshots (agency_id, day, rule, broker_id, open_count, critical_count)
+SELECT a.agency_id, ((now() AT TIME ZONE 'Europe/Sofia')::date - d), r.rule,
+       CASE r.who WHEN 'broker' THEN a.broker_id WHEN 'broker2' THEN a.broker2_id END,
+       CASE r.rule || '/' || r.who
+         WHEN 'unassigned_inquiry/none' THEN d % 3
+         WHEN 'deal_no_next_action/none' THEN 1
+         WHEN 'deal_stale/broker' THEN 2 + d % 2
+         WHEN 'overdue_tasks/broker' THEN 3 + d % 3
+         WHEN 'mandate_expiring/broker' THEN 1
+         WHEN 'deal_stale/broker2' THEN 1
+         WHEN 'overdue_tasks/broker2' THEN 2
+         ELSE 0
+       END,
+       CASE
+         WHEN r.rule = 'deal_no_next_action' AND r.who = 'none' THEN 1
+         WHEN r.rule = 'mandate_expiring' AND r.who = 'broker' AND d <= 7 THEN 1
+         ELSE 0
+       END
+  FROM (VALUES
+         ('11111111-1111-1111-1111-111111111111'::uuid, '11111111-4444-4444-4444-444444444444'::uuid, '11111111-4444-4444-4444-444444444445'::uuid),
+         ('22222222-1111-1111-1111-111111111111'::uuid, '22222222-4444-4444-4444-444444444444'::uuid, '22222222-4444-4444-4444-444444444445'::uuid)
+       ) AS a(agency_id, broker_id, broker2_id)
+ CROSS JOIN generate_series(1, 14) AS d
+ CROSS JOIN (VALUES
+         ('unassigned_inquiry', 'none'), ('deal_no_next_action', 'none'), ('deal_stale', 'none'),
+         ('overdue_tasks', 'none'), ('owner_deactivated', 'none'), ('mandate_expiring', 'none'),
+         ('deposit_no_contract', 'none'),
+         ('deal_stale', 'broker'), ('overdue_tasks', 'broker'), ('mandate_expiring', 'broker'),
+         ('deal_stale', 'broker2'), ('overdue_tasks', 'broker2')
+       ) AS r(rule, who);

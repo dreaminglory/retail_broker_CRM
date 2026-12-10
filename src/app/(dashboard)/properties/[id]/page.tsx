@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, FileText } from "lucide-react";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/membership";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { PropertyService } from "@/domain/properties/service";
 import type { PropertyDetail } from "@/domain/properties/types";
 import { propertyCode, propertyHeadline } from "@/components/domain/properties/property-labels";
@@ -113,6 +114,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
 
   const t = await getTranslations("PropertyDetail");
   const tViewings = await getTranslations("Viewings");
+  const tReport = await getTranslations("SellerReport");
   const enums = await getTranslations("Enums");
   const format = await getFormatter();
   const headline = propertyHeadline(enums, property);
@@ -158,11 +160,17 @@ export default async function PropertyPage({ params, searchParams }: Props) {
         <h1 className="text-title text-ink">{t("title", { headline, place })}</h1>
         {property.address && <p className="text-body text-muted-foreground">{property.address}</p>}
       </div>
-      <PropertyActionsMenu
-        propertyId={property.id}
-        status={property.status}
-        canDelete={hasRole(membership?.role, CONFIG_ROLES)}
-      />
+      <div className="flex flex-wrap items-start gap-2">
+        <Link href={`/properties/${property.id}/report`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <FileText className="mr-1.5 h-3.5 w-3.5" />
+          {tReport("button")}
+        </Link>
+        <PropertyActionsMenu
+          propertyId={property.id}
+          status={property.status}
+          canDelete={hasRole(membership?.role, CONFIG_ROLES)}
+        />
+      </div>
     </header>
   );
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { bulkUpdateSchema, createOpportunitySchema, parseOpportunityListFilters, updateOpportunitySchema } from './validation';
+import {
+  bulkUpdateSchema,
+  createOpportunitySchema,
+  moveOpportunityStageSchema,
+  parseOpportunityListFilters,
+  updateOpportunitySchema,
+} from './validation';
 
 const STAGE_ID = '22222222-2222-4222-8222-222222222222';
 
@@ -152,5 +158,32 @@ describe('bulkUpdateSchema (FR-OPP-17)', () => {
 
   it('refuses ids that are not uuids', () => {
     expect(schema.safeParse({ ids: ['nope'], change: { assigned_to: USER } }).success).toBe(false);
+  });
+});
+
+describe('moveOpportunityStageSchema', () => {
+  const ids = { opportunity_id: '11111111-1111-4111-8111-111111111111', stage_id: '22222222-2222-4222-8222-222222222222' };
+
+  it('takes an open-stage move without a close', () => {
+    expect(moveOpportunityStageSchema.safeParse(ids).success).toBe(true);
+  });
+
+  it('takes a won or nurture close without a reason', () => {
+    expect(moveOpportunityStageSchema.safeParse({ ...ids, close: { outcome: 'won' } }).success).toBe(true);
+    expect(moveOpportunityStageSchema.safeParse({ ...ids, close: { outcome: 'nurture' } }).success).toBe(true);
+  });
+
+  it('needs a non-blank reason for a lost close', () => {
+    for (const lost_reason of [undefined, null, '', '   ']) {
+      const result = moveOpportunityStageSchema.safeParse({ ...ids, close: { outcome: 'lost', lost_reason } });
+      expect(result.success).toBe(false);
+      if (!result.success) expect(result.error.issues[0].message).toBe('validation.lost_reason_required');
+    }
+    expect(moveOpportunityStageSchema.safeParse({ ...ids, close: { outcome: 'lost', lost_reason: 'Sold elsewhere' } }).success).toBe(true);
+  });
+
+  it('refuses ids that are not uuids and unknown outcomes', () => {
+    expect(moveOpportunityStageSchema.safeParse({ ...ids, stage_id: 'x' }).success).toBe(false);
+    expect(moveOpportunityStageSchema.safeParse({ ...ids, close: { outcome: 'archived' } }).success).toBe(false);
   });
 });

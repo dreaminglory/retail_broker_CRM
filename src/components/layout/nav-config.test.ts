@@ -39,9 +39,9 @@ describe('sidebar groups (ui-bright)', () => {
     expect(keys('broker')).toHaveLength(9);
   });
 
-  it('marks Отчети as a Скоро placeholder, and nothing else', () => {
+  it('marks no entry as a Скоро placeholder (Отчети is real since manager-insight)', () => {
     const soon = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.comingSoon).map((i) => i.key);
-    expect(soon).toEqual(['reports']);
+    expect(soon).toEqual([]);
   });
 
   it('drops a group whose items are all hidden', () => {

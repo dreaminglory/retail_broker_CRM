@@ -254,3 +254,53 @@ ${card(`
 <div style="display:flex;align-items:center;gap:10px"><span style="flex:1;font-size:11px;color:var(--muted)">След запис ще видиш подходящите купувачи.</span>${btn('Откажи')}${btn('Запази имота', { kind: 'primary', offset: true })}</div>`,
   });
 };
+
+// ---------------------------------------------------------------- deals board (manager-insight)
+export const dealsBoard = () => {
+  const RED = '#c2362b', AMBER = '#8a5605';
+  const next = (state, text) => {
+    if (state === 'none') return `<span style="display:block;margin-top:8px;padding:2px 8px;border:1px solid ${RED};border-radius:6px;font-size:11px;font-weight:600;color:${RED}">Няма следващо действие</span>`;
+    const c = { overdue: RED, today: AMBER, later: 'var(--muted)' }[state];
+    return `<span style="display:block;margin-top:8px;font-size:11px;font-weight:${state === 'later' ? 400 : 600};color:${c}">${text}</span>`;
+  };
+  const dealCard = ([t, who, v, a, state, text], drag = true) => `<div style="border:1px solid ${state === 'overdue' ? '#f0c4be' : 'var(--line)'};border-radius:10px;background:#fff;padding:10px 12px;display:flex;flex-direction:column">
+  <span style="display:flex;gap:6px;align-items:flex-start"><span style="width:12px;flex:none;color:${drag ? '#7d8897' : 'transparent'};font-size:14px;line-height:18px">⋮⋮</span><span style="flex:1;min-width:0"><span style="display:block;font-size:13px;font-weight:600;line-height:18px">${t}</span><span style="display:block;font-size:11px;color:var(--muted)">${who}</span></span><span style="color:#7d8897;font-size:14px;line-height:14px">···</span></span>
+  <span style="display:flex;align-items:center;justify-content:space-between;margin-top:8px"><span style="font-size:13px;font-weight:600">${v}</span>${agent(a)}</span>
+  ${next(state, text)}
+</div>`;
+  const column = (name, count, sum, cards, w = 272) => `<div style="width:${w}px;flex:none;border-radius:10px;background:#f6faff;padding:10px;display:flex;flex-direction:column;gap:8px">
+  <div style="padding:0 2px 2px"><div style="font-size:13px;font-weight:600">${name}</div><div style="font-size:11px;color:var(--muted)">${count} · ${sum}</div></div>
+  ${cards.map((c) => dealCard(c)).join('')}
+</div>`;
+  const target = (name, n, cards) => `<div style="width:200px;flex:none;border-radius:10px;border:1px dashed var(--line);background:#fafcff;padding:10px;display:flex;flex-direction:column;gap:8px">
+  <div style="padding:0 2px 2px"><div style="font-size:13px;font-weight:600">${name}</div><div style="font-size:11px;color:var(--muted)">${n} · Пуснете, за да затворите</div></div>
+  ${cards.map((c) => `<div style="opacity:.7">${dealCard(c, false)}</div>`).join('')}
+</div>`;
+  return page({
+    active: 'Сделки',
+    crumbs: ['Работа', 'Сделки'],
+    minH: 900,
+    body: `
+${pageTitle('Сделки', '38 активни сделки', btn('Нова сделка', { kind: 'primary', offset: true, ic: 'plus' }))}
+${card(`
+  ${filterBar(`${search('Сделка, контакт, имот')}${chip('Тип')}${chip('Отговорник')}${chip('Следващо действие')}<span style="margin-left:auto;display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:999px"><span style="padding:5px 12px;font-size:12px;color:var(--muted)">Списък</span><span style="padding:5px 12px;border-radius:999px;font-size:12px;font-weight:600;background:var(--sel);color:var(--pri)">Табло</span></span>`)}
+  <div style="display:flex;gap:12px;padding:16px;overflow:hidden">
+    ${column('Запитване', '9 сделки', '€ 2,1 млн', [
+      ['Калина В. · къща в Драгалевци', 'Калина В.', '€ 380 000', 'НД', 'overdue', 'просрочено 1 ден'],
+      ['Тодор М. наема офис в Центъра', 'Тодор М.', '€ 1 800', 'ЕГ', 'none', ''],
+      ['Мартин Д. купува гараж', 'Мартин Д.', '€ 28 000', 'МС', 'later', '15 дек'],
+    ])}
+    ${column('Огледи', '14 сделки', '€ 3,4 млн', [
+      ['Мария Колева · 2-стаен във Витоша', 'Мария Колева', '€ 180 000', 'ДА', 'overdue', 'просрочено 2 дни'],
+      ['Росица Михайлова продава 2-стаен', 'Росица Михайлова', '€ 168 000', 'МС', 'today', 'днес 14:30'],
+      ['Георги Николов продава 4-стаен', 'Георги Николов', '€ 348 000', 'ДА', 'later', '11 дек'],
+    ])}
+    ${column('Оферта', '7 сделки', '€ 1,6 млн', [
+      ['Иван Петров купува 3-стаен в Лозенец', 'Иван Петров', '€ 228 000', 'ДА', 'today', 'днес 17:00'],
+      ['Стефан Иванов продава Имот 1042', 'Стефан Иванов', '€ 235 000', 'ДА', 'later', '12 дек'],
+    ])}
+    ${target('Загубена', '2 сделки', [['Николай Т. · с гараж', 'Николай Т.', '€ 260 000', 'МС', 'later', 'Затворена 5 дек']])}
+  </div>
+`)}`,
+  });
+};

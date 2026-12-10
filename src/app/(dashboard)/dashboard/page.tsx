@@ -14,7 +14,12 @@ import { TaskService } from "@/domain/tasks/service";
 import { getTranslations } from "next-intl/server";
 import { InquiryService } from "@/domain/inquiries/service";
 import { cn } from "@/lib/utils";
-import { DashboardSoon } from "./dashboard-soon";
+import { MemberRepository } from "@/domain/members/repository";
+import { ReportService } from "@/domain/reports/service";
+import { reportParamsSchema } from "@/domain/reports/validation";
+import { ReportSection } from "@/components/domain/reports/report-section";
+import { CONFIG_ROLES, hasRole } from "@/lib/roles";
+import { agencyDateKey } from "@/lib/time/agency-day";
 
 export async function generateMetadata() {
   const t = await getTranslations("Metadata");
@@ -22,7 +27,12 @@ export async function generateMetadata() {
 }
 
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = reportParamsSchema.parse(await searchParams);
   const t = await getTranslations('Dashboard');
   const supabase = await createSupabaseServer();
   const {
@@ -62,6 +72,19 @@ export default async function DashboardPage() {
 
   const todayCount = totalUrgent + totalToday;
 
+  // Owner and manager pick a broker; a broker sees their own figures (the SQL forces it too).
+  const canPickBroker = hasRole(membership?.role, CONFIG_ROLES);
+  const brokers = canPickBroker ? await new MemberRepository(supabase).getActiveBrokers(agencyId) : [];
+  const selectedBroker =
+    canPickBroker && brokers.some((b) => b.id === params.broker) ? (params.broker ?? null) : null;
+  const reports = new ReportService(supabase);
+  const today = agencyDateKey(settings.timezone);
+  const [report, health, workload] = await Promise.all([
+    reports.dashboard(agencyId, { period: params.period, broker: selectedBroker ?? undefined }, today),
+    reports.portfolioHealth(today),
+    reports.workloadToday(),
+  ]);
+
   return (
     <div className="mx-auto max-w-6xl">
       {/* Header (dashboard.png): title and the workspace line. */}
@@ -87,25 +110,25 @@ export default async function DashboardPage() {
           </Link>
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-          <KpiTile
+          <TodayTile
             icon={<AlertTriangle className="size-4" />}
             label={t('overdue')}
             count={overdue.length}
             tone={overdue.length > 0 ? "overdue" : "neutral"}
           />
-          <KpiTile
+          <TodayTile
             icon={<Inbox className="size-4" />}
             label={t('newInquiries')}
             count={newInquiries.length}
             tone="neutral"
           />
-          <KpiTile
+          <TodayTile
             icon={<Clock className="size-4" />}
             label={t('dueToday')}
             count={totalToday}
             tone={totalToday > 0 ? "due" : "neutral"}
           />
-          <KpiTile
+          <TodayTile
             icon={<Briefcase className="size-4" />}
             label={t('atRisk')}
             count={totalAtRisk}
@@ -154,14 +177,20 @@ export default async function DashboardPage() {
         ))}
       </div>
 
-      {/* Скоро: sample numbers from dashboard.png, no queries (spec ui-bright, phase 4). */}
-      <DashboardSoon />
+      <ReportSection
+        data={report}
+        brokers={canPickBroker ? brokers.map((b) => ({ id: b.id, name: b.display_name })) : null}
+        selectedBroker={selectedBroker}
+        health={health}
+        workload={workload}
+        ownMemberId={canPickBroker ? null : user.id}
+      />
     </div>
   );
 }
 
-/** A KPI tile (dashboard.png): label, a large tabular number; status colour only for follow-up. */
-function KpiTile({
+/** A Today count tile (dashboard.png): label, a large tabular number; status colour only for follow-up. */
+function TodayTile({
   icon,
   label,
   count,

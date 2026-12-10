@@ -27,6 +27,8 @@ interface CloseOpportunityDialogProps {
   onOpenChange: (open: boolean) => void;
   closeAction: (prevState: ActionResult, formData: FormData) => Promise<ActionResult>;
   onSuccess?: () => void;
+  /** The outcome is fixed: the board's drop on a terminal stage (the select is shown, locked). */
+  presetOutcome?: "won" | "lost" | "nurture";
 }
 
 const initialState: ActionResult = { success: false, error: "" };
@@ -36,10 +38,11 @@ export function CloseOpportunityDialog({
   onOpenChange,
   closeAction,
   onSuccess,
+  presetOutcome,
 }: CloseOpportunityDialogProps) {
   const t = useTranslations("CloseOpportunityDialog");
   const [state, formAction, isPending] = useActionState(closeAction, initialState);
-  const [outcome, setOutcome] = useState<string>("won");
+  const [outcome, setOutcome] = useState<string>(presetOutcome ?? "won");
 
   useEffect(() => {
     if (state.success) {
@@ -56,7 +59,8 @@ export function CloseOpportunityDialog({
         <form action={formAction} className="space-y-4 py-4">
           <div className="space-y-2">
             <Label htmlFor="outcome">{t("outcomeLabel")}</Label>
-            <Select name="outcome" value={outcome} onValueChange={(v) => { if (v) setOutcome(v as string); }} required>
+            {presetOutcome && <input type="hidden" name="outcome" value={presetOutcome} />}
+            <Select name={presetOutcome ? undefined : "outcome"} disabled={!!presetOutcome} value={outcome} onValueChange={(v) => { if (v) setOutcome(v as string); }} required>
               <SelectTrigger>
                 <SelectValue placeholder={t("outcomePlaceholder")}>
                   {(value) => (value ? t(value as never) : t("outcomePlaceholder"))}

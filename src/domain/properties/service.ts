@@ -53,7 +53,8 @@ export class PropertyService {
     agencyId: string,
     filters: PropertyListFilters,
     locale: Locale,
-    page: { limit: number; offset: number },
+    /** `timezone`: the agency's, for `?market=60`'s day boundary. */
+    page: { limit: number; offset: number; timezone?: string },
   ): Promise<PagedRows<PropertyListRow>> {
     const { rows, total } = await this.repo.findPage(agencyId, filters, page);
     return { rows: await this.withLocations(rows, agencyId, locale), total };

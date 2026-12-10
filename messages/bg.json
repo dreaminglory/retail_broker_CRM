@@ -29,6 +29,14 @@
       "stage_invalid": "Този етап не е от фунията на агенцията ви.",
       "stage_terminal": "Сделките влизат в краен етап само при затваряне, една по една."
     },
+    "board": {
+      "not_owner": "Само отговорникът по сделката, мениджър или собственик може да я премести или затвори.",
+      "closed": "Сделката вече е затворена. Първо я отворете отново.",
+      "stage_agency": "Този етап не е от процеса на вашата агенция.",
+      "close_mismatch": "Този краен етап изисква друг резултат.",
+      "reason_required": "Посочете причина за загубата на сделката.",
+      "no_terminal_stage": "В процеса ви няма краен етап за този резултат. Добавете го в Настройки, Етапи."
+    },
     "members": {
       "already_member": "Този човек вече е член на агенцията ви.",
       "deactivate_self": "Не можете да деактивирате собствения си акаунт.",
@@ -687,6 +695,11 @@
     "digestOn": "Ежедневният преглед е включен",
     "digestOff": "Ежедневният преглед е изключен",
     "digestError": "Неуспешно обновяване на ежедневния преглед",
+    "weeklyReport": "Седмичен отчет",
+    "weeklyReportHelp": "Всеки понеделник в 8:00: миналата седмица на агенцията",
+    "weeklyReportOn": "Седмичният отчет е включен",
+    "weeklyReportOff": "Седмичният отчет е изключен",
+    "weeklyReportError": "Неуспешно обновяване на седмичния отчет",
     "notifications": {
       "title": "Известия",
       "help": "Известие в камбанката, когато колега ти възложи работа. Когато си я възлагаш сам, известие няма.",
@@ -833,6 +846,9 @@
     }
   },
   "Today": {
+    "brokerFilter": "Брокер: {name}",
+    "brokerUnknown": "неизвестен",
+    "clearBroker": "Покажи всички",
     "title": "Днес",
     "hasWorkSubtitle": "Имате {count} задача(и) за внимание",
     "allCaughtUpSubtitle": "Всичко е приключено – няма чакащи задачи!",
@@ -1449,6 +1465,36 @@
     "closingBtn": "Затваряне...",
     "submitBtn": "Затвори сделката"
   },
+  "Board": {
+    "view": {
+      "label": "Изглед",
+      "list": "Списък",
+      "board": "Табло"
+    },
+    "boardLabel": "Табло със сделки",
+    "count": "{count, plural, one {# активна сделка} other {# активни сделки}}",
+    "columnCount": "{count, plural, one {# сделка} other {# сделки}}",
+    "sumLabel": "Обща стойност",
+    "withoutValue": "{count} без стойност",
+    "empty": "Няма сделки",
+    "showMore": "Покажи още ({count})",
+    "closedHeading": "Затворени през последните 30 дни",
+    "closedEmpty": "Няма затворени",
+    "closedOn": "Затворена на {date}",
+    "dropToClose": "Пуснете, за да затворите",
+    "noNextAction": "Няма следващо действие",
+    "overdueDays": "{days, plural, =0 {просрочено днес} one {просрочено # ден} other {просрочено # дни}}",
+    "todayAt": "днес {time}",
+    "later": "{date}",
+    "noContact": "Без контакт",
+    "noValue": "Без стойност",
+    "owner": "Отговорник {name}",
+    "unassigned": "Без отговорник",
+    "dragHandle": "Плъзнете „{title}“ към друг етап",
+    "moveTo": "Премести в…",
+    "moveToLabel": "Преместване на „{title}“ в друг етап",
+    "moveFailed": "Сделката не можа да бъде преместена."
+  },
   "OpportunityForm": {
     "titleLabel": "Заглавие",
     "titlePlaceholder": "напр. Купувач търси 3-стаен в Лозенец",
@@ -1804,7 +1850,121 @@
       "contactsTitle": "Контакти",
       "contactsDesc": "Хора и организации"
     },
-    "yourAgency": "Вашата агенция"
+    "yourAgency": "Вашата агенция",
+    "report": {
+      "titleAgency": "Показатели на агенцията",
+      "titleMine": "Моите показатели",
+      "period": {
+        "label": "Период",
+        "week": "Седмица",
+        "month": "Месец",
+        "quarter": "Тримесечие",
+        "year": "Година"
+      },
+      "broker": {
+        "label": "Брокер",
+        "all": "Всички брокери"
+      },
+      "subtitle": {
+        "week": "{from} – {to}",
+        "month": "{month} {year}",
+        "quarter": "{quarter}. тримесечие {year}",
+        "to": "към {date}",
+        "against": "спрямо {label}"
+      },
+      "compare": {
+        "week": "предишната седмица",
+        "quarter": "предишното тримесечие",
+        "year": "предишната година"
+      },
+      "tiles": {
+        "won": "Спечелени сделки",
+        "wonValue": "Стойност на спечелените",
+        "newInquiries": "Нови запитвания",
+        "viewings": "Огледи",
+        "speed": "Скорост на първи контакт"
+      },
+      "withoutValue": "{count} без стойност",
+      "uncontacted": "{count} без контакт",
+      "noData": "—",
+      "delta": {
+        "change": "{value} спрямо {label}",
+        "flat": "без промяна спрямо {label}",
+        "none": "— спрямо {label}",
+        "up": "Повече: ",
+        "down": "По-малко: "
+      },
+      "duration": {
+        "seconds": "{count} сек",
+        "minutes": "{count} мин",
+        "hours": "{hours} ч",
+        "hoursMinutes": "{hours} ч {minutes} мин",
+        "days": "{days} д",
+        "daysHours": "{days} д {hours} ч"
+      },
+      "wonByMonth": {
+        "title": "Спечелени по месеци",
+        "summary": "{month} {year} · {value} · {count, plural, one {# сделка} other {# сделки}}",
+        "item": "{count, plural, one {# сделка} other {# сделки}}, {value}",
+        "empty": "Няма спечелени сделки през последните 12 месеца."
+      },
+      "funnel": {
+        "title": "Фуния на сделките",
+        "cohort": "нови сделки в периода",
+        "steps": {
+          "created": "Нови сделки",
+          "viewing": "Огледи",
+          "offer": "Оферти",
+          "deposit": "Капаро",
+          "won": "Спечелени"
+        },
+        "overall": "От нова сделка до спечелена",
+        "note": "Сделките от последните периоди още напредват по фунията."
+      },
+      "sources": {
+        "title": "Източници на запитвания",
+        "none": "Без източник",
+        "deals": "→ {count, plural, one {# сделка} other {# сделки}}",
+        "empty": "Няма нови запитвания в този период."
+      },
+      "months": {
+        "1": "яну",
+        "2": "фев",
+        "3": "мар",
+        "4": "апр",
+        "5": "май",
+        "6": "юни",
+        "7": "юли",
+        "8": "авг",
+        "9": "сеп",
+        "10": "окт",
+        "11": "ное",
+        "12": "дек"
+      },
+      "shortDate": "{day} {month}",
+      "health": {
+        "title": "Здраве на портфолиото",
+        "onMarket": {
+          "title": "Над 60 дни на пазара",
+          "hint": "активни обяви, публикувани преди 60 или повече дни",
+          "open": "{count, plural, one {# имот} other {# имота}} над 60 дни на пазара"
+        },
+        "unowned": {
+          "title": "Без отговорник",
+          "hint": "имоти · контакти",
+          "properties": "{count, plural, one {# имот} other {# имота}} без отговорник",
+          "contacts": "{count, plural, one {# контакт} other {# контакта}} без отговорник"
+        }
+      },
+      "workload": {
+        "title": "Натовареност днес",
+        "members": "{count, plural, one {# член} other {# члена}}",
+        "empty": "Няма активни членове.",
+        "dueToday": "за днес",
+        "overdue": "закъснели",
+        "noNextAction": "без следваща стъпка"
+      }
+    }
   },
   "ExceptionsPage": {
     "title": "Табло с изключения",
@@ -1970,6 +2130,15 @@
       "none": "Няма"
     }
   },
+  "ExceptionsTrend": {
+    "title": "Последни 12 седмици",
+    "legendOpen": "Отворени",
+    "legendCritical": "От тях критични",
+    "fillsFrom": "Графиката се попълва от {date}",
+    "noData": "няма данни",
+    "item": "средно {average} отворени, от тях {critical} критични, за {days, plural, one {# ден} other {# дни}}",
+    "note": "Средно отворени случая на ден, по седмици (пон–нд)."
+  },
   "ListPager": {
     "label": "Странициране",
     "range": "{from}–{to} от {total}",
@@ -2054,6 +2223,34 @@
   },
   "notifications": {
     "unknownCaller": "Неизвестен обаждащ се",
+    "weekly": {
+      "subject": "Седмичен отчет · {range}",
+      "greeting": "Добро утро, {name}!",
+      "intro": "Миналата седмица, {range}, спрямо седмицата преди нея.",
+      "figuresTitle": "Миналата седмица",
+      "won": "Спечелени сделки",
+      "wonValue": "Стойност на спечелените",
+      "withoutValue": "{count, plural, one {# без стойност} other {# без стойност}}",
+      "newInquiries": "Нови запитвания",
+      "viewings": "Огледи",
+      "speed": "Скорост на първи контакт",
+      "noData": "—",
+      "deltaNone": "няма с какво да се сравни",
+      "deltaPercent": "{value}% спрямо предната седмица",
+      "deltaDifference": "{value} спрямо предната седмица",
+      "exceptionsTitle": "Отворени изключения сега: {count}",
+      "exceptionsNone": "Няма отворени изключения.",
+      "exceptionRule": "{rule}: {count}",
+      "teamTitle": "Екипът миналата седмица",
+      "member": "Член",
+      "memberWon": "Спечелени",
+      "memberViewings": "Огледи",
+      "memberOverdue": "Просрочени сега",
+      "memberLine": "{name}: спечелени {won}, огледи {viewings}, просрочени сега {overdue}",
+      "noName": "Без име",
+      "open": "Отвори таблото",
+      "footer": "Получавате този отчет всеки понеделник. Можете да го изключите от Настройки → Профил."
+    },
     "digest": {
       "subject": "{count, plural, one {# нещо за внимание днес} other {# неща за внимание днес}}",
       "greeting": "Добро утро, {name}!",
@@ -2342,7 +2539,10 @@
     "priceTo": "Цена до, €",
     "applyPrice": "Приложи",
     "clear": "Изчисти филтрите",
-    "listingFilterNote": "Показват се само имоти с обява, която отговаря на филтъра."
+    "listingFilterNote": "Показват се само имоти с обява, която отговаря на филтъра.",
+    "noBroker": "Без отговорник",
+    "market": "Над {days} дни на пазара",
+    "clearMarket": "Покажи всички"
   },
   "PropertyActions": {
     "edit": "Редактирай",
@@ -2722,48 +2922,20 @@
     "banner": "Още не работи — показва примерни данни"
   },
   "Reports": {
-    "title": "Класация на брокерите",
-    "subtitle": "Ноември 2026 · 5 брокери · примерни числа",
-    "periods": {
-      "label": "Период",
-      "month": "Ноември",
-      "quarter": "Q4",
-      "year": "2026"
-    },
-    "export": "Експорт PDF",
-    "metrics": {
-      "label": "Показател",
-      "commissions": "Комисиони",
-      "deals": "Сделки",
-      "newClients": "Нови клиенти",
-      "calls": "Обаждания",
-      "viewings": "Огледи",
-      "response": "Време за отговор",
-      "conversion": "Конверсия"
-    },
-    "podiumTitle": "Топ 3 · Комисиони",
-    "podiumNote": "сума на комисионите от сделки с подписан нотариален акт",
-    "goalTitle": "Цел на агенцията",
-    "goalLine": "от месечната цел за комисиони",
+    "title": "Показатели на екипа",
     "tableTitle": "Всички показатели",
     "tableNote": "Кликни колона, за да подредиш по нея",
+    "total": "Агенция общо",
+    "previous": "Преди: {label}",
     "columns": {
-      "rank": "#",
       "broker": "Брокер",
-      "commissions": "Комисиони",
-      "deals": "Сделки",
-      "clients": "Клиенти",
+      "won": "Спечелени",
+      "value": "Стойност",
+      "newDeals": "Нови сделки",
       "calls": "Обаждания",
       "viewings": "Огледи",
-      "response": "Отговор",
-      "conversion": "Конверсия"
-    },
-    "brokers": {
-      "b1": "Мартин С.",
-      "b2": "Елица Г.",
-      "b3": "Димитър А.",
-      "b4": "Невена Д.",
-      "b5": "Калоян П."
+      "speed": "Отговор",
+      "winRate": "Успеваемост"
     }
   },
   "SettingsRules": {
@@ -2859,74 +3031,6 @@
       },
       "olx": {
         "name": "OLX.bg"
-      }
-    }
-  },
-  "DashboardSoon": {
-    "title": "Числа за агенцията",
-    "commissions": {
-      "title": "Комисиони по месеци",
-      "note": "последните 12 месеца · примерни числа"
-    },
-    "funnel": {
-      "title": "Фуния на сделките",
-      "steps": {
-        "inquiries": "Запитвания",
-        "viewings": "Огледи",
-        "offers": "Оферти",
-        "deposit": "Капаро",
-        "deals": "Сделки"
-      },
-      "conversion": "От запитване до сделка"
-    },
-    "sources": {
-      "title": "Източници на запитвания",
-      "items": {
-        "imot": "Imot.bg",
-        "homes": "Homes.bg",
-        "site": "Сайт",
-        "referrals": "Препоръки",
-        "facebook": "Facebook",
-        "phone": "Телефон"
-      }
-    },
-    "health": {
-      "title": "Здраве на портфолиото",
-      "items": {
-        "stale": {
-          "title": "Остарели обяви",
-          "note": "цена или снимки не са синхронизирани"
-        },
-        "noPhotos": {
-          "title": "Без снимки",
-          "note": "не могат да се публикуват"
-        },
-        "slow": {
-          "title": "Над 60 дни на пазара",
-          "note": "време за разговор за цената"
-        },
-        "noOwner": {
-          "title": "Без отговорник",
-          "note": "3 имота · 14 контакта"
-        }
-      }
-    },
-    "team": {
-      "title": "Екипът днес",
-      "free": "{count} свободни",
-      "tasks": "{count, plural, one {# задача} other {# задачи}}",
-      "until": "до {time}",
-      "status": {
-        "free": "Свободен",
-        "viewing": "На оглед",
-        "busy": "Зает"
-      },
-      "members": {
-        "b1": "Мартин С.",
-        "b2": "Елица Г.",
-        "b3": "Димитър А.",
-        "b4": "Невена Д.",
-        "b5": "Калоян П."
       }
     }
   },
@@ -3206,5 +3310,42 @@
     "system": "Като системата",
     "switch": "Тема: {current}. Превключи на: {next}",
     "error": "Темата не се смени"
+  },
+  "SellerReport": {
+    "button": "Отчет за собственика",
+    "title": "Отчет за собственика",
+    "metaTitle": "Отчет за собственика {code} | BrokerCRM",
+    "backToProperty": "Към имота",
+    "period": "Период: {from} – {to}",
+    "generatedOn": "Изготвен на {date}",
+    "responsibleBroker": "Отговорен брокер",
+    "noBroker": "Няма определен брокер",
+    "email": "Имейл",
+    "summary": "Обобщение",
+    "daysOnMarket": "Дни на пазара",
+    "daysOnMarketValue": "{count, plural, one {# ден} other {# дни}}",
+    "notListed": "Няма активна обява",
+    "since": "от {date}",
+    "matchingBuyers": "Купувачи с подходящо търсене сега",
+    "viewings": "Огледи",
+    "viewingsDone": "Проведени огледи",
+    "interestHeading": "Интерес след огледа",
+    "noViewings": "Няма проведени огледи за периода.",
+    "priceChanges": "Промени на цената",
+    "noPriceChanges": "Няма промени на цената за периода.",
+    "priceChange": "{from} → {to}",
+    "offers": "Получени оферти",
+    "noOffers": "Няма оферти за периода.",
+    "offerDate": "Дата",
+    "offerAmount": "Сума",
+    "offerStatus": "Статус",
+    "feedback": "Отзиви от огледите",
+    "noFeedback": "Няма записани отзиви за периода.",
+    "formFrom": "От",
+    "formTo": "До",
+    "showFeedback": "Покажи отзивите",
+    "apply": "Покажи",
+    "print": "Отпечатай",
+    "privacy": "Отчетът не съдържа данни за купувачите."
   }
 }

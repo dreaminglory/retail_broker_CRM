@@ -42,8 +42,9 @@ export async function updateProfile(formData: FormData): Promise<{ success?: boo
 }
 
 import { cookies } from 'next/headers';
-import { updateDigestEnabledSchema, updateLocaleSchema } from '@/domain/profiles/validation';
-import { toActionError, ActionResult } from '@/lib/actions';
+import { updateDigestEnabledSchema, updateLocaleSchema, updateWeeklyReportEnabledSchema } from '@/domain/profiles/validation';
+import { getAuthContext, requireRole, toActionError, ActionResult } from '@/lib/actions';
+import { MANAGER_ROLES } from '@/lib/roles';
 import { updateNotificationPrefSchema } from '@/domain/notifications/in-app/prefs';
 
 export async function updateLocaleAction(formData: FormData): Promise<ActionResult> {
@@ -96,6 +97,25 @@ export async function updateDigestEnabledAction(enabled: boolean): Promise<Actio
   try {
     const repo = new ProfileRepository(supabase);
     await repo.updateDigestEnabled(user.id, parsed.data.digest_enabled);
+    revalidatePath('/settings/profile');
+    return { success: true, data: undefined };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+/**
+ * The Monday weekly report on or off. Only owners and managers get the report, so the role is
+ * checked here and a broker is refused before any write. The user comes from the session.
+ */
+export async function updateWeeklyReportEnabledAction(enabled: boolean): Promise<ActionResult> {
+  const parsed = updateWeeklyReportEnabledSchema.safeParse({ weekly_report_enabled: enabled });
+  if (!parsed.success) return toActionError(parsed.error);
+
+  try {
+    const ctx = await getAuthContext();
+    requireRole(ctx, MANAGER_ROLES);
+    await new ProfileRepository(ctx.supabase).updateWeeklyReportEnabled(ctx.userId, parsed.data.weekly_report_enabled);
     revalidatePath('/settings/profile');
     return { success: true, data: undefined };
   } catch (err) {

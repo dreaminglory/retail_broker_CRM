@@ -1,22 +1,25 @@
 import { test, expect } from './fixtures';
 
-// ui-bright T26, success criterion 11: /reports is a Скоро placeholder. The banner is shown, the
-// sidebar entry carries the Скоро badge and every control on the page is disabled. Read-only.
+// manager-insight: Отчети is the real per-broker table, no Скоро banner. An owner sees every
+// member and can sort; a broker sees the agency total and their own row only (AC-8, AC-9).
+for (const [email, isManager] of [['owner@alpha.bg', true], ['manager@alpha.bg', true], ['broker@alpha.bg', false]] as const) {
+  test(`reports shows the team table, no Скоро banner, as ${email.split('@')[0]}`, async ({ page, m, signInAs }) => {
+    await signInAs(email);
+    await page.goto('/reports');
 
-// Reports is visible to every role (founder, 2026-11-26).
-for (const email of ['owner@alpha.bg', 'manager@alpha.bg', 'broker@alpha.bg']) {
-test(`reports shows the Скоро banner and disabled controls to ${email.split('@')[0]}`, async ({ page, m, signInAs }) => {
-  await signInAs(email);
-  await page.goto('/reports');
-
-  await expect(page.getByRole('note').filter({ hasText: m.ComingSoon.banner })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: m.Reports.title })).toBeVisible();
-
-  const main = page.locator('main');
-  const buttons = main.getByRole('button');
-  expect(await buttons.count()).toBeGreaterThan(5);
-  for (const button of await buttons.all()) await expect(button).toBeDisabled();
-});
+    await expect(page.getByRole('heading', { level: 1, name: m.Reports.title })).toBeVisible();
+    await expect(page.getByRole('note').filter({ hasText: m.ComingSoon.banner })).toHaveCount(0);
+    const rows = page.locator('section[aria-labelledby="reports-table"] tbody tr');
+    await expect(rows.first()).toContainText(m.Reports.total);
+    if (isManager) {
+      expect(await rows.count()).toBeGreaterThan(2);
+      await page.getByRole('link', { name: m.Reports.columns.calls }).click();
+      await expect(page).toHaveURL(/sort=calls&dir=desc/);
+      await expect(page.getByRole('columnheader', { name: m.Reports.columns.calls })).toHaveAttribute('aria-sort', 'descending');
+    } else {
+      await expect(rows).toHaveCount(2);
+    }
+  });
 }
 
 // ui-bright T27: /settings/portals is a Скоро placeholder, owner/manager only. /settings/rules is
@@ -42,17 +45,21 @@ for (const path of ['/settings/rules', '/settings/portals']) {
   });
 }
 
-// ui-bright T28: Табло keeps its real tiles and adds one Скоро section below them, with no control.
-for (const email of ['owner@alpha.bg', 'broker@alpha.bg']) {
-  test(`dashboard shows the Скоро section as ${email.split('@')[0]}`, async ({ page, m, signInAs }) => {
+// manager-insight: Табло has real figures, no Скоро banner; only owner/manager get the broker select.
+for (const [email, isManager] of [['owner@alpha.bg', true], ['broker@alpha.bg', false]] as const) {
+  test(`dashboard shows real figures and no Скоро banner as ${email.split('@')[0]}`, async ({ page, m, signInAs }) => {
     await signInAs(email);
     await page.goto('/dashboard');
 
-    const soon = page.locator('section[aria-labelledby="dashboard-soon"]');
-    await expect(soon.getByRole('heading', { level: 2, name: m.DashboardSoon.title })).toBeVisible();
-    await expect(soon.getByRole('note').filter({ hasText: m.ComingSoon.banner })).toBeVisible();
-    await expect(soon.locator('button, a, input')).toHaveCount(0);
-    // The real tiles are still there, above it.
+    const report = page.locator('section[aria-labelledby="dashboard-report"]');
+    await expect(report.getByRole('heading', { level: 2, name: isManager ? m.Dashboard.report.titleAgency : m.Dashboard.report.titleMine })).toBeVisible();
+    await expect(report.getByRole('heading', { level: 3, name: m.Dashboard.report.wonByMonth.title })).toBeVisible();
+    await expect(page.getByRole('note').filter({ hasText: m.ComingSoon.banner })).toHaveCount(0);
+    await expect(report.getByRole('combobox', { name: m.Dashboard.report.broker.label })).toHaveCount(isManager ? 1 : 0);
     await expect(page.getByRole('heading', { level: 2, name: m.Dashboard.todayWorkTitle })).toBeVisible();
+    // Здраве на портфолиото and Натовареност днес; a broker has no "Без отговорник" row.
+    await expect(report.getByRole('heading', { level: 3, name: m.Dashboard.report.health.title })).toBeVisible();
+    await expect(report.getByRole('heading', { level: 3, name: m.Dashboard.report.workload.title })).toBeVisible();
+    await expect(report.getByText(m.Dashboard.report.health.unowned.title)).toHaveCount(isManager ? 1 : 0);
   });
 }

@@ -1,4 +1,4 @@
-import { DomainError } from '@/lib/errors';
+import { DomainError, rpcFailure } from '@/lib/errors';
 /**
  * Opportunity repository.
  * Handles opportunities, participants, and stage transitions.
@@ -14,10 +14,14 @@ import type {
   CloseOpportunityInput,
   AddParticipantInput,
   Temperature,
+  OpportunityListOptions,
 } from './types';
 
 /** Ids per agency-check query (findIdsInAgency). */
 const ID_CHECK_CHUNK = 100;
+
+/** Rows per page when every active deal's value is read (dealValues). */
+const VALUE_PAGE = 1000;
 
 export class OpportunityRepository {
   constructor(private readonly db: SupabaseClient) {}
@@ -191,37 +195,6 @@ export class OpportunityRepository {
     return data as Opportunity;
   }
 
-  /**
-   * Closes an opportunity (won/lost/nurture).
-   * Sets status, closed_at, and optionally lost_reason.
-   */
-  async close(
-    id: string,
-    agencyId: string,
-    input: CloseOpportunityInput
-  ): Promise<Opportunity> {
-    const statusMap: Record<string, string> = {
-      won: 'won',
-      lost: 'lost',
-      nurture: 'nurture',
-    };
-
-    const { data, error } = await this.db
-      .from('opportunities')
-      .update({
-        status: statusMap[input.outcome],
-        closed_at: new Date().toISOString(),
-        ...(input.lost_reason !== undefined && { lost_reason: input.lost_reason }),
-      })
-      .eq('id', id)
-      .eq('agency_id', agencyId)
-      .select()
-      .single();
-
-    if (error) throw new DomainError('errors.saveFailed', `Failed to close opportunity: ${error.message}`);
-    return data as Opportunity;
-  }
-
   /** Reactivates a closed opportunity: sets status → 'active', clears closed_at and lost_reason. */
   async reactivate(id: string, agencyId: string): Promise<Opportunity> {
     const { data, error } = await this.db
@@ -234,6 +207,115 @@ export class OpportunityRepository {
 
     if (error) throw new DomainError('errors.saveFailed', `Failed to reactivate opportunity: ${error.message}`);
     return data as Opportunity;
+  }
+
+  /**
+   * Moves a deal to a stage through move_opportunity_stage (AD-084): an open stage changes the
+   * stage; a terminal stage needs `close` and sets stage, status, closed_at and lost_reason
+   * together. The RPC's `errors.board.*` keys come back as DomainErrors.
+   */
+  async moveStage(
+    id: string,
+    agencyId: string,
+    stageId: string,
+    close: CloseOpportunityInput | null
+  ): Promise<Opportunity> {
+    const { data, error } = await this.db.rpc('move_opportunity_stage', {
+      p_opportunity_id: id,
+      p_stage_id: stageId,
+      p_close: close,
+    });
+    if (error) throw rpcFailure(error);
+    const row = data as Opportunity;
+    if (row.agency_id !== agencyId) {
+      throw new DomainError('errors.loadFailed', 'move_opportunity_stage returned a deal of another agency');
+    }
+    return row;
+  }
+
+  // ── Board (manager-insight, FR-OPP-18) ────────────────────────────────────
+
+  /**
+   * AD-085 deal values by deal id (`deal_value(opportunities)`, read as a computed column). A few
+   * ids are asked for by id; many are read as the agency's whole active set, in pages of 1000.
+   */
+  async dealValues(agencyId: string, ids: string[]): Promise<Map<string, number | null>> {
+    const values = new Map<string, number | null>();
+    if (ids.length === 0) return values;
+    const take = (rows: { id: string; deal_value: number | string | null }[] | null) => {
+      for (const row of rows ?? []) values.set(row.id, row.deal_value === null ? null : Number(row.deal_value));
+    };
+    if (ids.length <= ID_CHECK_CHUNK) {
+      const { data, error } = await this.db
+        .from('opportunities')
+        .select('id, deal_value')
+        .eq('agency_id', agencyId)
+        .in('id', ids);
+      if (error) throw new DomainError('errors.loadFailed', `Failed to fetch deal values: ${error.message}`);
+      take(data as never);
+      return values;
+    }
+    for (let from = 0; ; from += VALUE_PAGE) {
+      const { data, error } = await this.db
+        .from('opportunities')
+        .select('id, deal_value')
+        .eq('agency_id', agencyId)
+        .eq('status', 'active')
+        .order('id')
+        .range(from, from + VALUE_PAGE - 1);
+      if (error) throw new DomainError('errors.loadFailed', `Failed to fetch deal values: ${error.message}`);
+      take(data as never);
+      if ((data ?? []).length < VALUE_PAGE) break;
+    }
+    return values;
+  }
+
+  /** Primary contacts' display names by contact id. */
+  async contactNames(agencyId: string, ids: string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(ids)];
+    const names = new Map<string, string>();
+    for (let start = 0; start < unique.length; start += ID_CHECK_CHUNK) {
+      const { data, error } = await this.db
+        .from('contacts')
+        .select('id, display_name')
+        .eq('agency_id', agencyId)
+        .in('id', unique.slice(start, start + ID_CHECK_CHUNK));
+      if (error) throw new DomainError('errors.loadFailed', `Failed to fetch contacts: ${error.message}`);
+      for (const row of (data ?? []) as { id: string; display_name: string }[]) names.set(row.id, row.display_name);
+    }
+    return names;
+  }
+
+  /**
+   * The deals sitting in a terminal stage that were closed since `since` (newest first), or that
+   * are still `active` there (the stage select can put a deal in one without closing it), with
+   * the count. Only the simple list filters apply (owner, type, temperature, source, title).
+   */
+  async terminalStageDeals(
+    agencyId: string,
+    stageId: string,
+    since: string,
+    filters: Pick<OpportunityListOptions, 'assignedTo' | 'type' | 'temperature' | 'sourceId' | 'search'>,
+    limit: number
+  ): Promise<{ rows: (Opportunity & { deal_value: number | string | null })[]; total: number }> {
+    let query = this.db
+      .from('opportunities')
+      .select('*, deal_value', { count: 'exact' })
+      .eq('agency_id', agencyId)
+      .eq('stage_id', stageId)
+      .or(`closed_at.gte.${since},status.eq.active`);
+    if (filters.assignedTo) query = query.eq('assigned_to', filters.assignedTo);
+    if (filters.type && filters.type !== 'all') query = query.eq('type', filters.type);
+    if (filters.temperature) query = query.eq('temperature', filters.temperature);
+    if (filters.sourceId) query = query.eq('source_id', filters.sourceId);
+    const search = filters.search?.trim().replace(/[%_,()]/g, ' ');
+    if (search) query = query.ilike('title', `%${search}%`);
+    const { data, error, count } = await query
+      .order('closed_at', { ascending: false, nullsFirst: false })
+      .order('id')
+      .limit(limit);
+    if (error) throw new DomainError('errors.loadFailed', `Failed to fetch closed deals: ${error.message}`);
+    return { rows: (data ?? []) as never, total: count ?? 0 };
   }
 
   // ── Participants ──────────────────────────────────────────────────────────
