@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/errors';
+import type { BrokerRow } from './broker-table';
 import type { DateSpan } from './periods';
 import type { FunnelRow, FunnelStepKey, KpiRow, SourceRow, WonMonthRow } from './types';
 
@@ -56,6 +57,25 @@ export class ReportRepository {
       sourceName: (r.source_name as string | null) ?? null,
       inquiries: num(r.inquiries),
       becameDeal: num(r.became_deal),
+    }));
+  }
+
+  /** Total row first, then one row per member the caller may see (a broker: their own). */
+  async brokerTable(span: DateSpan): Promise<BrokerRow[]> {
+    const rows = await this.call('report_broker_table', { p_from: span.from, p_to: span.to });
+    return rows.map((r) => ({
+      memberId: (r.member_id as string | null) ?? null,
+      isTotal: r.is_total === true,
+      name: (r.display_name as string | null) ?? null,
+      wonCount: num(r.won_count),
+      wonValue: num(r.won_value),
+      wonWithoutValue: num(r.won_without_value),
+      lostCount: num(r.lost_count),
+      newDeals: num(r.new_deals),
+      calls: num(r.calls),
+      viewingsDone: num(r.viewings_done),
+      medianSpeedSeconds: numOrNull(r.median_speed_seconds),
+      winRate: numOrNull(r.win_rate),
     }));
   }
 }

@@ -222,13 +222,13 @@ period beneath ("Моят месец"). Print stylesheet. Service method `broker
 `reports-preview.tsx`, its test and sample keys.
 
 **Acceptance criteria:**
-- [ ] Owner sees every active member; sorting works per column (AC-9)
-- [ ] Broker sees no other names (AC-8)
-- [ ] Matches the lower card of `reports.png` minus the decided changes
+- [x] Owner sees every active member; sorting works per column (AC-9)
+- [x] Broker sees no other names (AC-8)
+- [x] Matches the lower card of `reports.png` minus the decided changes
 
 **Verification:**
-- [ ] `npm run typecheck` · `npm run lint` · `npx vitest run "src/app/(dashboard)/reports" src/domain/reports`
-- [ ] Browser: owner and broker, bg and en, 1280 and 390 px
+- [x] `npm run typecheck` · `npm run lint` · `npx vitest run "src/app/(dashboard)/reports" src/domain/reports`
+- [x] Browser: owner and broker, bg and en, 1280 and 390 px
 
 **Dependencies:** Tasks 4, 9
 **Files likely touched:** `src/app/(dashboard)/reports/page.tsx`, `src/components/domain/reports/broker-table.tsx`, `src/domain/reports/service.ts`, `messages/{bg,en}.json`

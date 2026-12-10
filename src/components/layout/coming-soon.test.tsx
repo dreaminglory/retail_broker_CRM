@@ -29,8 +29,8 @@ describe("ComingSoon", () => {
   });
 
   it("a control is a disabled button that does nothing", () => {
-    const html = render(<ComingSoonControl>{en.Reports.export}</ComingSoonControl>);
+    const html = render(<ComingSoonControl>{en.ComingSoon.badge}</ComingSoonControl>);
     expect(html).toMatch(/<button[^>]*disabled/);
-    expect(html).toContain(en.Reports.export);
+    expect(html).toContain(en.ComingSoon.badge);
   });
 });

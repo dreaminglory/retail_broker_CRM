@@ -1,22 +1,25 @@
 import { test, expect } from './fixtures';
 
-// ui-bright T26, success criterion 11: /reports is a Скоро placeholder. The banner is shown, the
-// sidebar entry carries the Скоро badge and every control on the page is disabled. Read-only.
+// manager-insight: Отчети is the real per-broker table, no Скоро banner. An owner sees every
+// member and can sort; a broker sees the agency total and their own row only (AC-8, AC-9).
+for (const [email, isManager] of [['owner@alpha.bg', true], ['manager@alpha.bg', true], ['broker@alpha.bg', false]] as const) {
+  test(`reports shows the team table, no Скоро banner, as ${email.split('@')[0]}`, async ({ page, m, signInAs }) => {
+    await signInAs(email);
+    await page.goto('/reports');
 
-// Reports is visible to every role (founder, 2026-11-26).
-for (const email of ['owner@alpha.bg', 'manager@alpha.bg', 'broker@alpha.bg']) {
-test(`reports shows the Скоро banner and disabled controls to ${email.split('@')[0]}`, async ({ page, m, signInAs }) => {
-  await signInAs(email);
-  await page.goto('/reports');
-
-  await expect(page.getByRole('note').filter({ hasText: m.ComingSoon.banner })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: m.Reports.title })).toBeVisible();
-
-  const main = page.locator('main');
-  const buttons = main.getByRole('button');
-  expect(await buttons.count()).toBeGreaterThan(5);
-  for (const button of await buttons.all()) await expect(button).toBeDisabled();
-});
+    await expect(page.getByRole('heading', { level: 1, name: m.Reports.title })).toBeVisible();
+    await expect(page.getByRole('note').filter({ hasText: m.ComingSoon.banner })).toHaveCount(0);
+    const rows = page.locator('section[aria-labelledby="reports-table"] tbody tr');
+    await expect(rows.first()).toContainText(m.Reports.total);
+    if (isManager) {
+      expect(await rows.count()).toBeGreaterThan(2);
+      await page.getByRole('link', { name: m.Reports.columns.calls }).click();
+      await expect(page).toHaveURL(/sort=calls&dir=desc/);
+      await expect(page.getByRole('columnheader', { name: m.Reports.columns.calls })).toHaveAttribute('aria-sort', 'descending');
+    } else {
+      await expect(rows).toHaveCount(2);
+    }
+  });
 }
 
 // ui-bright T27: /settings/portals is a Скоро placeholder, owner/manager only. /settings/rules is

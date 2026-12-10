@@ -82,3 +82,45 @@ describe('ReportService.dashboard', () => {
     await expect(new ReportService(db).dashboard('agency', { period: 'month' }, '2026-11-23')).rejects.toThrow(/boom/);
   });
 });
+
+describe('ReportService.brokerTable', () => {
+  const row = (over: Record<string, unknown>) => ({
+    member_id: 'm1', is_total: false, display_name: 'Ана', won_count: 1, won_value: 100, won_without_value: 0,
+    lost_count: 0, new_deals: 2, calls: 3, viewings_done: 4, median_speed_seconds: 60, win_rate: 1, ...over,
+  });
+  const table = (isCurrent: boolean) => [
+    row({ member_id: null, is_total: true, display_name: null, won_count: isCurrent ? 5 : 2 }),
+    row({ member_id: 'm1', display_name: 'Ана', won_count: isCurrent ? 1 : 1 }),
+    row({ member_id: 'm2', display_name: 'Борис', won_count: isCurrent ? 4 : 1, median_speed_seconds: null, win_rate: null }),
+  ];
+  function db() {
+    const calls: Args[] = [];
+    const rpc = vi.fn((_fn: string, args: Args) => {
+      calls.push(args);
+      return Promise.resolve({ data: table(args.p_from === '2026-11-01'), error: null });
+    });
+    return { client: { rpc } as unknown as SupabaseClient, calls };
+  }
+
+  it('returns the total and the members sorted by Спечелени, without a comparison, for an owner', async () => {
+    const { client, calls } = db();
+    const out = await new ReportService(client).brokerTable('month', { sort: 'won', dir: 'desc' }, '2026-11-23', null);
+
+    expect(calls).toEqual([{ p_from: '2026-11-01', p_to: '2026-11-23' }]);
+    expect(out.data.total).toMatchObject({ isTotal: true, wonCount: 5, memberId: null });
+    expect(out.data.rows.map((r) => r.name)).toEqual(['Борис', 'Ана']);
+    expect(out.data.previous).toBeNull();
+    expect(out.data.rows[0]).toMatchObject({ medianSpeedSeconds: null, winRate: null });
+  });
+
+  it("for a broker keeps their own row and fetches the previous period's figures", async () => {
+    const { client, calls } = db();
+    const out = await new ReportService(client).brokerTable('month', { sort: 'won', dir: 'desc' }, '2026-11-23', 'm1');
+
+    expect(calls).toHaveLength(2);
+    expect(calls).toContainEqual({ p_from: '2026-10-01', p_to: '2026-10-23' });
+    expect(out.data.rows.map((r) => r.memberId)).toEqual(['m1']);
+    expect(out.data.previous?.total?.wonCount).toBe(2);
+    expect(out.data.previous?.byMember.m1.wonCount).toBe(1);
+  });
+});

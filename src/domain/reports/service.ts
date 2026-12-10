@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { sortBrokerRows, type BrokerRow, type BrokerSort, type BrokerTableData } from './broker-table';
 import { buildFunnel, buildSources } from './funnel';
-import { comparisonSpan, delta, periodSpan } from './periods';
+import { comparisonSpan, delta, periodSpan, type ReportPeriod } from './periods';
 import { ReportRepository } from './repository';
+import { DomainError } from '@/lib/errors';
 import type { ReportParams } from './validation';
 import type { DashboardData, KpiRow } from './types';
 
@@ -12,6 +14,11 @@ export class ReportService {
 
   constructor(db: SupabaseClient) {
     this.repo = new ReportRepository(db);
+  }
+
+  /** See `brokerTable` below. `today` is the agency-local day. */
+  brokerTable(period: ReportPeriod, sort: BrokerSort, today: string, ownMemberId: string | null) {
+    return brokerTable(this.repo, period, sort, today, ownMemberId);
   }
 
   /**
@@ -43,6 +50,37 @@ export class ReportService {
       sources: buildSources(sourceRows),
     };
   }
+}
+
+/**
+ * Отчети: the per-broker table for the period, sorted by one column (a sort, not a ranking).
+ * `ownMemberId` is set for a broker: the SQL already returns only the total and their row, and
+ * the previous period is fetched so each figure can show it beneath (decision 2). An owner or
+ * manager gets every active member and no comparison.
+ */
+async function brokerTable(
+  repo: ReportRepository,
+  period: ReportPeriod,
+  sort: BrokerSort,
+  today: string,
+  ownMemberId: string | null,
+): Promise<{ span: DashboardData['span']; comparison: DashboardData['comparison']; data: BrokerTableData }> {
+  const span = periodSpan(period, today);
+  const comparison = comparisonSpan(period, span);
+  const [current, previousRows] = await Promise.all([
+    repo.brokerTable(span),
+    ownMemberId ? repo.brokerTable(comparison) : Promise.resolve<BrokerRow[]>([]),
+  ]);
+  const total = current.find((r) => r.isTotal);
+  if (!total) throw new DomainError('errors.loadFailed', 'report_broker_table returned no total row');
+  const members = current.filter((r) => !r.isTotal && (!ownMemberId || r.memberId === ownMemberId));
+  const previous = ownMemberId
+    ? {
+        total: previousRows.find((r) => r.isTotal) ?? null,
+        byMember: Object.fromEntries(previousRows.filter((r) => r.memberId).map((r) => [r.memberId as string, r])),
+      }
+    : null;
+  return { span, comparison, data: { total, rows: sortBrokerRows(members, sort), previous, sort } };
 }
 
 function tiles(c: KpiRow, p: KpiRow): DashboardData['tiles'] {

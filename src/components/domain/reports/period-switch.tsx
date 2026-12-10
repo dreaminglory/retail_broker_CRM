@@ -12,10 +12,13 @@ export function PeriodSwitch({
   basePath,
   period,
   broker = null,
+  extra,
 }: {
   basePath: string;
   period: ReportPeriod;
   broker?: string | null;
+  /** Params that stay when the period changes (Отчети's sort). */
+  extra?: Readonly<Record<string, string>>;
 }) {
   const t = useTranslations('Dashboard.report.period');
   return (
@@ -25,7 +28,7 @@ export function PeriodSwitch({
         return (
           <Link
             key={value}
-            href={reportHref(basePath, value, broker)}
+            href={reportHref(basePath, value, broker, extra)}
             aria-current={active ? 'page' : undefined}
             className={cn(
               'rounded-md px-3 py-1.5 text-body transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',

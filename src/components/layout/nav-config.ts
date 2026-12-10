@@ -72,7 +72,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: "agency",
     items: [
       { key: "dashboard", href: "/dashboard", icon: LayoutDashboard },
-      { key: "reports", href: "/reports", icon: Trophy, comingSoon: true },
+      { key: "reports", href: "/reports", icon: Trophy },
       { key: "exceptions", href: "/exceptions", icon: ShieldAlert, roles: MANAGER_ROLES },
       { key: "settings", href: "/settings", icon: Settings },
     ],
