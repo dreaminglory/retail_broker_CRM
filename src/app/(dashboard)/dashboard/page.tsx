@@ -77,11 +77,13 @@ export default async function DashboardPage({
   const brokers = canPickBroker ? await new MemberRepository(supabase).getActiveBrokers(agencyId) : [];
   const selectedBroker =
     canPickBroker && brokers.some((b) => b.id === params.broker) ? (params.broker ?? null) : null;
-  const report = await new ReportService(supabase).dashboard(
-    agencyId,
-    { period: params.period, broker: selectedBroker ?? undefined },
-    agencyDateKey(settings.timezone),
-  );
+  const reports = new ReportService(supabase);
+  const today = agencyDateKey(settings.timezone);
+  const [report, health, workload] = await Promise.all([
+    reports.dashboard(agencyId, { period: params.period, broker: selectedBroker ?? undefined }, today),
+    reports.portfolioHealth(today),
+    reports.workloadToday(),
+  ]);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -179,6 +181,9 @@ export default async function DashboardPage({
         data={report}
         brokers={canPickBroker ? brokers.map((b) => ({ id: b.id, name: b.display_name })) : null}
         selectedBroker={selectedBroker}
+        health={health}
+        workload={workload}
+        ownMemberId={canPickBroker ? null : user.id}
       />
     </div>
   );

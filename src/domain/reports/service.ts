@@ -5,7 +5,7 @@ import { comparisonSpan, delta, periodSpan, type ReportPeriod } from './periods'
 import { ReportRepository } from './repository';
 import { DomainError } from '@/lib/errors';
 import type { ReportParams } from './validation';
-import type { DashboardData, KpiRow } from './types';
+import type { DashboardData, KpiRow, PortfolioHealth, WorkloadRow } from './types';
 
 const MONTHS = 12;
 
@@ -19,6 +19,16 @@ export class ReportService {
   /** See `brokerTable` below. `today` is the agency-local day. */
   brokerTable(period: ReportPeriod, sort: BrokerSort, today: string, ownMemberId: string | null) {
     return brokerTable(this.repo, period, sort, today, ownMemberId);
+  }
+
+  /** Здраве на портфолиото for the agency-local `today`; see `report_portfolio_health`. */
+  portfolioHealth(today: string): Promise<PortfolioHealth> {
+    return this.repo.portfolioHealth(today);
+  }
+
+  /** Натовареност днес: one row per active member, or the caller's own for a broker. */
+  workloadToday(): Promise<WorkloadRow[]> {
+    return this.repo.workloadToday();
   }
 
   /**

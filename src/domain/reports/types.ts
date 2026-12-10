@@ -24,6 +24,22 @@ export type FunnelStepKey = (typeof FUNNEL_STEPS)[number];
 
 export type FunnelRow = { step: FunnelStepKey; stepOrder: number; deals: number };
 
+/** `report_portfolio_health`; the two unowned counts are null for a broker (they see their own 60+ only). */
+export type PortfolioHealth = {
+  onMarket60: number;
+  unownedProperties: number | null;
+  unownedContacts: number | null;
+};
+
+/** One active member's row of `report_workload_today` (the Today definitions, FR-TOD-05). */
+export type WorkloadRow = {
+  memberId: string;
+  name: string;
+  dueToday: number;
+  overdue: number;
+  noNextAction: number;
+};
+
 /** `sourceId` null = "no source". */
 export type SourceRow = {
   sourceId: string | null;

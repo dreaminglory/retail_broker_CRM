@@ -57,5 +57,9 @@ for (const [email, isManager] of [['owner@alpha.bg', true], ['broker@alpha.bg', 
     await expect(page.getByRole('note').filter({ hasText: m.ComingSoon.banner })).toHaveCount(0);
     await expect(report.getByRole('combobox', { name: m.Dashboard.report.broker.label })).toHaveCount(isManager ? 1 : 0);
     await expect(page.getByRole('heading', { level: 2, name: m.Dashboard.todayWorkTitle })).toBeVisible();
+    // Здраве на портфолиото and Натовареност днес; a broker has no "Без отговорник" row.
+    await expect(report.getByRole('heading', { level: 3, name: m.Dashboard.report.health.title })).toBeVisible();
+    await expect(report.getByRole('heading', { level: 3, name: m.Dashboard.report.workload.title })).toBeVisible();
+    await expect(report.getByText(m.Dashboard.report.health.unowned.title)).toHaveCount(isManager ? 1 : 0);
   });
 }

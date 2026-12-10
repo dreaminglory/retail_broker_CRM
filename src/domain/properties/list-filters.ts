@@ -25,7 +25,14 @@ export type PropertyListFilters = {
   priceMax?: number;
   rooms?: number;
   assignedTo?: string;
+  /** `?broker=none`: no responsible broker, or one who is no longer an active member (Табло health). */
+  unowned?: true;
+  /** `?market=60`: on the market 60 days or more, as Табло's health row counts it. */
+  marketDays?: typeof ON_MARKET_DAYS;
 };
+
+/** The health row's age limit: an active listing listed on or before agency today minus these days. */
+export const ON_MARKET_DAYS = 60;
 
 
 const uuid = z.string().uuid();
@@ -52,6 +59,8 @@ export function parsePropertyListFilters(params: Record<string, Param>): Propert
     priceMax: pick(price, params.max),
     rooms: pick(z.coerce.number().int().min(1).max(9), params.rooms),
     assignedTo: pick(uuid, params.broker),
+    unowned: pick(z.literal('none').transform(() => true as const), params.broker),
+    marketDays: pick(z.literal(String(ON_MARKET_DAYS)).transform((): typeof ON_MARKET_DAYS => ON_MARKET_DAYS), params.market),
   };
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined)) as PropertyListFilters;
 }
@@ -65,8 +74,17 @@ export function hasListingFilter(filters: PropertyListFilters): boolean {
     filters.offerType !== undefined ||
     filters.listingStatus !== undefined ||
     filters.priceMin !== undefined ||
-    filters.priceMax !== undefined
+    filters.priceMax !== undefined ||
+    filters.marketDays !== undefined
   );
+}
+
+/**
+ * Табло's health rows count every `properties.status = 'active'` property, so a link from them
+ * lists those, whichever tab the property sits in (a reserved one counts as on the market).
+ */
+export function widensActiveTab(filters: PropertyListFilters): boolean {
+  return filters.status === 'active' && (filters.unowned === true || filters.marketDays !== undefined);
 }
 
 /**

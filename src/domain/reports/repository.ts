@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/errors';
 import type { BrokerRow } from './broker-table';
 import type { DateSpan } from './periods';
-import type { FunnelRow, FunnelStepKey, KpiRow, SourceRow, WonMonthRow } from './types';
+import type { FunnelRow, PortfolioHealth, WorkloadRow, FunnelStepKey, KpiRow, SourceRow, WonMonthRow } from './types';
 
 type Raw = Record<string, unknown>;
 
@@ -57,6 +57,28 @@ export class ReportRepository {
       sourceName: (r.source_name as string | null) ?? null,
       inquiries: num(r.inquiries),
       becameDeal: num(r.became_deal),
+    }));
+  }
+
+  /** The agency-local `today` makes the 60-day line match the list the row links to. */
+  async portfolioHealth(today: string): Promise<PortfolioHealth> {
+    const [row] = await this.call('report_portfolio_health', { p_today: today });
+    return {
+      onMarket60: num(row?.on_market_60),
+      unownedProperties: numOrNull(row?.unowned_properties),
+      unownedContacts: numOrNull(row?.unowned_contacts),
+    };
+  }
+
+  /** One row per active member (a broker: their own), most overdue first. */
+  async workloadToday(): Promise<WorkloadRow[]> {
+    const rows = await this.call('report_workload_today', {});
+    return rows.map((r) => ({
+      memberId: String(r.member_id),
+      name: String(r.display_name ?? ''),
+      dueToday: num(r.due_today),
+      overdue: num(r.overdue),
+      noNextAction: num(r.no_next_action),
     }));
   }
 

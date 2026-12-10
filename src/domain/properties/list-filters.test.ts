@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasListingFilter, isFilteredList, parsePropertyListFilters } from './list-filters';
+import { hasListingFilter, isFilteredList, parsePropertyListFilters, widensActiveTab } from './list-filters';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -58,6 +58,27 @@ describe('parsePropertyListFilters', () => {
 
   it('takes the first value of a repeated parameter', () => {
     expect(parsePropertyListFilters({ type: ['plot', 'garage'] })).toMatchObject({ type: 'plot' });
+  });
+});
+
+describe('the Табло health filters', () => {
+  it('reads ?market=60 and ?broker=none, and nothing else for them', () => {
+    expect(parsePropertyListFilters({ market: '60' })).toEqual({ status: 'active', marketDays: 60 });
+    expect(parsePropertyListFilters({ broker: 'none' })).toEqual({ status: 'active', unowned: true });
+    expect(parsePropertyListFilters({ market: '30' })).toEqual({ status: 'active' });
+    expect(parsePropertyListFilters({ market: '60', broker: ID })).toEqual({ status: 'active', marketDays: 60, assignedTo: ID });
+  });
+
+  it('?market=60 filters on listings and counts as a narrowed list', () => {
+    expect(hasListingFilter({ status: 'active', marketDays: 60 })).toBe(true);
+    expect(isFilteredList({ status: 'active', unowned: true })).toBe(true);
+  });
+
+  it('widens Активни to every active property, and only there', () => {
+    expect(widensActiveTab({ status: 'active', marketDays: 60 })).toBe(true);
+    expect(widensActiveTab({ status: 'active', unowned: true })).toBe(true);
+    expect(widensActiveTab({ status: 'active' })).toBe(false);
+    expect(widensActiveTab({ status: 'reserved', unowned: true })).toBe(false);
   });
 });
 

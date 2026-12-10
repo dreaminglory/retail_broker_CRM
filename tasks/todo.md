@@ -264,11 +264,11 @@ the matching filters; add a `?listed_before=` filter to properties if none exist
 "Натовареност днес" (rows linking to `/today?scope=agency&broker=`) in the PNG's lower slots.
 
 **Acceptance criteria:**
-- [ ] Each health count equals the list it opens (AC-7)
-- [ ] Workload rows equal Today counts for each broker
+- [x] Each health count equals the list it opens (AC-7)
+- [x] Workload rows equal Today counts for each broker
 
 **Verification:**
-- [ ] `npx vitest run src/components/domain/reports src/domain/properties` · browser bg and en, 1280 and 390 px
+- [x] `npx vitest run src/components/domain/reports src/domain/properties` · browser bg and en, 1280 and 390 px
 
 **Dependencies:** Tasks 5, 11
 **Files likely touched:** `src/components/domain/reports/{portfolio-health,workload}.tsx`, `src/app/(dashboard)/dashboard/page.tsx`, `src/domain/properties/list-filters.ts`, `messages/{bg,en}.json`

@@ -119,11 +119,20 @@ const data = (over: Partial<DashboardData> = {}): DashboardData => ({
   ...over,
 });
 
+const extras = {
+  health: { onMarket60: 4, unownedProperties: 2, unownedContacts: 0 },
+  workload: [
+    { memberId: 'b1', name: 'Anna Petrova', dueToday: 3, overdue: 2, noNextAction: 0 },
+    { memberId: 'b2', name: 'Boris Ivanov', dueToday: 0, overdue: 0, noNextAction: 5 },
+  ],
+  ownMemberId: null,
+};
+
 describe('ReportSection', () => {
   const brokers = [{ id: 'b1', name: 'Anna Petrova' }];
 
   it('shows the subtitle with span and comparison, five tiles and the three blocks (en)', () => {
-    const t = text(render(<ReportSection data={data()} brokers={brokers} selectedBroker={null} />));
+    const t = text(render(<ReportSection data={data()} brokers={brokers} selectedBroker={null} {...extras} />));
     expect(t).toContain('Agency figures');
     expect(t).toContain('November 2026 · to 23 Nov · vs October');
     for (const label of ['Won deals', 'Value of won deals', 'New inquiries', 'Viewings', 'Speed to first contact']) expect(t).toContain(label);
@@ -139,13 +148,13 @@ describe('ReportSection', () => {
   });
 
   it('labels each of the 12 bars with its count and the current month is the dark one', () => {
-    const html = render(<ReportSection data={data()} brokers={brokers} selectedBroker={null} />);
+    const html = render(<ReportSection data={data()} brokers={brokers} selectedBroker={null} {...extras} />);
     expect(html.match(/bg-ink"/g)).toHaveLength(1);
     expect(html.match(/<li class="flex min-w-0 flex-1/g)).toHaveLength(12);
   });
 
   it('is in Bulgarian in bg', () => {
-    const t = text(render(<ReportSection data={data()} brokers={brokers} selectedBroker={null} />, 'bg'));
+    const t = text(render(<ReportSection data={data()} brokers={brokers} selectedBroker={null} {...extras} />, 'bg'));
     expect(t).toContain('Спечелени по месеци');
     expect(t).toContain('Фуния на сделките');
     expect(t).toContain('Източници на запитвания');
@@ -153,13 +162,13 @@ describe('ReportSection', () => {
   });
 
   it('a broker (brokers = null) gets their own title and no broker select', () => {
-    const html = render(<ReportSection data={data()} brokers={null} selectedBroker={null} />);
+    const html = render(<ReportSection data={data()} brokers={null} selectedBroker={null} {...extras} />);
     expect(text(html)).toContain('My figures');
     expect(html).not.toContain('role="combobox"');
   });
 
   it('owner and manager get the select', () => {
-    expect(render(<ReportSection data={data()} brokers={brokers} selectedBroker={null} />)).toContain('role="combobox"');
+    expect(render(<ReportSection data={data()} brokers={brokers} selectedBroker={null} {...extras} />)).toContain('role="combobox"');
   });
 
   it('an empty period shows zeros, a dash for speed and empty notes, never NaN', () => {
@@ -175,7 +184,7 @@ describe('ReportSection', () => {
       funnel: buildFunnel(funnelRows.map((r) => ({ ...r, deals: 0 }))),
       sources: buildSources([]),
     });
-    const html = render(<ReportSection data={empty} brokers={brokers} selectedBroker={null} />);
+    const html = render(<ReportSection data={empty} brokers={brokers} selectedBroker={null} {...extras} />);
     expect(html).not.toMatch(/NaN|Infinity/);
     expect(text(html)).toContain('No new inquiries in this period.');
     expect(text(html)).toContain('No deals won in the last 12 months.');
@@ -186,7 +195,43 @@ describe('ReportSection', () => {
     ['quarter', { from: '2026-10-01', to: '2026-11-23' }, { from: '2026-07-01', to: '2026-08-23' }, /Q4 2026 · to 23 Nov · vs last quarter/],
     ['year', { from: '2026-01-01', to: '2026-11-23' }, { from: '2025-01-01', to: '2025-11-23' }, /2026 · to 23 Nov · vs last year/],
   ] as const)('subtitle for %s', (period, span, comparison, expected) => {
-    expect(text(render(<ReportSection data={data({ period, span, comparison })} brokers={brokers} selectedBroker={null} />))).toMatch(expected);
+    expect(text(render(<ReportSection data={data({ period, span, comparison })} brokers={brokers} selectedBroker={null} {...extras} />))).toMatch(expected);
+  });
+});
+
+describe('health and workload', () => {
+  const brokers = [{ id: 'b1', name: 'Anna Petrova' }];
+
+  it('links each health count to the list that shows exactly that set', () => {
+    const html = render(<ReportSection data={data()} brokers={brokers} selectedBroker={null} {...extras} />);
+    expect(text(html)).toContain('Portfolio health');
+    expect(html).toContain('href="/properties?market=60"');
+    expect(html).toContain('href="/properties?broker=none"');
+    expect(html).toContain('href="/contacts?broker=none"');
+  });
+
+  it("a broker's health has their own 60+ link and no unowned row", () => {
+    const html = render(
+      <ReportSection data={data()} brokers={null} selectedBroker={null} {...extras} health={{ onMarket60: 1, unownedProperties: null, unownedContacts: null }} workload={[extras.workload[0]]} ownMemberId="b1" />,
+    );
+    expect(html).toContain('href="/properties?market=60&amp;broker=b1"');
+    expect(html).not.toContain('broker=none');
+    expect(text(html)).not.toContain('No responsible broker');
+    expect(html).toContain('href="/today"');
+    expect(text(html)).not.toContain('Boris');
+  });
+
+  it("an owner's workload rows open Today's agency scope for that member", () => {
+    const html = render(<ReportSection data={data()} brokers={brokers} selectedBroker={null} {...extras} />);
+    expect(html).toContain('href="/today?scope=agency&amp;broker=b1"');
+    expect(html).toContain('href="/today?scope=agency&amp;broker=b2"');
+    expect(text(html)).toContain('Boris Ivanov');
+  });
+
+  it('is in Bulgarian in bg', () => {
+    const t = text(render(<ReportSection data={data()} brokers={brokers} selectedBroker={null} {...extras} />, 'bg'));
+    expect(t).toContain('Здраве на портфолиото');
+    expect(t).toContain('Натовареност днес');
   });
 });
 

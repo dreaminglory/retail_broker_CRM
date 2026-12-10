@@ -3,6 +3,7 @@
  * the page's error boundary shows them; Server Actions wrap it in ActionResult.
  */
 
+import { z } from 'zod';
 import type { AuthContext } from '@/lib/actions';
 import { hasRole, MANAGER_ROLES } from '@/lib/roles';
 import { TaskService } from "@/domain/tasks/service";
@@ -16,10 +17,14 @@ import { OpportunityRepository } from "@/domain/opportunities/repository";
 import { ExceptionRulesRepository } from "@/domain/exceptions/rules-repository";
 import { pickMostImportant, type MostImportant } from "@/domain/tasks/most-important";
 
+const uuid = z.string().uuid();
+
 export type TodayScope = "mine" | "agency";
 
 export type TodayScreenData = {
   scope: TodayScope;
+  /** `?broker=` in Agency scope (owner/manager): the member whose work is shown; null = everyone. */
+  broker: string | null;
   /** The agency's timezone, for the UI's Intl formatting. */
   timeZone: string;
   overdue: Task[];
@@ -53,10 +58,13 @@ export function canSwitchTodayScope(role: string): boolean {
 export async function loadTodayScreenData(
   { supabase, userId, agencyId, role }: AuthContext,
   requested?: string,
-  requestedDay?: string
+  requestedDay?: string,
+  requestedBroker?: string
 ): Promise<TodayScreenData> {
   const scope: TodayScope = requested === "agency" && canSwitchTodayScope(role) ? "agency" : "mine";
-  const assignedTo = scope === "mine" ? userId : undefined;
+  // Табло's workload rows open Agency scope for one member; a malformed id is everyone.
+  const broker = scope === "agency" && uuid.safeParse(requestedBroker).success ? (requestedBroker as string) : null;
+  const assignedTo = scope === "mine" ? userId : (broker ?? undefined);
 
   const { timezone } = await getAgencySettings(agencyId);
   const taskService = new TaskService(supabase, { timezone });
@@ -98,6 +106,7 @@ export async function loadTodayScreenData(
 
   return {
     scope,
+    broker,
     timeZone: timezone,
     ...tasks,
     atRisk,

@@ -1,13 +1,15 @@
 import { useFormatter, useTranslations } from 'next-intl';
-import type { DashboardData } from '@/domain/reports/types';
+import type { DashboardData, PortfolioHealth as Health, WorkloadRow } from '@/domain/reports/types';
 import { BrokerSelect } from './broker-select';
 import { durationParts } from './duration';
 import { Funnel } from './funnel';
 import { KpiTile } from './kpi-tile';
 import { PeriodSwitch } from './period-switch';
+import { PortfolioHealth } from './portfolio-health';
 import { Sources } from './sources';
 import { usePeriodLabels } from './use-period-labels';
 import { WonByMonth } from './won-by-month';
+import { Workload } from './workload';
 
 const BASE_PATH = '/dashboard';
 
@@ -16,10 +18,16 @@ export type ReportSectionProps = {
   /** Active members for the broker select; null for a broker (their own figures, no select). */
   brokers: readonly { id: string; name: string }[] | null;
   selectedBroker: string | null;
+  /** The portfolio health counts (agency-wide for owner/manager, a broker's own 60+ count). */
+  health: Health;
+  /** Натовареност днес: every active member for owner/manager, the caller's own row for a broker. */
+  workload: readonly WorkloadRow[];
+  /** The signed-in broker's id; null for owner/manager. Scopes the health links to their own properties. */
+  ownMemberId: string | null;
 };
 
 /** The real-figures part of Табло: header, five tiles, won by month, funnel, sources. */
-export function ReportSection({ data, brokers, selectedBroker }: ReportSectionProps) {
+export function ReportSection({ data, brokers, selectedBroker, health, workload, ownMemberId }: ReportSectionProps) {
   const t = useTranslations('Dashboard.report');
   const format = useFormatter();
   const { period, span, comparison, tiles } = data;
@@ -69,8 +77,10 @@ export function ReportSection({ data, brokers, selectedBroker }: ReportSectionPr
         <WonByMonth months={data.wonByMonth} />
         <Funnel funnel={data.funnel} />
       </div>
-      <div className="mt-4 grid gap-4">
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr]">
         <Sources sources={data.sources} />
+        <PortfolioHealth health={health} ownMemberId={ownMemberId} />
+        <Workload rows={workload} isManager={brokers !== null} />
       </div>
     </section>
   );

@@ -841,6 +841,9 @@
     }
   },
   "Today": {
+    "brokerFilter": "Broker: {name}",
+    "brokerUnknown": "unknown",
+    "clearBroker": "Show everyone",
     "title": "Today",
     "hasWorkSubtitle": "You have {count} item(s) that need attention",
     "allCaughtUpSubtitle": "All caught up — no pending work right now!",
@@ -1933,7 +1936,29 @@
         "11": "Nov",
         "12": "Dec"
       },
-      "shortDate": "{day} {month}"
+      "shortDate": "{day} {month}",
+      "health": {
+        "title": "Portfolio health",
+        "onMarket": {
+          "title": "Over 60 days on the market",
+          "hint": "active listings, listed 60 or more days ago",
+          "open": "{count, plural, one {# property} other {# properties}} over 60 days on the market"
+        },
+        "unowned": {
+          "title": "No responsible broker",
+          "hint": "properties · contacts",
+          "properties": "{count, plural, one {# property} other {# properties}} with no responsible broker",
+          "contacts": "{count, plural, one {# contact} other {# contacts}} with no responsible broker"
+        }
+      },
+      "workload": {
+        "title": "Workload today",
+        "members": "{count, plural, one {# member} other {# members}}",
+        "empty": "No active members.",
+        "dueToday": "due today",
+        "overdue": "overdue",
+        "noNextAction": "no next step"
+      }
     }
   },
   "ExceptionsPage": {
@@ -2500,7 +2525,10 @@
     "priceTo": "Price to, €",
     "applyPrice": "Apply",
     "clear": "Clear filters",
-    "listingFilterNote": "Only properties with a listing that matches are shown."
+    "listingFilterNote": "Only properties with a listing that matches are shown.",
+    "noBroker": "No responsible broker",
+    "market": "Over {days} days on the market",
+    "clearMarket": "Show all"
   },
   "PropertyActions": {
     "edit": "Edit",

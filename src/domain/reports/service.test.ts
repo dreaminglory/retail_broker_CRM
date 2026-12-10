@@ -83,6 +83,28 @@ describe('ReportService.dashboard', () => {
   });
 });
 
+describe('ReportService health and workload', () => {
+  it('maps the health row, with null unowned counts for a broker, and passes the agency day', async () => {
+    const calls: unknown[] = [];
+    const rpc = vi.fn((fn: string, args: unknown) => {
+      calls.push([fn, args]);
+      return Promise.resolve({ data: [{ on_market_60: 3, unowned_properties: null, unowned_contacts: null }], error: null });
+    });
+    const health = await new ReportService({ rpc } as unknown as SupabaseClient).portfolioHealth('2026-11-23');
+    expect(health).toEqual({ onMarket60: 3, unownedProperties: null, unownedContacts: null });
+    expect(calls).toEqual([['report_portfolio_health', { p_today: '2026-11-23' }]]);
+  });
+
+  it('maps the workload rows', async () => {
+    const rpc = vi.fn(() =>
+      Promise.resolve({ data: [{ member_id: 'm1', display_name: 'Ана', due_today: 2, overdue: 1, no_next_action: 4 }], error: null }),
+    );
+    expect(await new ReportService({ rpc } as unknown as SupabaseClient).workloadToday()).toEqual([
+      { memberId: 'm1', name: 'Ана', dueToday: 2, overdue: 1, noNextAction: 4 },
+    ]);
+  });
+});
+
 describe('ReportService.brokerTable', () => {
   const row = (over: Record<string, unknown>) => ({
     member_id: 'm1', is_total: false, display_name: 'Ана', won_count: 1, won_value: 100, won_without_value: 0,

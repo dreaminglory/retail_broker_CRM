@@ -19,6 +19,7 @@ import {
   CheckCircle,
   Briefcase,
   Phone,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useStageTranslation } from "@/lib/i18n/use-stage-translation";
@@ -38,6 +39,8 @@ import { countByType, filterByType, todaySummary, type TaskTypeTab } from "./tas
 
 interface TodayPageClientProps {
   scope: TodayScope;
+  /** The member whose work Agency scope shows (`?broker=`), or null for everyone. */
+  broker: string | null;
   timeZone: string;
   /** Owners and managers can switch between their own work and the agency's (AD-044). */
   canSwitchScope: boolean;
@@ -66,6 +69,7 @@ interface TodayPageClientProps {
  */
 export function TodayPageClient({
   scope,
+  broker,
   timeZone,
   canSwitchScope,
   typeTab,
@@ -163,6 +167,15 @@ export function TodayPageClient({
                 t("allCaughtUpSubtitle")
               )}
             </p>
+            {broker && (
+              <Link
+                href="/today?scope=agency"
+                className="mt-2 inline-flex items-center gap-1 rounded-full border border-primary bg-accent px-3 py-1 text-small text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {t("brokerFilter", { name: brokerNames.get(broker) ?? t("brokerUnknown") })}
+                <X className="size-3.5" aria-label={t("clearBroker")} />
+              </Link>
+            )}
           </div>
           <div className="flex max-w-full flex-wrap items-center gap-2">
             {typeCounts.all > 0 && <TaskTypeTabs active={typeTab} counts={typeCounts} />}

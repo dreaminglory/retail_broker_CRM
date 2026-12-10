@@ -841,6 +841,9 @@
     }
   },
   "Today": {
+    "brokerFilter": "Брокер: {name}",
+    "brokerUnknown": "неизвестен",
+    "clearBroker": "Покажи всички",
     "title": "Днес",
     "hasWorkSubtitle": "Имате {count} задача(и) за внимание",
     "allCaughtUpSubtitle": "Всичко е приключено – няма чакащи задачи!",
@@ -1933,7 +1936,29 @@
         "11": "ное",
         "12": "дек"
       },
-      "shortDate": "{day} {month}"
+      "shortDate": "{day} {month}",
+      "health": {
+        "title": "Здраве на портфолиото",
+        "onMarket": {
+          "title": "Над 60 дни на пазара",
+          "hint": "активни обяви, публикувани преди 60 или повече дни",
+          "open": "{count, plural, one {# имот} other {# имота}} над 60 дни на пазара"
+        },
+        "unowned": {
+          "title": "Без отговорник",
+          "hint": "имоти · контакти",
+          "properties": "{count, plural, one {# имот} other {# имота}} без отговорник",
+          "contacts": "{count, plural, one {# контакт} other {# контакта}} без отговорник"
+        }
+      },
+      "workload": {
+        "title": "Натовареност днес",
+        "members": "{count, plural, one {# член} other {# члена}}",
+        "empty": "Няма активни членове.",
+        "dueToday": "за днес",
+        "overdue": "закъснели",
+        "noNextAction": "без следваща стъпка"
+      }
     }
   },
   "ExceptionsPage": {
@@ -2500,7 +2525,10 @@
     "priceTo": "Цена до, €",
     "applyPrice": "Приложи",
     "clear": "Изчисти филтрите",
-    "listingFilterNote": "Показват се само имоти с обява, която отговаря на филтъра."
+    "listingFilterNote": "Показват се само имоти с обява, която отговаря на филтъра.",
+    "noBroker": "Без отговорник",
+    "market": "Над {days} дни на пазара",
+    "clearMarket": "Покажи всички"
   },
   "PropertyActions": {
     "edit": "Редактирай",
